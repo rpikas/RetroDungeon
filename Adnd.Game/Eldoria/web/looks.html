@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looks</title>
+<style>
+  :root { --gold: #c9a24a; --gold-d: #8a7340; --ink: #f0e0b0; --panel: #1b140a; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a06; font-family: Georgia, 'Palatino Linotype', serif; color: var(--ink); user-select: none; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+  button { font-family: inherit; cursor: pointer; }
+
+  #stageTitle { position: absolute; left: 0; right: 400px; top: 14px; text-align: center; pointer-events: none; text-shadow: 0 2px 6px #000; }
+  #stageTitle h1 { margin: 0; font-size: 30px; letter-spacing: 4px; color: #e8cf86; font-weight: normal; }
+  #stageTitle div { font-size: 15px; color: #cdb98a; font-style: italic; }
+  #view { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 8px; }
+  #hint { position: absolute; left: 0; right: 400px; bottom: 18px; text-align: center; font-size: 12px; color: #9a8a62; pointer-events: none; }
+
+  #panel { position: absolute; right: 0; top: 0; bottom: 0; width: 400px; box-sizing: border-box; padding: 16px 18px 14px; display: flex; flex-direction: column;
+    background: linear-gradient(180deg, #261b0d 0%, #17110a 100%); border-left: 3px solid var(--gold-d); box-shadow: -6px 0 18px rgba(0, 0, 0, 0.6); }
+  #panel::before { content: ''; position: absolute; inset: 6px; border: 1px solid #4a3a1c; pointer-events: none; }
+  #tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tab { flex: 1; padding: 9px 0; font-size: 15px; letter-spacing: 1px; color: #b8a370; background: linear-gradient(#2e2210, #1c150a);
+    border: 1px solid #5a4620; border-bottom: none; border-radius: 6px 6px 0 0; }
+  .tab:hover { color: var(--ink); }
+  .tab.on { color: #fff2c8; background: linear-gradient(#5a4220, #33250f); border-color: var(--gold); box-shadow: inset 0 1px 0 #d9b868; }
+  #fields { flex: 1; overflow-y: auto; padding: 4px 2px 8px; border-top: 2px solid var(--gold-d); }
+  #fields::-webkit-scrollbar { width: 8px; } #fields::-webkit-scrollbar-thumb { background: #5a4620; border-radius: 4px; }
+
+  .field { margin: 14px 0 0; }
+  .label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin-bottom: 5px; }
+  .picker { display: flex; align-items: center; gap: 6px; }
+  .picker .val { flex: 1; text-align: center; padding: 8px 6px; background: #0f0b06; border: 1px solid #5a4620; border-radius: 3px; font-size: 16px; color: #fff2c8;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); min-height: 20px; }
+  .arrow { width: 38px; height: 38px; font-size: 16px; color: #f0e0b0; border: 1px solid var(--gold); border-radius: 4px;
+    background: linear-gradient(#6a4e22, #3a2a12); box-shadow: inset 0 1px 0 #d9b868, 0 2px 3px #000; }
+  .arrow:hover { background: linear-gradient(#8a6a30, #4a3416); } .arrow:active { transform: translateY(1px); box-shadow: inset 0 1px 3px #000; }
+  .pips { display: flex; gap: 5px; justify-content: center; margin-top: 6px; }
+  .pip { width: 22px; height: 6px; background: #2a2010; border: 1px solid #5a4620; } .pip.on { background: var(--gold); }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .sw { width: 28px; height: 28px; border: 2px solid #3a2c14; border-radius: 50%; box-shadow: 0 1px 3px #000; padding: 0; color: #fff; font-size: 10px; }
+  .sw:hover { border-color: #e8cf86; } .sw.on { border-color: #fff2c8; box-shadow: 0 0 0 2px var(--gold), 0 1px 3px #000; }
+  .sw.auto { background: repeating-linear-gradient(45deg, #3a3a40, #3a3a40 4px, #55555c 4px, #55555c 8px); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 6px 10px; font-size: 13px; color: #cdb98a; background: #1c150a; border: 1px solid #5a4620; border-radius: 14px; }
+  .chip:hover { color: #fff2c8; } .chip.on { color: #fff2c8; background: linear-gradient(#6a4e22, #3a2a12); border-color: var(--gold); }
+  .note { font-size: 13px; color: #a8966a; font-style: italic; line-height: 1.4; }
+  .nameinput { width: 100%; box-sizing: border-box; padding: 10px; font-size: 18px; color: #fff2c8; background: #120d06; border: 2px solid var(--gold-d); border-radius: 4px; margin-bottom: 10px; font-family: inherit; }
+  .nameinput:focus { outline: none; border-color: var(--gold); }
+  .genname { width: 100%; flex: none; }
+
+  #actions { display: flex; gap: 8px; padding-top: 12px; border-top: 2px solid var(--gold-d); }
+  .btn { flex: 1; padding: 11px 0; font-size: 16px; letter-spacing: 1px; color: #fff2c8; border: 2px solid var(--gold); border-radius: 5px;
+    background: linear-gradient(#7a5a26, #3e2c12); box-shadow: inset 0 1px 0 #e8cf86, 0 3px 5px #000; text-shadow: 0 1px 2px #000; }
+  .btn:hover { background: linear-gradient(#9a7432, #4e3716); } .btn:active { transform: translateY(1px); }
+  .btn.plain { background: linear-gradient(#3a3226, #1e1a12); border-color: #6a5a38; color: #d8c89a; }
+  .btn.save { background: linear-gradient(#3a7a34, #1e4a1a); border-color: #8ac26a; }
+  .btn.save:hover { background: linear-gradient(#4a9a42, #265a20); }
+  .vbtn { padding: 7px 12px; font-size: 13px; color: #f0e0b0; border: 1px solid var(--gold-d); border-radius: 4px; background: linear-gradient(#3a2c12, #1c150a); }
+  .vbtn:hover { background: linear-gradient(#55411a, #2a1e0c); } .vbtn.on { border-color: var(--gold); color: #fff2c8; }
+</style>
+</head>
+<body>
+<div id="stageTitle"><h1 id="title"></h1><div id="subtitle"></div></div>
+<div id="view">
+  <button class="vbtn" id="turnL" title="Turn left">&#9664;</button>
+  <button class="vbtn" id="turnR" title="Turn right">&#9654;</button>
+  <button class="vbtn" id="zoom" title="Close-up of the face (or double-click)">Face / Body</button>
+  <button class="vbtn" id="spin" title="Turntable">Spin</button>
+</div>
+<div id="hint">Drag to turn &middot; wheel to zoom</div>
+<div id="panel">
+  <div id="tabs"></div>
+  <div id="fields"></div>
+  <div id="actions">
+    <button class="btn plain" id="random">Randomize</button>
+    <button class="btn save" id="save">Accept</button>
+    <button class="btn plain" id="cancel">Cancel</button>
+  </div>
+</div>
+<script type="module" src="./looks.js"></script>
+</body>
+</html>

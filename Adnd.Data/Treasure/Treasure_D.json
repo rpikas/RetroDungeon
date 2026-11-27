@@ -4,43 +4,48 @@
     "CopperPieces": {
       "Amount": "1d8*1000",
       "Chance": 10
-      },
-      "SilverPieces": {
-        "Amount": "1d12*1000",
-        "Chance": 15
-      },
-      "ElectrumPieces": {
-        "Amount": "1d8*1000",
-        "Chance": 15
-      },
-      "GoldPieces": {
-        "Amount": "1d6*1000",
-        "Chance": 50
-      },
-      "PlatinumPieces": {
-        "Amount": "nil",
-        "Chance": 0
-      }
     },
-    "Gems": {
-      "Amount": "1d10",
-      "Chance": 25,
-      "MinValueGp": 10,
-      "MaxValueGp": 100
+    "SilverPieces": {
+      "Amount": "1d12*1000",
+      "Chance": 15
     },
-    "Jewelry": {
-      "Amount": "1d6",
-      "Chance": 25,
-      "MinValueGp": 100,
-      "MaxValueGp": 1000
+    "ElectrumPieces": {
+      "Amount": "1d8*1000",
+      "Chance": 15
     },
-    "Magic": {
-      "Rolls": [
-        {
-          "Table": "Any",
-          "Amount": "3",
-          "Chance": 15
-        }
-      ]
+    "GoldPieces": {
+      "Amount": "1d6*1000",
+      "Chance": 50
+    },
+    "PlatinumPieces": {
+      "Amount": "nil",
+      "Chance": 0
     }
+  },
+  "Gems": {
+    "Amount": "1d10",
+    "Chance": 30,
+    "MinValueGp": 10,
+    "MaxValueGp": 100
+  },
+  "Jewelry": {
+    "Amount": "1d6",
+    "Chance": 25,
+    "MinValueGp": 100,
+    "MaxValueGp": 1000
+  },
+  "Magic": {
+    "Rolls": [
+      {
+        "Table": "Any",
+        "Amount": "2",
+        "Chance": 15
+      },
+      {
+        "Table": "Potion",
+        "Amount": "1",
+        "Chance": 15
+      }
+    ]
   }
+}

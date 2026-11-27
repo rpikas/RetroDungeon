@@ -428,7 +428,7 @@
     {
       "Name": "Devil, Pit Fiend",
       "Type": "Devil",
-      "Frequency": "Very Rare",
+      "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 3,
       "ArmorClass": -3,
@@ -493,7 +493,8 @@
           "Name": "Immunity to fire and heat",
           "Description": "Immune to fire."
         }
-      ]
+      ],
+      "%InLair": "65"
     },
     {
       "Name": "Dragon, Green",
@@ -662,7 +663,7 @@
     {
       "Name": "Giant, Storm",
       "Type": "Giant",
-      "Frequency": "Common",
+      "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 4,
       "ArmorClass": 1,

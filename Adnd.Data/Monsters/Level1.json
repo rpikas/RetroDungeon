@@ -12,7 +12,7 @@
       "HitDice": 2,
       "HitDiceType": 8,
       "ExtraHitPoints": 0,
-      "%InLair": "70",
+      "%InLair": "10",
       "TreasureType": "Q(x3),S",
       "IndividualTreasure": "",
       "Attacks": [
@@ -40,7 +40,7 @@
       "Frequency": "Uncommon",
       "NumberOfAppearancesMin": 2,
       "NumberOfAppearancesMax": 5,
-      "ArmorClass": 9,
+      "ArmorClass": 4,
       "Movement": 6,
       "HitDice": 1,
       "HitDiceType": 8,
@@ -108,7 +108,7 @@
     {
       "Name": "Demon, Manes",
       "Type": "Demon",
-      "Frequency": "Very Rare",
+      "Frequency": "Rare",
       "NumberOfAppearancesMin": 4,
       "NumberOfAppearancesMax": 16,
       "ArmorClass": 7,

@@ -495,6 +495,30 @@ public sealed class TreasureService
                 continue;
             }
 
+            if (normalized.Equals("Any except weapons", StringComparison.OrdinalIgnoreCase))
+            {
+                var noWeaponPlaceholder = RollFromAnyMagicItemTypeTable(i, logs, source, excludeWeapons: true);
+                if (noWeaponPlaceholder != null)
+                    placeholders.Add(noWeaponPlaceholder);
+                continue;
+            }
+
+            if (normalized.Equals("Misc", StringComparison.OrdinalIgnoreCase)
+                || normalized.Equals("Misc Magic", StringComparison.OrdinalIgnoreCase)
+                || normalized.Equals("Miscellaneous Magic", StringComparison.OrdinalIgnoreCase))
+            {
+                logs.Add($"    Magic item #{i}: Miscellaneous Magic from table key '{requestedTable}' (random E.1-E.5).");
+                placeholders.AddRange(RollMagicItems($"E{_random.Next(1, 6)}", 1, logs, source));
+                continue;
+            }
+
+            if (normalized.Equals("Map", StringComparison.OrdinalIgnoreCase))
+            {
+                logs.Add($"    Magic item #{i}: map from table key '{requestedTable}'.");
+                placeholders.Add(CreateMagicPlaceholder("Misc Magic", source, "Treasure map"));
+                continue;
+            }
+
             if (normalized.Equals("Potion", StringComparison.OrdinalIgnoreCase)
                 || normalized.Equals("Potions", StringComparison.OrdinalIgnoreCase))
             {
@@ -650,9 +674,9 @@ public sealed class TreasureService
         return placeholders;
     }
 
-    private TreasureMagicPlaceholderResult? RollFromAnyMagicItemTypeTable(int itemNumber, List<string> logs, string source)
+    private TreasureMagicPlaceholderResult? RollFromAnyMagicItemTypeTable(int itemNumber, List<string> logs, string     source, bool excludeWeapons = false)
     {
-        var typeRoll = _random.Next(1, 101);
+            var typeRoll = _random.Next(1, excludeWeapons ? 76 : 101);
 
         if (typeRoll <= 20)
         {

@@ -66,6 +66,32 @@ const painters = {
     ctx.fillStyle = '#e8e8e8'; ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 2500; i++) { ctx.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.05})`; ctx.fillRect(r() * s, r() * s, 2, 2); }
   },
+  stone(ctx, s, r) {
+    ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, 0, s, s);
+    const rows = 8, h = s / rows;
+    for (let j = 0; j < rows; j++) {
+      let x = (j % 2) * -20;
+      while (x < s) {
+        const w = 40 + r() * 36;
+        const v = 150 + Math.floor(r() * 80);
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x + 1, j * h + 1, w - 2, h - 2);
+        for (let k = 0; k < 14; k++) { ctx.fillStyle = `rgba(0,0,0,${r() * 0.12})`; ctx.fillRect(x + r() * w, j * h + r() * h, 2, 2); }
+        x += w;
+      }
+    }
+  },
+  tiles(ctx, s, r) {
+    ctx.fillStyle = '#7a7a7a'; ctx.fillRect(0, 0, s, s);
+    const rows = 12, h = s / rows, w = 28;
+    for (let j = 0; j < rows; j++) {
+      for (let x = (j % 2) * -w / 2; x < s; x += w) {
+        const v = 170 + Math.floor(r() * 70);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.beginPath(); ctx.roundRect(x + 1, j * h, w - 2, h + 3, 4); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1, j * h + h - 1, w - 2, 2);
+      }
+    }
+  },
   planks(ctx, s, r) {
     ctx.fillStyle = '#d4d4d4'; ctx.fillRect(0, 0, s, s);
     const n = 6;

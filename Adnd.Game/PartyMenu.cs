@@ -1370,26 +1370,12 @@ public class PartyMenu
             return;
         }
 
-        Console.Clear();
-        Console.WriteLine("=== REMOVE MEMBER ===\n");
-        Console.WriteLine($"{"#",-3} {"Name",-15} {"Class",-16} {"HP",-8} {"Status",-20}");
-        Console.WriteLine(new string('-', 66));
-
-        for (int i = 0; i < activeMembers.Count; i++)
-        {
-            var c = rosterDict[activeMembers[i]];
-            var cls = c.Classes != null && c.Classes.Count > 0
-                ? string.Join("/", c.Classes.Select(cc => cc.ToDisplayString()))
-                : c.Class.ToDisplayString();
-            var hp = $"{c.CurrentHitPoints}/{c.MaxHitPoints}";
-            var aliveDead = c.HasStatus(CharacterStatus.Dead) || c.CurrentHitPoints <= 0 ? "Dead" : "Alive";
-            var fullStatus = c.Status != CharacterStatus.None ? $"{aliveDead} ({GetStatusDisplay(c)})" : aliveDead;
-
-            Console.WriteLine($"{i + 1,-3} {c.Name,-15} {cls,-16} {hp,-8} {fullStatus,-20}");
-        }
-
-        Console.Write("\nChoose #: ");
-        var sel = InputHelper.ReadNumber(1, activeMembers.Count);
+        // The party list is already on screen from the menu; just ask who goes.
+        Console.Write("\nRemove which member # (click a member or press its number): ");
+        Console.ClickableNumberDigits = 1;
+        int? sel;
+        try { sel = InputHelper.ReadNumber(1, activeMembers.Count, 1, echoTypedCharacters: true); }
+        finally { Console.ClickableNumberDigits = 0; }
         if (sel.HasValue)
         {
             var toRemove = activeMembers[sel.Value - 1];

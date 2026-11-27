@@ -1,7 +1,7 @@
 import { buildFigure } from './figure.js';
 
 // The party in formation: three in the front row, up to three in a second row behind. The dead are dragged along.
-export function createParty(THREE, world, members) {
+export function createParty(THREE, world, members, opts = {}) {
   const group = new THREE.Group();
   const infos = (members.length ? members : [{ name: 'Hero', class: 'Fighter' }]).slice(0, 6);
   const figures = infos.map((m, i) => {
@@ -37,7 +37,11 @@ export function createParty(THREE, world, members) {
     sx = Math.cos(a) * r;
     sz = Math.sin(a) * r;
   }
-  world.setClearing(sx, sz, 12);
+  if (opts.start) {
+    sx = opts.start.x;
+    sz = opts.start.z;
+    heading = opts.start.heading ?? heading;
+  } else world.setClearing(sx, sz, 12);
   leader.position.set(sx, ground(sx, sz), sz);
 
   // Rotation about x: negative swings a hanging limb forward, positive swings it back.
@@ -123,7 +127,8 @@ export function createParty(THREE, world, members) {
     });
   }
   function move(dx, dz, dt) {
-    const nx = leader.position.x + dx, nz = leader.position.z + dz;
+    let nx = leader.position.x + dx, nz = leader.position.z + dz;
+    if (resolver) ({ x: nx, z: nz } = resolver(nx, nz, leader.position.x, leader.position.z));
     // Deep water blocks walking; shallows are wadeable.
     if (world.heightAt(nx, nz) > world.waterLevel - 1.2) {
       leader.position.x = nx;
@@ -150,5 +155,15 @@ export function createParty(THREE, world, members) {
     figures.forEach((_, i) => { dead[i] = !!flags[i]; });
   }
 
-  return { group, leader, figures, move, idle, setDead };
+  function teleport(x, z, h) {
+    leader.position.set(x, ground(x, z), z);
+    heading = h;
+    layout(false);
+  }
+
+  // Collision: the city walls outdoors, replaced by the dungeon walls underground.
+  let resolver = opts.city ? (x, z) => opts.city.resolve(x, z) : null;
+  const setResolver = fn => { resolver = fn ?? (opts.city ? (x, z) => opts.city.resolve(x, z) : null); };
+
+  return { group, leader, figures, move, idle, setDead, teleport, setResolver, dead };
 }

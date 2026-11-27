@@ -14,7 +14,7 @@
       "Chance": 0
     },
     "GoldPieces": {
-      "Amount": "5d30*1000",
+      "Amount": "5d6*1000",
       "Chance": 60
     },
     "PlatinumPieces": {
@@ -40,11 +40,6 @@
         "Table": "Map",
         "Amount": "1",
         "Chance": 55
-      },
-      {
-        "Table": "Miscellaneous magic plus 1 potion",
-        "Amount": "2",
-        "Chance": 60
       }
     ]
   }

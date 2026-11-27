@@ -473,7 +473,7 @@
     {
       "Name": "Orcus",
       "Type": "Demon Prince",
-      "Frequency": "Unique",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": -6,
@@ -539,7 +539,7 @@
       "Intelligence": "Supra-genius",
       "Alignment": "Lawful evil",
       "Type": "Devil, Arch",
-      "Frequency": "Unique",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": -7,
@@ -593,10 +593,10 @@
     {
       "Name": "Dragon, Chromatic",
       "Type": "Dragon",
-      "Frequency": "Unique",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 2,
-      "ArmorClass": -3,
+      "ArmorClass": 0,
       "HitDice": 15,
       "Size": "Medium",
       "Movement": 12,
@@ -661,10 +661,10 @@
     {
       "Name": "Dragon, Platinum (Bahamut)",
       "Type": "Dragon",
-      "Frequency": "Unique",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 2,
-      "ArmorClass": -4,
+      "ArmorClass": -3,
       "HitDice": 15,
       "Size": "Medium",
       "Movement": 12,
@@ -713,7 +713,8 @@
       "Source": "Adnd",
       "DungeonRandomMonsterTableReference": "Level 10, Roll 31-40 then Dragon Subtable",
       "Intelligence": "Supra-genius",
-      "Alignment": "Lawful good"
+      "Alignment": "Lawful good",
+      "%InLair": "75"
     },
     {
       "Name": "Red Dragon (Young Adult)",
@@ -969,7 +970,7 @@
     {
       "Name": "Baalzebul",
       "Type": "Devil, Archfiend",
-      "Frequency": "Unique",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": -5,
@@ -1020,7 +1021,8 @@
         }
       ],
       "Intelligence": "Genius",
-      "Alignment": "Lawful evil"
+      "Alignment": "Lawful evil",
+      "%InLair": "80"
     },
     {
       "Name": "Dispater",
@@ -1076,12 +1078,13 @@
         }
       ],
       "Intelligence": "Genius",
-      "Alignment": "Lawful evil"
+      "Alignment": "Lawful evil",
+      "%InLair": "80"
     },
     {
       "Name": "Geryon",
       "Type": "Devil, Archfiend",
-      "Frequency": "Unique",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": -3,
@@ -1129,7 +1132,8 @@
         }
       ],
       "Intelligence": "Exceptional",
-      "Alignment": "Lawful evil"
+      "Alignment": "Lawful evil",
+      "%InLair": "70"
     },
     {
       "Name": "Demogorgon",

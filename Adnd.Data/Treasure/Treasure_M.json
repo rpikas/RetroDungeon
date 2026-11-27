@@ -1,27 +1,36 @@
 {
   "Name": "Treasure Type M",
   "Coins": {
-    "CopperPieces": { "Amount": "0", "Chance": 0 },
-    "SilverPieces": { "Amount": "0", "Chance": 0 },
-    "ElectrumPieces": { "Amount": "0", "Chance": 0 },
-    "GoldPieces": { "Amount": "2d4", "Chance": 100 },
-    "PlatinumPieces": { "Amount": "0", "Chance": 0 }
+    "CopperPieces": {
+      "Amount": "nil",
+      "Chance": 0
+    },
+    "SilverPieces": {
+      "Amount": "nil",
+      "Chance": 0
+    },
+    "ElectrumPieces": {
+      "Amount": "nil",
+      "Chance": 0
+    },
+    "GoldPieces": {
+      "Amount": "2d4",
+      "Chance": 100
+    },
+    "PlatinumPieces": {
+      "Amount": "nil",
+      "Chance": 0
+    }
   },
   "Gems": {
-    "Amount": "0",
-    "Chance": 0,
-    "MinValueGp": 0,
-    "MaxValueGp":0
+    "Amount": "nil",
+    "Chance": 0
   },
   "Jewelry": {
-    "Amount": "0",
-    "Chance": 0,
-    "MinValueGp": 0,
-    "MaxValueGp": 0
+    "Amount": "nil",
+    "Chance": 0
   },
   "Magic": {
-    "Rolls": [
-      { "Table": "Potion", "Amount": "0", "Chance": 0 }
-    ]
+    "Rolls": []
   }
 }

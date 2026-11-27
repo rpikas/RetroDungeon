@@ -35,23 +35,22 @@
     "MaxValueGp": 1000
   },
   "Magic": {
-      "Rolls": [
-        {
-          "Table": "Misc",
-          "Amount": "1",
-          "Chance": 3
-        },
-        {
-          "Table": "Sword",
-          "Amount": "1",
-          "Chance": 3
-        },
-        {
-          "Table": "Armor",
-          "Amount": "1",
-          "Chance": 4
-        }
-      ]
-    }
+    "Rolls": [
+      {
+        "Table": "Weapon",
+        "Amount": "1",
+        "Chance": 3
+      },
+      {
+        "Table": "Sword",
+        "Amount": "1",
+        "Chance": 3
+      },
+      {
+        "Table": "Armor",
+        "Amount": "1",
+        "Chance": 4
+      }
+    ]
   }
-
+}

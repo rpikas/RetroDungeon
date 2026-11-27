@@ -168,6 +168,9 @@ public class Character
     public int ArmorClass { get; set; }
     public int Move { get; set; } = 12;
     public Gender Gender { get; set; }
+
+    /// <summary>Chosen looks for Eldoria; null until the player designs them.</summary>
+    public CharacterAppearance? Appearance { get; set; }
     public Alignment Alignment { get; set; }
     public int Age { get; set; }
     public int AgeDays { get; set; }

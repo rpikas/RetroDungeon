@@ -2,7 +2,7 @@
   "Name": "Treasure Type H",
   "Coins": {
     "CopperPieces": {
-      "Amount": "5d30*1000",
+      "Amount": "5d6*1000",
       "Chance": 25
     },
     "SilverPieces": {
@@ -10,15 +10,15 @@
       "Chance": 40
     },
     "ElectrumPieces": {
-      "Amount": "10d40*1000",
+      "Amount": "10d4*1000",
       "Chance": 40
     },
     "GoldPieces": {
-      "Amount": "10d60*1000",
+      "Amount": "10d6*1000",
       "Chance": 55
     },
     "PlatinumPieces": {
-      "Amount": "5d50*100",
+      "Amount": "5d10*100",
       "Chance": 25
     }
   },
@@ -38,7 +38,17 @@
     "Rolls": [
       {
         "Table": "Any",
-        "Amount": "6",
+        "Amount": "4",
+        "Chance": 15
+      },
+      {
+        "Table": "Potion",
+        "Amount": "1",
+        "Chance": 15
+      },
+      {
+        "Table": "Scroll",
+        "Amount": "1",
         "Chance": 15
       }
     ]

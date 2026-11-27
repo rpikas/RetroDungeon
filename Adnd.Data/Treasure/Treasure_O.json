@@ -30,5 +30,7 @@
     "Amount": "nil",
     "Chance": 0
   },
-  "Magic": { "Rolls": [] }
+  "Magic": {
+    "Rolls": []
+  }
 }

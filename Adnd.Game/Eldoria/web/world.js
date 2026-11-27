@@ -1,4 +1,5 @@
 // Procedural Eldoria: seeded fBm terrain, rivers/lakes at a water level, biomes by height and moisture.
+import { CITY, STATIONS } from './citylayout.js';
 function mulberry(seed) {
   let a = seed >>> 0;
   return () => {
@@ -72,7 +73,7 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   const moist = makeNoise(seed * 104729 + 7);
   const warp = makeNoise(seed * 15485863 + 3);
 
-  function heightAt(x, z) {
+  function baseHeight(x, z) {
     const wx = x + warp(x * 0.002, z * 0.002) * 150;
     const wz = z + warp(x * 0.002 + 9.1, z * 0.002 + 4.7) * 150;
     let amp = 1, freq = 0.0035, h = 0;
@@ -85,6 +86,31 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     const river = Math.abs(noise(wx * 0.0018 + 50, wz * 0.0018 + 50));
     const carve = Math.max(0, 1 - river / 0.035);
     h = h * 55 + 4 - carve * carve * 9;
+    // Level ground for the city, blending back into the wilderness.
+    const d = Math.hypot(x - CITY.x, z - CITY.z);
+    if (d < CITY.flatOuter) {
+      const u = Math.min(1, Math.max(0, (d - CITY.flatInner) / (CITY.flatOuter - CITY.flatInner)));
+      const t = 1 - u * u * (3 - 2 * u);
+      h += (CITY.height - h) * t;
+    }
+    return h;
+  }
+
+  // Each dragonfly station sits on a level, dry pad that blends back into the wilderness.
+  const STATION_FLAT = 22, STATION_BLEND = 55;
+  // While the party is underground the ground is level at this height (null outdoors).
+  let flat = null;
+  const stationHeight = new Map(STATIONS.map(s => [s.id, Math.max(8, Math.min(30, baseHeight(s.x, s.z)))]));
+
+  function heightAt(x, z) {
+    if (flat !== null) return flat;
+    let h = baseHeight(x, z);
+    for (const s of STATIONS) {
+      const d = Math.hypot(x - s.x, z - s.z);
+      if (d >= STATION_BLEND) continue;
+      const u = Math.min(1, Math.max(0, (d - STATION_FLAT) / (STATION_BLEND - STATION_FLAT)));
+      h += (stationHeight.get(s.id) - h) * (1 - u * u * (3 - 2 * u));
+    }
     return h;
   }
 
@@ -142,7 +168,8 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 10, far: 500 });
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x4a5a2a, 0.9));
+  const hemi = new THREE.HemisphereLight(0xbcd6ff, 0x4a5a2a, 0.9);
+  scene.add(hemi);
 
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2),
@@ -169,6 +196,10 @@ export function createWorld(THREE, scene, seed, renderer = null) {
       pos.setY(i, h);
       const slope = Math.abs(heightAt(x + 2, z) - h) / 2 + Math.abs(heightAt(x, z + 2) - h) / 2;
       const c = colorFor(h, moistureAt(x, z), slope);
+      // Packed earth inside the walls and beaten grass around the city.
+      const cd = Math.hypot(x - CITY.x, z - CITY.z);
+      if (Math.max(Math.abs(x - CITY.x), Math.abs(z - CITY.z)) < CITY.wall) c.set(0x8a7f66);
+      else if (cd < CITY.flatInner) c.lerp(new THREE.Color(0x6a8a3a), 0.85);
       colors.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -188,6 +219,8 @@ export function createWorld(THREE, scene, seed, renderer = null) {
       const h = heightAt(x, z);
       const m = moistureAt(x, z);
       if (h < WATER_LEVEL + 1.5 || h > 45) continue;
+      if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 10) continue;
+      if (STATIONS.some(s => Math.hypot(x - s.x, z - s.z) < 30)) continue;
       if (Math.hypot(x - clearing.x, z - clearing.z) < clearing.r) continue;
       if (rnd() > (m > 0.58 ? 0.9 : m > 0.42 ? 0.2 : 0.05)) continue;
       spots.push([x, h, z, 0.7 + rnd() * 0.9]);
@@ -238,5 +271,16 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   // Keeps trees off the spot where the party appears (set before the first chunks are built).
   const setClearing = (x, z, r) => { clearing.x = x; clearing.z = z; clearing.r = r; };
 
-  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, waterLevel: WATER_LEVEL, seed };
+  // Underground: the sky, sun, sea and terrain are switched off, the ground becomes level and the air dark.
+  function setIndoors(on) {
+    flat = on ? 0 : null;
+    group.visible = !on;
+    water.visible = !on;
+    sun.visible = !on;
+    hemi.intensity = on ? 0.7 : 0.9;
+    scene.background = new THREE.Color(on ? 0x050407 : 0x9ec3e6);
+    scene.fog = on ? new THREE.Fog(0x050407, 18, 80) : new THREE.Fog(0xb8d2ea, 150, 520);
+  }
+
+  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, waterLevel: WATER_LEVEL, seed };
 }

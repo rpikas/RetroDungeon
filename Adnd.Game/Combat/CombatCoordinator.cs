@@ -4010,7 +4010,51 @@ public sealed class CombatCoordinator
 
     private EncounterForm? _chestForm;
 
+    /// <summary>Raised with true while a treasure chest is being dealt with and false when done, so a host can show the chest in its scene.</summary>
+    public event Action<bool>? ChestPresenceChanged;
+
+    /// <summary>Raised when a party member starts working on the chest ("inspect" or "disarm") for the given seconds, so a host can animate it.</summary>
+    public event Action<Character, string, double>? ChestWork;
+
+    private void ShowChestWork(Character who, string phase, double seconds)
+    {
+        if (ChestWork == null)
+            return;
+        ChestWork.Invoke(who, phase, seconds);
+        WaitWithEvents(seconds + 0.2);
+    }
+
+    /// <summary>Raised when a chest trap goes off (kind, affected members, applied=false) so a host can animate it, and again once its effects are applied (applied=true).</summary>
+    public event Action<string, IReadOnlyList<Character>, bool>? ChestTrapFx;
+
+    private void PlayTrapFx(string kind, IEnumerable<Character> targets)
+    {
+        if (ChestTrapFx == null)
+            return;
+        ChestTrapFx.Invoke(kind, targets.ToList(), false);
+        WaitWithEvents(2.4);
+    }
+
+    private void TrapEffectApplied() => ChestTrapFx?.Invoke("", Array.Empty<Character>(), true);
+
+    private static void WaitWithEvents(double seconds)
+    {
+        var end = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < end)
+        {
+            Application.DoEvents();
+            Thread.Sleep(15);
+        }
+    }
+
     private LairChestResolutionResult ResolveLairChestInteraction(IWin32Window owner, CombatSession session, List<Character> survivors, int dungeonLevel, ChestTrapType trapType, EncounterForm? rewardForm = null)
+    {
+        ChestPresenceChanged?.Invoke(true);
+        try { return ResolveLairChestInteractionCore(owner, session, survivors, dungeonLevel, trapType, rewardForm); }
+        finally { ChestPresenceChanged?.Invoke(false); }
+    }
+
+    private LairChestResolutionResult ResolveLairChestInteractionCore(IWin32Window owner, CombatSession session, List<Character> survivors, int dungeonLevel, ChestTrapType trapType, EncounterForm? rewardForm = null)
     {
         var result = new LairChestResolutionResult
         {
@@ -4101,6 +4145,7 @@ public sealed class CombatCoordinator
             return false;
 
         var isWizardry = caster.WizardryClass != null;
+        ShowChestWork(caster, "inspect", 2.5);
         var findTrapsSpell = _spellRepository.LoadAll()
             .FirstOrDefault(s => string.Equals(s.Name, isWizardry ? "Calfo" : "Find Traps", StringComparison.OrdinalIgnoreCase));
 
@@ -4178,6 +4223,7 @@ public sealed class CombatCoordinator
             _dualClassService.MarkOriginalClassFunctionUsed(inspector);
 
         var thiefLevel = GetEffectiveThiefSkillLevel(inspector);
+        ShowChestWork(inspector, "inspect", 2.5);
         var chance = Math.Clamp((int)Math.Round(AbilitiesTables.ThiefFindRemoveTraps(thiefLevel, inspector.Race, inspector.Abilities.Dexterity), MidpointRounding.AwayFromZero), 1, 99);
         var roll = _dice.Roll(100);
         var found = roll <= chance && result.TrapType != ChestTrapType.None;
@@ -4202,6 +4248,7 @@ public sealed class CombatCoordinator
         }
 
         var disarmChance = Math.Clamp((int)Math.Round(AbilitiesTables.ThiefFindRemoveTraps(thiefLevel, inspector.Race, inspector.Abilities.Dexterity), MidpointRounding.AwayFromZero), 1, 99);
+        ShowChestWork(inspector, "disarm", 3.5);
         var disarmRoll = _dice.Roll(100);
         var disarmed = disarmRoll <= disarmChance;
         RuleApplicationInfo.PublishLinked("PHB", "28TheifSpeicilaAbilitesChance", $"Disarm Traps check ({inspector.Name}): 1d100={disarmRoll} vs {disarmChance}% => {(disarmed ? "disarmed" : "failed")}");
@@ -4235,6 +4282,7 @@ public sealed class CombatCoordinator
             _dualClassService.MarkOriginalClassFunctionUsed(disarmer);
 
         var disarmerThiefLevel = GetEffectiveThiefSkillLevel(disarmer);
+        ShowChestWork(disarmer, "disarm", 3.5);
         var disarmChance = Math.Clamp((int)Math.Round(AbilitiesTables.ThiefFindRemoveTraps(disarmerThiefLevel, disarmer.Race, disarmer.Abilities.Dexterity), MidpointRounding.AwayFromZero), 1, 99);
         var disarmRoll = _dice.Roll(100);
         var disarmed = disarmRoll <= disarmChance;
@@ -4258,11 +4306,14 @@ public sealed class CombatCoordinator
         switch (trapType)
         {
             case ChestTrapType.PoisonNeedle:
+                PlayTrapFx("needle", new[] { opener });
                 opener.AddStatus(CharacterStatus.Poisoned);
+                TrapEffectApplied();
                 ShowTrapTriggeredDialog(owner, session, "Poison Needle", $"{opener.Name} is poisoned.");
                 break;
 
             case ChestTrapType.ExplodingBox:
+                PlayTrapFx("explosion", survivors);
                 var mult = Math.Max(1, dungeonLevel);
                 var dmg = _dice.Roll(6) * mult;
                 var explodedDeaths = new List<string>();
@@ -4276,10 +4327,12 @@ public sealed class CombatCoordinator
                 if (explodedDeaths.Count > 0)
                     explodingOutcome += Environment.NewLine + $"Died: {string.Join(", ", explodedDeaths)}.";
 
+                TrapEffectApplied();
                 ShowTrapTriggeredDialog(owner, session, "Exploding Box", explodingOutcome);
                 break;
 
             case ChestTrapType.GasBomb:
+                PlayTrapFx("gas", survivors);
                 foreach (var c in survivors)
                 {
                     var saveTarget = _savingThrowService.GetSaveTarget(c, SaveThrowType.ParalyzationPoisonDeath);
@@ -4287,25 +4340,30 @@ public sealed class CombatCoordinator
                     if (saveRoll < saveTarget)
                         c.AddStatus(CharacterStatus.Poisoned);
                 }
+                TrapEffectApplied();
                 ShowTrapTriggeredDialog(owner, session, "Gas Bomb", "Failed poison saves are poisoned.");
                 break;
 
             case ChestTrapType.CrossbowBolt:
+                PlayTrapFx("crossbow", new[] { opener });
                 var boltDamage = _dice.Roll(6);
                 var boltKilled = ApplyTrapDamageAndMarkDeath(opener, boltDamage);
                 var boltOutcome = $"{opener.Name} takes {boltDamage} damage.";
                 if (boltKilled)
                     boltOutcome += Environment.NewLine + $"{opener.Name} dies.";
 
+                TrapEffectApplied();
                 ShowTrapTriggeredDialog(owner, session, "Crossbow Bolt", boltOutcome);
                 break;
 
             case ChestTrapType.Alarm:
+                PlayTrapFx("alarm", Array.Empty<Character>());
                 result.TriggeredAlarmEncounter = true;
                 ShowTrapTriggeredDialog(owner, session, "Alarm", "Another monster group approaches!");
                 break;
 
             case ChestTrapType.MageBlaster:
+                PlayTrapFx("mage", survivors.Where(Adnd.Core.Treasure.ChestTrapTargets.IsHitByMageBlaster));
                 var mageDeaths = new List<string>();
                 foreach (var c in survivors.Where(Adnd.Core.Treasure.ChestTrapTargets.IsHitByMageBlaster))
                 {
@@ -4324,10 +4382,12 @@ public sealed class CombatCoordinator
                 if (mageDeaths.Count > 0)
                     mageOutcome += Environment.NewLine + $"Died: {string.Join(", ", mageDeaths)}.";
 
+                TrapEffectApplied();
                 ShowTrapTriggeredDialog(owner, session, "Mage Blaster", mageOutcome);
                 break;
 
             case ChestTrapType.PriestBlaster:
+                PlayTrapFx("priest", survivors.Where(Adnd.Core.Treasure.ChestTrapTargets.IsHitByPriestBlaster));
                 var priestDeaths = new List<string>();
                 foreach (var c in survivors.Where(Adnd.Core.Treasure.ChestTrapTargets.IsHitByPriestBlaster))
                 {
@@ -4348,6 +4408,7 @@ public sealed class CombatCoordinator
                 if (priestDeaths.Count > 0)
                     priestOutcome += Environment.NewLine + $"Died: {string.Join(", ", priestDeaths)}.";
 
+                TrapEffectApplied();
                 ShowTrapTriggeredDialog(owner, session, "Priest Blaster", priestOutcome);
                 break;
 

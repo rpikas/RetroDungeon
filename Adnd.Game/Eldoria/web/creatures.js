@@ -1,13 +1,85 @@
+import { buildFigure } from './figure.js';
+
 // Procedural creatures for outdoor encounters. Every creature faces +z, stands on y = 0 and returns a Group
 // whose userData.tick(seconds) plays a small idle animation.
+// Humans and man-sized humanoids are built with the party's figure pipeline (real head and body, gear) instead.
+const ARMOR_NAME = { plate: 'Plate Mail', chain: 'Chain Mail', studded: 'Studded Leather', leather: 'Leather Armor', fur: 'Hide Armor' };
+const WEAPON_NAME = { sword: 'Sword', scimitar: 'Sword', axe: 'Axe', spear: 'Spear', club: 'Club', bigclub: 'Club', stone: 'Club', bone: 'Club', mace: 'Mace', flail: 'Flail', dagger: 'Dagger', halberd: 'Halberd' };
+
+function figureInfo(name, spec) {
+  const n = name.toLowerCase();
+  if (spec.kind !== 'humanoid' || spec.snout || spec.horns || spec.canineEars || has(n, 'ogre', 'troll', 'giant', 'cyclops', 'ettin', 'minotaur', 'kobold', 'gnoll', 'lizard')) return null;
+  const race = has(n, 'hobgoblin') ? 'Hobgoblin' : has(n, 'goblin') ? 'Goblin' : has(n, 'bugbear') ? 'Bugbear'
+    : /\borcs?\b/.test(n) || has(n, 'orcish') ? 'Orc' : has(n, 'dwarf') ? 'Dwarf' : has(n, 'gnome') ? 'Gnome' : has(n, 'halfling') ? 'Halfling' : has(n, 'elf') ? 'Elf' : has(n, 'ghast', 'humanoid') ? 'HalfOrc' : 'Human';
+  const cls = has(n, 'mage', 'wizard') ? 'Magic-User' : has(n, 'cleric', 'priest', 'pilgrim') ? 'Cleric' : has(n, 'thief', 'bandit', 'brigand') ? 'Thief' : 'Fighter';
+  const monster = !['Human', 'Dwarf', 'Elf', 'Gnome', 'Halfling'].includes(race);
+  const eq = { body: ARMOR_NAME[spec.armor] ?? '', mainHand: WEAPON_NAME[spec.weapon] ?? '', head: spec.helm ? 'Helm' : '', shield: !!spec.shield };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  // Hobgoblins differ from one another: armour, helm and shield are rolled per individual.
+  const hob = race === 'Hobgoblin';
+  if (hob) {
+    eq.body = pick(['Chain Mail', 'Studded Leather', 'Leather Armor', 'Banded Mail', 'Hide Armor']);
+    eq.head = pick(['Helm', '', '', '', 'Leather Cap']);
+    eq.shield = spec.weapon !== 'halberd' && spec.weapon !== 'spear' ? Math.random() < 0.55 : false;
+  }
+  return {
+    name: name + Math.floor(Math.random() * 1000), class: cls, race, gender: Math.random() < 0.15 && race === 'Human' ? 'Female' : 'Male',
+    equipment: eq, heightScale: 0.97 + Math.random() * 0.08, widthScale: 0.95 + Math.random() * 0.1,
+    appearance: {
+      skin: hob ? pick(['Natural', 'Tanned', 'Light', 'Dark']) : 'Natural', hairColor: hob ? pick(['Black', 'Black', 'Dark brown', 'Red']) : pick(['Black', 'Dark brown', 'Brown', 'Auburn', 'Grey', 'Blond']), hairStyle: monster ? pick(['Bald', 'Mohawk', 'Wild', 'Short']) : pick(['Short', 'Ponytail', 'Long', 'Shaved']),
+      beard: race === 'Dwarf' ? 'Braided' : monster ? 'None' : pick(['None', 'None', 'Stubble', 'Full']),
+      face: pick(['Narrow', 'Broad', 'Angular', 'Natural']), demeanor: monster || has(n, 'bandit', 'brigand', 'thief', 'berserker') ? 'Evil' : 'Plain',
+      eyes: monster ? 'Amber' : pick(['Brown', 'Blue', 'Green', 'Grey', 'Hazel']),
+      clothColor: hob ? pick(['Crimson', 'Red', 'Black', 'Brown', 'Orange', 'Purple']) : pick(['Brown', 'Grey', 'Forest', 'Crimson', 'Black', 'Navy']), armorColor: undefined
+    }
+  };
+}
+
+function buildFigureCreature(THREE, info) {
+  const fig = buildFigure(THREE, info, 0);
+  const group = new THREE.Group();
+  group.add(fig);
+  const { arms, legs, body } = fig.userData;
+  const phase = Math.random() * 6;
+  const lean = info.race === 'Hobgoblin' ? 0.14 : 0;
+  group.userData.tick = t => {
+    const s = Math.sin(t * 1.8 + phase);
+    body.position.y = s * 0.006;
+    body.rotation.x = lean;
+    body.rotation.y = Math.sin(t * 0.7 + phase) * 0.04;
+    arms.forEach((arm, i) => {
+      arm.shoulder.rotation.x = Math.sin(t * 1.3 + phase + i * 2) * 0.06;
+      arm.elbow.rotation.x = -0.2 + s * 0.03;
+    });
+    legs.forEach(leg => { leg.hip.rotation.x = 0; leg.knee.rotation.x = 0; });
+  };
+  group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return group;
+}
 export function createCreature(THREE, name) {
   const spec = classify(name);
   if (spec.weaponChoices) spec.weapon = spec.weaponChoices[Math.floor(Math.random() * spec.weaponChoices.length)];
+  const info = figureInfo(String(name ?? ''), spec);
+  if (info) return buildFigureCreature(THREE, info);
   const ctx = makeContext(THREE, spec);
   const group = ({
-    dragon: buildDragon, quad: buildQuadruped, bird: buildQuadruped, humanoid: buildHumanoid, undead: buildHumanoid,
+    dragon: buildDragon, quad: buildQuadruped, horse: buildHorse, bird: buildQuadruped, humanoid: buildHumanoid, undead: buildHumanoid,
     insect: buildInsect, spider: buildInsect, serpent: buildSerpent, beholder: buildBeholder, blob: buildBlob,
   }[spec.kind])(ctx);
+  // Flyers hover well above the ground and bob gently; main.js lifts the whole creature by userData.flyHeight.
+  const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1 }[spec.kind];
+  if (hover !== undefined) {
+    const inner = new THREE.Group();
+    while (group.children.length) inner.add(group.children[0]);
+    group.add(inner);
+    const baseTick = group.userData.tick;
+    const phase = Math.random() * 6;
+    group.userData.tick = t => {
+      baseTick?.(t);
+      inner.position.y = Math.sin(t * 1.6 + phase) * 0.22;
+      inner.rotation.x = Math.sin(t * 1.1 + phase) * 0.05;
+    };
+  }
   // Individual variation so creatures of one kind are not identical: size, build and colour shift.
   const r = () => Math.random() * 2 - 1;
   const k = 1 + r() * 0.1;
@@ -27,6 +99,7 @@ export function createCreature(THREE, name) {
     o.material = m;
   });
   group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (hover !== undefined) group.userData.flyHeight = hover + group.scale.y * (spec.kind === 'dragon' ? 1.6 : 0.8);
   return group;
 }
 
@@ -55,7 +128,11 @@ function classify(rawName) {
   if (/\bbears?\b/.test(n)) return { kind: 'quad', color: has(n, 'black') ? 0x24201c : has(n, 'polar', 'white', 'cave') ? 0xe0dcd0 : 0x5e3d24, size: has(n, 'cave') ? 1.5 : 1.25, tex: 'fur', len: 1.5, h: 0.75, r: 0.62, headR: 0.36, snout: 0.3, ears: 'round', tail: 'stub', fangs: true, hump: true };
   if (has(n, 'boar', 'pig', 'warthog')) return { kind: 'quad', color: 0x3c2a20, size: 1, tex: 'fur', len: 1.3, h: 0.55, r: 0.5, headR: 0.3, snout: 0.4, ears: 'point', tail: 'stub', tusks: true, hump: true };
   if (has(n, 'lion', 'tiger', 'panther', 'leopard', 'lynx', 'cougar', 'puma') || /\bcats?\b/.test(n)) return { kind: 'quad', color: has(n, 'panther') ? 0x1c1c22 : has(n, 'tiger') ? 0xc8782a : 0xc19a55, size: 1.1, tex: 'fur', len: 1.5, h: 0.65, r: 0.38, headR: 0.3, snout: 0.2, ears: 'round', tail: 'long', fangs: true, mane: has(n, 'lion'), stripes: has(n, 'tiger') };
-  if (/\b(ox|oxen)\b/.test(n) || has(n, 'horse', 'mule', 'pony', 'bull', 'cow', 'stag', 'deer', 'elk', 'moose', 'antelope', 'goat', 'sheep', 'herd', 'camel', 'buffalo', 'bison', 'unicorn')) return { kind: 'quad', color: has(n, 'deer', 'stag', 'elk') ? 0x8a5a32 : 0x6b4a2e, size: 1.2, tex: 'fur', len: 1.7, h: 1.05, r: 0.46, headR: 0.3, snout: 0.5, ears: 'point', tail: 'long', horns: has(n, 'stag', 'elk', 'moose', 'bull', 'ox', 'goat', 'buffalo', 'bison', 'deer') ? 'antlers' : null, neck: 0.8 };
+  if (has(n, 'horse', 'pony', 'unicorn', 'steed', 'warhorse', 'stallion', 'mare')) {
+    const white = has(n, 'unicorn', 'white');
+    return { kind: 'horse', color: white ? 0xeeeae0 : has(n, 'black') ? 0x1c1814 : has(n, 'war', 'heavy', 'draft') ? 0x4a3020 : has(n, 'wild') ? 0x8a5a30 : 0x6e4426, mane: white ? 0xd8d4c8 : 0x1c1208, size: has(n, 'pony') ? 0.75 : has(n, 'war', 'heavy', 'draft') ? 1.15 : 1, tex: 'skin', unicorn: has(n, 'unicorn') };
+  }
+  if (/\b(ox|oxen)\b/.test(n) || has(n, 'mule', 'bull', 'cow', 'stag', 'deer', 'elk', 'moose', 'antelope', 'goat', 'sheep', 'herd', 'camel', 'buffalo', 'bison')) return { kind: 'quad', color: has(n, 'deer', 'stag', 'elk') ? 0x8a5a32 : 0x6b4a2e, size: 1.2, tex: 'fur', len: 1.7, h: 1.05, r: 0.46, headR: 0.3, snout: 0.5, ears: 'point', tail: 'long', horns: has(n, 'stag', 'elk', 'moose', 'bull', 'ox', 'goat', 'buffalo', 'bison', 'deer') ? 'antlers' : null, neck: 0.8 };
   if (/\brats?\b/.test(n) || has(n, 'badger', 'weasel', 'wolverine', 'otter', 'beaver', 'rodent', 'ferret', 'rabbit', 'hare')) return { kind: 'quad', color: 0x5a4c40, size: 0.8, tex: 'fur', len: 1, h: 0.35, r: 0.36, headR: 0.22, snout: 0.35, ears: 'round', tail: 'stub', fangs: true };
   if (has(n, 'lizard', 'crocodile', 'alligator', 'basilisk', 'salamander', 'dinosaur', 'saurus', 'rex', 'turtle')) return { kind: 'quad', color: 0x5a7a3a, size: 1.3, tex: 'scale', len: 1.9, h: 0.35, r: 0.4, headR: 0.3, snout: 0.8, ears: null, tail: 'croc', fangs: true, sprawl: true };
   if (has(n, 'blink dog', 'dog')) return { kind: 'quad', color: 0x9a7a4a, size: 1, tex: 'fur', len: 1.2, h: 0.6, r: 0.33, headR: 0.25, snout: 0.4, ears: 'point', tail: 'bush' };
@@ -66,11 +143,13 @@ function classify(rawName) {
   if (has(n, 'bugbear')) return { kind: 'humanoid', color: 0x8a5a30, cloth: 0x5a3e28, size: 1.25, tex: 'fur', h: 1.9, bulk: 1.15, weapon: 'sword', shield: null, armor: 'studded', armorColor: 0x6a4a2a, pointyEars: true, earSize: 1.5, fangs: true, longNose: true, brow: true, eyes: 0xf0e8c0, hunch: true, claws: true, bareLegs: true, longArms: true };
   if (/\bkobolds?\b/.test(n) || has(n, 'lizard man', 'lizardman', 'lizard folk')) return { kind: 'humanoid', color: 0x8a4a30, cloth: 0x4a3a26, size: 0.8, tex: 'scale', h: 1.3, bulk: 0.85, weapon: 'spear', snout: 'reptile', eyes: 0xffd040, hunch: true, claws: true, bareLegs: true, armor: 'leather', shield: 'small' };
   if (has(n, 'goblin') && !has(n, 'hobgoblin')) return { kind: 'humanoid', color: 0x6c8a3a, cloth: 0x4a3a26, size: 0.85, tex: 'skin', h: 1.3, bulk: 0.85, weapon: 'sword', pointyEars: true, earSize: 1.6, longNose: true, fangs: true, eyes: 0xffe040, hunch: true, armor: 'leather', helm: 'leather', shield: 'small', shieldColor: 0x6a4a2a, claws: true };
-  if (has(n, 'hobgoblin')) return { kind: 'humanoid', color: 0xa06a3a, cloth: 0x7a2a22, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.1, weapon: 'sword', pointyEars: true, brow: true, fangs: true, eyes: 0xff5030, armor: 'chain', helm: 'nasal', shield: 'round', shieldColor: 0x8a2a22 };
+  if (has(n, 'hobgoblin')) return { kind: 'humanoid', color: 0xa06a3a, cloth: 0x7a2a22, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.1, weapon: 'sword', weaponChoices: ['sword', 'axe', 'spear', 'mace', 'flail', 'dagger', 'scimitar', 'halberd', 'axe', 'mace'], pointyEars: true, brow: true, fangs: true, eyes: 0xff5030, armor: 'chain', helm: 'nasal', shield: 'round', shieldColor: 0x8a2a22 };
   if (/\borcs?\b/.test(n) || has(n, 'orcish')) return { kind: 'humanoid', color: 0x5a7a40, cloth: 0x3a2e24, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.15, weapon: 'spear', snout: 'pig', tusks: true, pointyEars: true, brow: true, eyes: 0xff5030, hunch: true, armor: 'studded', armorColor: 0x4a3a2a, helm: 'spiked', shield: 'round', shieldColor: 0x7a5a30, claws: true };
   if (has(n, 'gnoll')) return { kind: 'humanoid', color: 0x9a7a4a, cloth: 0x4a3a26, size: 1.15, tex: 'fur', h: 1.9, bulk: 1.05, weapon: 'spear', snout: 'canine', canineEars: true, mane: 0x4a3a28, eyes: 0xffd040, hunch: true, armor: 'leather', armorColor: 0x5a4a30, shield: 'round', shieldColor: 0x6a4a2a, claws: true, bareLegs: true, fangs: true };
   if (has(n, 'minotaur')) return { kind: 'humanoid', color: 0x6a4a30, cloth: 0x3a2a1a, size: 1.35, tex: 'fur', h: 2.0, bulk: 1.3, weapon: 'axe', snout: 'bull', horns: true, canineEars: false, pointyEars: true, earSize: 0.8, eyes: 0xff4020, hunch: true, bareLegs: true, claws: true, armor: 'leather', armorColor: 0x3a2a1a };
   if (has(n, 'humanoid', 'ghast')) return { kind: 'humanoid', color: 0x8a6a4a, cloth: 0x3a2e24, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.15, weapon: 'club', brow: true, eyes: 0xff5030, hunch: true, armor: 'leather' };
+  if (has(n, 'gnome')) return { kind: 'humanoid', color: 0xd8a888, cloth: 0x4a5a3a, size: 0.75, tex: 'skin', h: 1.2, bulk: 1, weapon: 'club', hair: 0xb0a090, armor: 'leather', helm: null };
+  if (has(n, 'halfling')) return { kind: 'humanoid', color: 0xe2b48c, cloth: 0x5a4a2a, size: 0.7, tex: 'skin', h: 1.1, bulk: 1, weapon: 'sword', hair: 0x6a4a2a, armor: 'leather' };
   if (has(n, 'dwarf')) return { kind: 'humanoid', color: 0xd09a78, cloth: 0x5a3a28, size: 0.85, tex: 'skin', h: 1.4, bulk: 1.3, weapon: 'axe', hair: 0x8a4a22, brow: true, armor: 'plate', helm: 'nasal', shield: 'round', shieldColor: 0x3a5a8a };
   if (has(n, 'elf')) return { kind: 'humanoid', color: 0xe0b898, cloth: 0x2a5a3a, size: 1, tex: 'skin', h: 1.8, bulk: 0.85, weapon: 'scimitar', hair: 0xd8c070, pointyEars: true, earSize: 1.1, armor: 'chain', eyes: 0x30a050 };
   if (has(n, 'bandit', 'brigand', 'thief', 'nomad', 'dervish', 'tribesman', 'berserker', 'cavem')) return { kind: 'humanoid', color: 0xc89870, cloth: 0x5a4a3a, size: 1, tex: 'skin', h: 1.75, bulk: 1.05, weapon: has(n, 'dervish') ? 'scimitar' : 'sword', weaponChoices: has(n, 'cavem') ? ['bigclub', 'club', 'stone', 'none'] : null, hair: 0x2a1a10, armor: 'leather', helm: has(n, 'berserker') ? 'spiked' : null, shield: has(n, 'berserker') ? null : 'small', eyes: 0x202020, brow: has(n, 'cavem') };
@@ -132,30 +211,95 @@ function makeContext(THREE, spec) {
   const mat = (hex, kind = spec.tex, extra = {}) => {
     const key = `${hex}:${kind}:${JSON.stringify(extra)}`;
     if (cache[key]) return cache[key];
+    const map = tinted(hex, kind);
     const material = new THREE.MeshStandardMaterial({
-      map: tinted(hex, kind), roughness: kind === 'scale' ? 0.5 : 0.85, metalness: kind === 'scale' ? 0.2 : 0, ...extra,
+      map, bumpMap: map, bumpScale: kind === 'scale' ? 2.5 : 1.6, roughness: kind === 'scale' ? 0.5 : 0.85, metalness: kind === 'scale' ? 0.2 : 0, ...extra,
     });
     // Limbs are plain tubes whose UVs would stretch the pattern, so they use the same colour without the map.
-    material.userData.plain = new THREE.MeshStandardMaterial({ color: hex, roughness: material.roughness, metalness: material.metalness });
+    const grain = tinted(hex, kind).clone();
+    grain.repeat.set(3, 3);
+    grain.needsUpdate = true;
+    material.userData.plain = new THREE.MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 1.2, roughness: material.roughness, metalness: material.metalness });
+    if (kind === 'fur') material.userData.furHex = material.userData.plain.userData.furHex = hex;
     return (cache[key] = material);
+  };
+
+  // Shell fur: translucent offset copies of the mesh whose strand mask thins out towards the tips.
+  let furDots = null;
+  const furShells = {};
+  const addFur = (mesh, m, count = 6, thickness = 0.03) => {
+    const hex = m.userData.furHex;
+    if (hex === undefined) return;
+    if (!furDots) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 1400; i++) {
+        const v = (110 + rnd() * 145) | 0;
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.beginPath(); g.arc(rnd() * 128, rnd() * 128, 0.8 + rnd() * 1.2, 0, Math.PI * 2); g.fill();
+      }
+      furDots = new THREE.CanvasTexture(c);
+      furDots.wrapS = furDots.wrapT = THREE.RepeatWrapping;
+      furDots.repeat.set(6, 4);
+    }
+    for (let i = 1; i <= count; i++) {
+      const key = `${hex}:${i}:${count}`;
+      let sm = furShells[key];
+      if (!sm) {
+        const f = i / count;
+        sm = furShells[key] = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(hex).multiplyScalar(0.7 + 0.3 * f), alphaMap: furDots, alphaTest: 0.12 + 0.7 * f, roughness: 1,
+        });
+      }
+      const shell = new THREE.Mesh(mesh.geometry, sm);
+      shell.scale.setScalar(1 + thickness * i / count * 2);
+      shell.userData.fur = true;
+      mesh.add(shell);
+    }
   };
   const flat = (hex, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7, ...extra });
 
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+  // Soft, irregular surface noise (sum of sines) so bodies read as flesh and not as perfect solids.
+  const wobble = (x, y, z, s) =>
+    (Math.sin(x * 3.3 + s) + Math.sin(y * 2.9 + s * 1.3 + x) + Math.sin(z * 3.7 + s * 0.7 + y)) / 3 +
+    0.5 * Math.sin((x + y * 1.3 + z * 0.8) * 7.1 + s * 2.1) * Math.sin((x - z) * 5.3 + s);
+
   const ellipsoid = (rx, ry, rz, m, pos) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), m);
+    const geo = new THREE.SphereGeometry(1, 34, 24);
+    const p = geo.attributes.position, n = geo.attributes.normal, seed = rnd() * 40;
+    for (let i = 0; i < p.count; i++) {
+      const d = 0.06 * wobble(p.getX(i), p.getY(i), p.getZ(i), seed);
+      p.setXYZ(i, p.getX(i) + n.getX(i) * d, p.getY(i) + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d);
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, m);
     mesh.scale.set(rx, ry, rz);
     if (pos) mesh.position.copy(pos);
+    if (Math.max(rx, ry, rz) > 0.14) addFur(mesh, m);
     return mesh;
   };
 
-  // Tapered limb between two points (radius r1 at a, r2 at b).
+  // Tapered limb between two points (radius r1 at a, r2 at b) with a muscle bulge and a lumpy surface.
   const limb = (a, b, r1, r2, m) => {
     const dir = b.clone().sub(a);
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, dir.length(), 14, 1), m.userData.plain ?? m);
+    const len = dir.length();
+    const geo = new THREE.CylinderGeometry(r2, r1, len, 20, 8);
+    const p = geo.attributes.position, seed = rnd() * 40;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const t = y / len + 0.5;
+      const f = 1 + 0.16 * Math.sin(Math.PI * t) + 0.05 * wobble(x / Math.max(r1, r2) * 1.4, y / len * 4, z / Math.max(r1, r2) * 1.4, seed);
+      p.setXYZ(i, x * f, y, z * f);
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, m.userData.plain ?? m);
     mesh.position.copy(a).addScaledVector(dir, 0.5);
     mesh.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
+    if (Math.max(r1, r2) > 0.05) addFur(mesh, m, 5, 0.12);
     return mesh;
   };
 
@@ -187,6 +331,10 @@ function legPair(ctx, g, m, x, zHip, hipY, kneeBack, len, r, clawMat) {
     const knee = V(s * x, hipY - len * 0.5, zHip - kneeBack);
     const paw = V(s * x, 0.08, zHip + kneeBack * 0.4);
     g.add(limb(hip, knee, r, r * 0.75, m), limb(knee, paw, r * 0.75, r * 0.55, m));
+    g.add(ellipsoid(r * 0.95, r * 1.5, r * 0.95, m, hip.clone().lerp(knee, 0.4)));                    // thigh muscle
+    g.add(ellipsoid(r * 0.75, r * 0.75, r * 0.75, m, knee));                                          // joint
+    g.add(ellipsoid(r * 0.62, r * 1.1, r * 0.62, m, knee.clone().lerp(paw, 0.35)));                   // shin muscle
+    for (let t = -1; t <= 1; t++) g.add(ellipsoid(r * 0.22, r * 0.2, r * 0.55, clawMat ?? m, V(s * x + t * r * 0.45, 0.07, paw.z + r * 1.3))); // toes
     g.add(ellipsoid(r * 0.8, r * 0.45, r * 1.25, clawMat ?? m, V(s * x, 0.1, paw.z + r * 0.4)));
     if (ctx.spec.fangs) {
       for (let c = -1; c <= 1; c++) g.add(ctx.cone(r * 0.12, r * 0.55, ctx.flat(0xe8e2d0), V(s * x + c * r * 0.4, 0.07, paw.z + r * 1.6), { x: Math.PI / 2, y: 0, z: 0 }));
@@ -194,6 +342,87 @@ function legPair(ctx, g, m, x, zHip, hipY, kneeBack, len, r, clawMat) {
     out.push(hip);
   }
   return out;
+}
+
+// A horse: deep chest, slim straight legs with hooves, an arched neck with a mane, a long head and a flowing tail.
+function buildHorse(ctx) {
+  const { THREE, spec, mat, flat, V, ellipsoid, limb, cone, eyes } = ctx;
+  const g = new THREE.Group();
+  const m = mat(spec.color);
+  const maneMat = flat(spec.mane, { roughness: 0.9 });
+  const hoof = flat(0x1a1410, { roughness: 0.5 });
+  const cy = 1.35;
+
+  g.add(ellipsoid(0.42, 0.45, 1.1, m, V(0, cy, 0)));
+  g.add(ellipsoid(0.41, 0.5, 0.5, m, V(0, cy - 0.03, 0.6)));        // deep chest
+  g.add(ellipsoid(0.43, 0.46, 0.55, m, V(0, cy + 0.03, -0.6)));      // rump
+  g.add(ellipsoid(0.3, 0.3, 0.7, mat(new THREE.Color(spec.color).multiplyScalar(1.2).getHex()), V(0, cy - 0.28, 0.05)));
+
+  const legs = [];
+  for (const [z, front] of [[0.62, true], [-0.68, false]]) {
+    for (const s of [-1, 1]) {
+      const x = s * 0.22;
+      const hip = V(x, cy - 0.15, z);
+      const knee = V(x, 0.66, z + (front ? 0.04 : -0.14));
+      const fet = V(x, 0.2, z + (front ? 0.0 : -0.04));
+      g.add(limb(hip, knee, front ? 0.17 : 0.21, 0.09, m));
+      g.add(limb(knee, fet, 0.07, 0.055, m));
+      g.add(ellipsoid(0.075, 0.075, 0.085, m, knee));
+      g.add(ellipsoid(0.065, 0.06, 0.07, m, fet));
+      g.add(limb(fet, V(x, 0.07, z + 0.05), 0.058, 0.07, hoof));
+      g.add(ellipsoid(0.085, 0.07, 0.1, hoof, V(x, 0.05, z + 0.06)));
+      legs.push(hip);
+    }
+  }
+
+  // Neck rises from the chest and arches forward to the head.
+  const neckBase = V(0, cy + 0.2, 0.75), neckTop = V(0, cy + 1.25, 1.35);
+  g.add(limb(neckBase, neckTop, 0.3, 0.14, m));
+
+  const head = new THREE.Group();
+  head.position.copy(neckTop);
+  head.rotation.x = 0.95;
+  head.add(ellipsoid(0.17, 0.2, 0.3, m, V(0, 0, 0.05)));
+  head.add(limb(V(0, -0.03, 0.15), V(0, -0.06, 0.75), 0.16, 0.11, m));    // long muzzle
+  head.add(ellipsoid(0.11, 0.1, 0.1, m, V(0, -0.06, 0.77)));
+  for (const s of [-1, 1]) {
+    head.add(ellipsoid(0.025, 0.03, 0.03, flat(0x0c0806), V(s * 0.055, -0.03, 0.84)));   // nostrils
+    head.add(cone(0.05, 0.2, m, V(s * 0.1, 0.25, -0.12), { x: -0.1, y: 0, z: -s * 0.18 })); // ears
+  }
+  eyes(head, 0.165, 0.08, 0.1, 0.028, 0x1a1008);
+  if (spec.unicorn) head.add(cone(0.035, 0.55, flat(0xf4eed0, { roughness: 0.3 }), V(0, 0.42, 0.25), { x: 0.3, y: 0, z: 0 }));
+  g.add(head);
+
+  // Mane along the crest of the neck and a forelock.
+  const mane = [];
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    const p = neckBase.clone().lerp(neckTop, t);
+    const tuft = ellipsoid(0.05, 0.13, 0.09, maneMat, V(0, p.y + 0.2 - t * 0.04, p.z - 0.17 - (1 - t) * 0.02));
+    tuft.rotation.x = -0.5;
+    g.add(tuft);
+    mane.push(tuft);
+  }
+  const fore = ellipsoid(0.05, 0.1, 0.05, maneMat, V(0, 0.2, 0.12));
+  head.add(fore);
+
+  // Tail: three overlapping strands hanging from the rump.
+  const tail = new THREE.Group();
+  tail.position.set(0, cy + 0.3, -1.08);
+  tail.add(limb(V(0, 0, 0), V(0, -0.3, -0.25), 0.11, 0.1, maneMat));
+  tail.add(limb(V(0, -0.3, -0.25), V(0, -1.0, -0.35), 0.13, 0.04, maneMat));
+  tail.add(limb(V(0.05, -0.25, -0.22), V(0.14, -0.9, -0.34), 0.09, 0.03, maneMat));
+  tail.add(limb(V(-0.05, -0.25, -0.22), V(-0.14, -0.9, -0.34), 0.09, 0.03, maneMat));
+  g.add(tail);
+
+  g.userData.tick = t => {
+    head.rotation.x = 0.95 + Math.sin(t * 1.3) * 0.08;
+    head.rotation.y = Math.sin(t * 0.7) * 0.2;
+    tail.rotation.z = Math.sin(t * 1.6) * 0.18;
+    tail.rotation.x = Math.sin(t * 1.1) * 0.06;
+    mane.forEach((p, i) => { p.rotation.z = Math.sin(t * 2 + i * 0.5) * 0.08; });
+  };
+  return g;
 }
 
 function buildQuadruped(ctx) {
@@ -432,6 +661,11 @@ function buildHumanoid(ctx) {
     hipInner.add(limb(hip, knee, 0.1 * b, 0.075 * b, legMat));
     kneeInner.add(limb(knee, foot, 0.075 * b, 0.055 * b, spec.bareLegs ? skin : leather));
     hipInner.add(ellipsoid(0.085 * b, 0.085 * b, 0.085 * b, spec.armor === 'plate' ? metal : legMat, knee));
+    hipInner.add(ellipsoid(0.1 * b, 0.17 * b, 0.1 * b, legMat, hip.clone().lerp(knee, 0.45)));                        // thigh muscle
+    kneeInner.add(ellipsoid(0.075 * b, 0.14 * b, 0.075 * b, spec.bareLegs ? skin : leather, knee.clone().lerp(foot, 0.3).add(V(0, 0, -0.03)))); // calf
+    kneeInner.add(ellipsoid(0.06 * b, 0.035, 0.07 * b, spec.bareLegs ? skin : leather, foot.clone().add(V(0, 0.08, 0)))); // ankle
+    kneeInner.add(ellipsoid(0.06 * b, 0.03, 0.05 * b, dark, foot.clone().add(V(0, -0.03, -0.07))));                     // heel
+    if (!spec.bareLegs) kneeInner.add(ellipsoid(0.085 * b, 0.025, 0.085 * b, dark, knee.clone().lerp(foot, 0.86)));     // boot cuff
     kneeInner.add(ellipsoid(0.075 * b, 0.06, 0.15 * b, spec.bareLegs ? skin : dark, V(s * 0.14 * b, 0.06, 0.09)));
     if (spec.claws || spec.bareLegs) {
       for (let c = -1; c <= 1; c++) kneeInner.add(cone(0.014, 0.07, clawMat, V(s * 0.14 * b + c * 0.035, 0.05, 0.25 * b), { x: Math.PI / 2, y: 0, z: 0 }));
@@ -504,6 +738,13 @@ function buildHumanoid(ctx) {
     for (const s of [-1, 1]) head.add(ellipsoid(hr * 0.28, hr * 0.32, hr * 0.2, flat(0x050505), V(s * hr * 0.4, hr * 0.15, hr * 0.8)));
     head.add(ellipsoid(hr * 0.5, hr * 0.3, hr * 0.5, skin, V(0, -hr * 0.8, hr * 0.35)));
     for (let i = -2; i <= 2; i++) head.add(ellipsoid(hr * 0.06, hr * 0.12, hr * 0.06, flat(0xf2ecd8), V(i * hr * 0.12, -hr * 0.65, hr * 0.82)));
+    head.add(cone(hr * 0.1, hr * 0.25, flat(0x050505), V(0, -hr * 0.1, hr * 0.98), { x: Math.PI / 2, y: 0, z: 0 }));       // nasal cavity
+    for (const s of [-1, 1]) {
+      head.add(ellipsoid(hr * 0.2, hr * 0.1, hr * 0.15, skin, V(s * hr * 0.6, -hr * 0.2, hr * 0.62)));                       // cheekbone
+      head.add(ellipsoid(hr * 0.06, hr * 0.06, hr * 0.04, flat(0xff4020, { emissive: 0xff2010, emissiveIntensity: 1 }), V(s * hr * 0.4, hr * 0.15, hr * 0.86))); // eye glow
+    }
+    for (let i = -2; i <= 2; i++) head.add(ellipsoid(hr * 0.06, hr * 0.1, hr * 0.06, flat(0xe8e0c8), V(i * hr * 0.12, -hr * 0.9, hr * 0.78))); // lower teeth
+    head.add(limb(V(hr * 0.1, hr * 0.9, hr * 0.5), V(hr * 0.3, hr * 0.4, hr * 0.9), 0.006, 0.004, flat(0x1a1410)));         // skull crack
   } else {
     const snout = spec.snout;
     if (snout === 'canine' || snout === 'reptile') {
@@ -532,7 +773,50 @@ function buildHumanoid(ctx) {
     }
     eyes(head, hr * 0.38, hr * 0.2, hr * 0.82, hr * (spec.smallEyes ? 0.1 : 0.14), spec.eyes ?? 0xf0f0e0);
     if (spec.brow) head.add(ellipsoid(hr * 0.9, hr * 0.12, hr * 0.28, skin, V(0, hr * 0.4, hr * 0.8)));
-    if (spec.hair) head.add(ellipsoid(hr * 1.05, hr * 0.75, hr * 1.05, flat(spec.hair, { roughness: 1 }), V(0, hr * 0.45, -hr * 0.12)));
+
+    // Face detail: lids, slit/round pupils, cheekbones, mouth, teeth, nostrils, wrinkles.
+    const er = hr * (spec.smallEyes ? 0.1 : 0.14);
+    const dim = flat(new THREE.Color(spec.color).multiplyScalar(0.55).getHex(), { roughness: 0.9 });
+    const slit = spec.snout === 'reptile' || spec.snout === 'canine';
+    for (const s of [-1, 1]) {
+      const ex = s * hr * 0.38, ey = hr * 0.2, ez = hr * 0.82;
+      const lid = ellipsoid(er * 1.25, er * 0.6, er * 1.2, skin, V(ex, ey + er * 0.7, ez - er * 0.1));                  // upper eyelid
+      lid.rotation.z = s * -0.25;
+      head.add(lid);
+      head.add(ellipsoid(er * 1.15, er * 0.35, er * 1.1, dim, V(ex, ey - er * 0.8, ez - er * 0.15)));                     // eye bag
+      head.add(ellipsoid(slit ? er * 0.14 : er * 0.42, slit ? er * 0.7 : er * 0.42, er * 0.2, flat(0x050505), V(ex, ey, ez + er * 0.85))); // pupil
+      head.add(ellipsoid(er * 0.14, er * 0.14, er * 0.1, flat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.5 }), V(ex - s * er * 0.3, ey + er * 0.3, ez + er * 0.95))); // glint
+      head.add(ellipsoid(hr * 0.2, hr * 0.14, hr * 0.15, skin, V(s * hr * 0.6, -hr * 0.2, hr * 0.62)));                   // cheekbone
+      const crease = ellipsoid(hr * 0.22, hr * 0.03, hr * 0.06, dim, V(s * hr * 0.3, -hr * 0.3, hr * (spec.snout ? 0.95 : 0.88))); // nasolabial fold
+      crease.rotation.z = s * 0.6;
+      head.add(crease);
+      if (!spec.snout && !spec.longNose) head.add(ellipsoid(hr * 0.04, hr * 0.05, hr * 0.03, dark, V(s * hr * 0.09, -hr * 0.08, hr * 1.12))); // nostril
+      if (spec.brow) {
+        const furrow = ellipsoid(hr * 0.3, hr * 0.025, hr * 0.05, dim, V(s * hr * 0.35, hr * 0.28, hr * 0.98));          // brow furrow
+        furrow.rotation.z = s * -0.3;
+        head.add(furrow);
+      }
+    }
+    for (let w = 0; w < 3; w++) head.add(ellipsoid(hr * 0.4, hr * 0.015, hr * 0.04, dim, V(0, hr * (0.62 + w * 0.08), hr * (0.82 - w * 0.06)))); // forehead wrinkles
+    if (!spec.snout) {
+      head.add(ellipsoid(hr * 0.3, hr * 0.03, hr * 0.06, flat(0x2a0e0e), V(0, -hr * 0.52, hr * 0.78)));                     // mouth gap
+      head.add(ellipsoid(hr * 0.28, hr * 0.06, hr * 0.08, flat(0x7a3a3a), V(0, -hr * 0.45, hr * 0.8)));                     // upper lip
+      head.add(ellipsoid(hr * 0.26, hr * 0.07, hr * 0.09, flat(0x7a3a3a), V(0, -hr * 0.6, hr * 0.76)));                     // lower lip
+      for (let i = -2; i <= 2; i++) head.add(ellipsoid(hr * 0.035, hr * 0.05, hr * 0.03, flat(0xe8e0c8), V(i * hr * 0.1, -hr * 0.5, hr * 0.8))); // teeth
+    } else {
+      const reach = hr + (snout === 'pig' || snout === 'bull' ? hr * 0.5 : hr * 1.2);
+      for (let i = -2; i <= 2; i++) head.add(cone(hr * 0.03, hr * 0.12, flat(0xf2ecd8), V(i * hr * 0.1, -hr * 0.68, reach * 0.8), { x: Math.PI, y: 0, z: 0 })); // upper teeth
+      head.add(ellipsoid(hr * 0.3, hr * 0.025, reach * 0.35, flat(0x3a1414), V(0, -hr * 0.62, reach * 0.68)));              // mouth line
+      for (const s of [-1, 1]) head.add(ellipsoid(hr * 0.06, hr * 0.06, hr * 0.05, dim, V(s * hr * 0.25, -hr * 0.1, reach * 0.9)));   // snout bumps
+    }
+    if (spec.hair) {
+      head.add(ellipsoid(hr * 1.05, hr * 0.75, hr * 1.05, flat(spec.hair, { roughness: 1 }), V(0, hr * 0.45, -hr * 0.12)));
+      for (let i = 0; i < 14; i++) {                                                                                         // shaggy locks
+        const a = -Math.PI * 0.8 + (i / 13) * Math.PI * 1.6;
+        const lock = cone(hr * 0.1, hr * (0.5 + (i % 3) * 0.15), flat(spec.hair, { roughness: 1 }), V(Math.sin(a) * hr * 1.0, hr * 0.5, Math.cos(a) * hr * 0.95 - hr * 0.1), { x: Math.PI + Math.cos(a) * 0.6, y: 0, z: -Math.sin(a) * 0.6 });
+        head.add(lock);
+      }
+    }
     if (spec.mane) {
       for (let i = 0; i < 7; i++) head.add(cone(hr * 0.16, hr * 0.55, flat(spec.mane, { roughness: 1 }), V(0, hr * 0.95 - i * hr * 0.2, -hr * (0.2 + i * 0.35)), { x: -0.9, y: 0, z: 0 }));
     }
@@ -585,10 +869,18 @@ function buildHumanoid(ctx) {
     arm.add(limb(shoulder, elbow, 0.08 * b, 0.065 * b, skin), limb(elbow, hand, 0.065 * b, 0.05 * b, skin));
     if (spec.armor) arm.add(limb(elbow, elbow.clone().lerp(hand, 0.8), 0.07 * b, 0.058 * b, armMat === metal ? metal : leather));
     arm.add(ellipsoid(0.06 * b, 0.07 * b, 0.05 * b, skin, hand));
+    arm.add(ellipsoid(0.075 * b, 0.12 * b, 0.07 * b, skin, shoulder.clone().lerp(elbow, 0.4)));            // biceps/deltoid
+    arm.add(ellipsoid(0.065 * b, 0.1 * b, 0.06 * b, skin, elbow.clone().lerp(hand, 0.3)));                 // forearm muscle
+    arm.add(ellipsoid(0.065 * b, 0.065 * b, 0.065 * b, skin, elbow));                                      // elbow joint
+    arm.add(ellipsoid(0.055 * b, 0.03, 0.055 * b, spec.armor ? leather : skin, hand.clone().add(V(0, 0.06, 0)))); // wrist
+    arm.add(limb(hand.clone().add(V(s * 0.04 * b, 0.0, 0.03)), hand.clone().add(V(s * 0.07 * b, -0.05, 0.07)), 0.016, 0.011, skin)); // thumb
     for (let f = 0; f < 4; f++) {
       const fx = hand.x + (f - 1.5) * 0.022 * b;
-      arm.add(limb(V(fx, hand.y - 0.03, hand.z + 0.03), V(fx, hand.y - 0.1, hand.z + 0.06), 0.014, 0.01, spec.claws ? skin : skin));
-      if (spec.claws) arm.add(cone(0.008, 0.04, clawMat, V(fx, hand.y - 0.12, hand.z + 0.07), { x: Math.PI, y: 0, z: 0 }));
+      const mid = V(fx, hand.y - 0.075, hand.z + 0.045);
+      arm.add(ellipsoid(0.013, 0.013, 0.013, skin, V(fx, hand.y - 0.03, hand.z + 0.03)));                  // knuckle
+      arm.add(limb(V(fx, hand.y - 0.03, hand.z + 0.03), mid, 0.014, 0.012, skin));
+      arm.add(limb(mid, V(fx, hand.y - 0.1, hand.z + 0.085), 0.012, 0.009, skin));
+      if (spec.claws) arm.add(cone(0.008, 0.04, clawMat, V(fx, hand.y - 0.12, hand.z + 0.1), { x: Math.PI, y: 0, z: 0 }));
     }
     if (s === -1 && spec.weapon && spec.weapon !== 'none') {
       const w = new THREE.Group();

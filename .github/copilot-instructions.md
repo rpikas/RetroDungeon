@@ -25,4 +25,6 @@
 ## Artwork Filenames
 - When resolving monster artwork filenames, also try variants with commas removed from monster names (e.g., 'Ape, Carnevourus' -> 'ApeCarnevourus').
 ## General Rules
+- Append every new instruction the user gives to "ai instructions" in the repo root, verbatim, separated by a blank line and hard-wrapped at 100 characters per line.
 - When an implementation change affects the Wizardry comparison Excel (Adnd.Game\Assets\Rules\Wixardry rules\Wizardry-vs-RetroDungeon.xlsx), update the Excel in the same change.
+- Every character appearance detail (face, hair, beard, tattoo, piercing, demeanor, body) must also be reflected in Eldoria (Adnd.Game\Eldoria\web\figure.js and the party data sent from EldoriaForm.SendParty).

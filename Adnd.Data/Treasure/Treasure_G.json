@@ -14,7 +14,7 @@
       "Chance": 0
     },
     "GoldPieces": {
-      "Amount": "1d10*1000",
+      "Amount": "10d4*1000",
       "Chance": 50
     },
     "PlatinumPieces": {
@@ -38,7 +38,12 @@
     "Rolls": [
       {
         "Table": "Any",
-        "Amount": "5",
+        "Amount": "4",
+        "Chance": 35
+      },
+      {
+        "Table": "Scroll",
+        "Amount": "1",
         "Chance": 35
       }
     ]

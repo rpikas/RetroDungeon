@@ -105,12 +105,18 @@ export function createCombatFx(THREE, scene, lookup) {
     firewall(info, linger) {
       const g = new THREE.Group();
       const side = new THREE.Vector3(-info.toward.z, 0, info.toward.x);
-      const w = info.width + 2, d = info.width * 0.8 + 3;
+      const w = info.width + 3, d = 1.4;
       const flames = [];
-      const count = Math.min(130, Math.round(w * d * 1.6));
+      // A thin, tall wall of flame standing across the group, with a glowing scorched strip on the ground.
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, d + 0.8).rotateX(-Math.PI / 2), flameMat(0xff4a08));
+      strip.material.opacity = 0.45;
+      strip.position.y = 0.05;
+      strip.rotation.y = Math.atan2(-side.z, side.x);
+      g.add(strip);
+      const count = Math.max(10, Math.round(w / 0.42));
       for (let i = 0; i < count; i++) {
-        const u = (Math.random() - 0.5) * w, v = (Math.random() - 0.5) * d;
-        const h = 3.2 + Math.random() * 2.8;
+        const u = -w / 2 + (i + Math.random() * 0.6) * (w / count), v = (Math.random() - 0.5) * d;
+        const h = 2.8 + Math.random() * 1.8;
         for (const [hex, s] of [[0xe02800, 1], [0xff7a10, 0.72], [0xffd040, 0.42]]) {
           const f = new THREE.Mesh(new THREE.ConeGeometry(0.55 * s, h * s, 7, 1, true), flameMat(hex));
           f.position.copy(side).multiplyScalar(u).addScaledVector(info.toward, v);
@@ -138,6 +144,33 @@ export function createCombatFx(THREE, scene, lookup) {
           f.rotation.z = Math.sin(now / 140 + s) * 0.12;
         });
         lights.forEach(l => { l.intensity = 12 * grow * (0.85 + 0.15 * Math.sin(now / 50)); });
+      });
+    },
+
+    blind(info) {
+      // Dark wisps spiral in and settle over the target's eyes; the blindfold itself is kept by the linger code.
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0x1a0830, transparent: true, opacity: 0.9 });
+      const wisps = [];
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.09 + Math.random() * 0.06, 8, 8), mat);
+        m.userData = { a: (i / 18) * Math.PI * 2, r: 1.6 + Math.random() * 0.8, h: 0.4 + Math.random() * 1.4 };
+        g.add(m); wisps.push(m);
+      }
+      const eye = info.center.clone();
+      eye.y += info.eyeHeight ?? 1.4;
+      g.position.copy(eye);
+      const light = new THREE.PointLight(0x6a2aa8, 4, 6);
+      g.add(light);
+      add(g, 1.3, p => {
+        const k = Math.min(1, p / 0.85);
+        wisps.forEach(m => {
+          const u = m.userData, a = u.a + p * 7, r = u.r * (1 - k);
+          m.position.set(Math.cos(a) * r, (u.h - 0.4) * (1 - k), Math.sin(a) * r);
+          m.scale.setScalar(1 - 0.5 * k);
+        });
+        mat.opacity = p < 0.85 ? 0.9 : (1 - p) / 0.15 * 0.9;
+        light.intensity = 4 * Math.sin(Math.min(1, p / 0.85) * Math.PI);
       });
     },
 
@@ -186,29 +219,55 @@ export function createCombatFx(THREE, scene, lookup) {
       });
     },
     insects(info, linger) {
-      const count = 260;
-      const pos = new Float32Array(count * 3);
+      // A swarm of tiny flying insects: elongated bodies with two flapping wings, each heading along its flight path.
+      const count = 150;
+      const bodyGeo = new THREE.SphereGeometry(0.035, 6, 5);
+      bodyGeo.scale(0.55, 0.5, 1.5);
+      const wingGeo = side => {
+        const g = new THREE.PlaneGeometry(0.075, 0.04);
+        g.rotateX(-Math.PI / 2);
+        g.translate(side * 0.04, 0.02, 0);
+        return g;
+      };
+      const bodyMat = new THREE.MeshBasicMaterial({ color: 0x14100a });
+      const wingMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+      const body = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
+      const wingR = new THREE.InstancedMesh(wingGeo(1), wingMat, count);
+      const wingL = new THREE.InstancedMesh(wingGeo(-1), wingMat, count);
+      const swarm = new THREE.Group();
+      [body, wingR, wingL].forEach(m => { m.frustumCulled = false; swarm.add(m); });
       const seed = [];
-      for (let i = 0; i < count; i++) seed.push({ a: Math.random() * 6.28, r: Math.random(), y: Math.random(), s: 2 + Math.random() * 5 });
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x1a1208, size: 0.13, sizeAttenuation: true, depthWrite: false }));
-      pts.frustumCulled = false;
+      for (let i = 0; i < count; i++) seed.push({ a: Math.random() * 6.28, r: Math.random(), y: Math.random(), s: 1.5 + Math.random() * 3, ph: Math.random() * 6, f: 40 + Math.random() * 25 });
       const radius = Math.max(2.5, info.width * 0.55);
-      pts.position.copy(info.center);
-      emit(linger, pts, p => {
+      swarm.position.copy(info.center);
+      const dummy = new THREE.Object3D();
+      const at = (s, t, grow, out) => {
+        const a = s.a + t * s.s * 0.5;
+        const r = (0.15 + s.r * 0.85) * radius * grow;
+        out.set(Math.cos(a) * r + Math.sin(t * s.s * 2.3 + s.ph) * 0.35, 0.4 + s.y * 2.8 + Math.sin(t * s.s * 3 + s.ph) * 0.35, Math.sin(a) * r + Math.cos(t * s.s * 2.1 + s.ph) * 0.35);
+      };
+      const cur = new THREE.Vector3(), nxt = new THREE.Vector3();
+      emit(linger, swarm, p => {
         const t = performance.now() / 1000;
+        const grow = Math.min(1, p * 4);
         for (let i = 0; i < count; i++) {
           const s = seed[i];
-          const a = s.a + t * s.s * 0.5;
-          const r = s.r * radius * Math.min(1, p * 4);
-          pos[i * 3] = Math.cos(a) * r + Math.sin(t * s.s * 3) * 0.25;
-          pos[i * 3 + 1] = s.y * 3.2 + Math.sin(t * s.s * 4 + i) * 0.3;
-          pos[i * 3 + 2] = Math.sin(a) * r + Math.cos(t * s.s * 3) * 0.25;
+          at(s, t, grow, cur);
+          at(s, t + 0.05, grow, nxt);
+          dummy.position.copy(cur);
+          dummy.lookAt(nxt);
+          dummy.updateMatrix();
+          body.setMatrixAt(i, dummy.matrix);
+          const flap = Math.sin(t * s.f + s.ph) * 0.9;
+          dummy.rotateZ(flap);
+          dummy.updateMatrix();
+          wingR.setMatrixAt(i, dummy.matrix);
+          dummy.rotateZ(-flap * 2);
+          dummy.updateMatrix();
+          wingL.setMatrixAt(i, dummy.matrix);
         }
-        geo.attributes.position.needsUpdate = true;
-        pts.material.opacity = 1;
-        pts.visible = p < 0.95;
+        [body, wingR, wingL].forEach(m => { m.instanceMatrix.needsUpdate = true; });
+        swarm.visible = p < 0.95;
       });
     },
 
@@ -252,6 +311,69 @@ export function createCombatFx(THREE, scene, lookup) {
         add(line, 0.7 + delay, p => { const t = p * (0.7 + delay) - delay; line.visible = t > 0 && Math.floor(t * 20) % 2 === 0; light.intensity = 10 * k * Math.max(0, 1 - t / 0.7); });
         sparks(line.position.clone().add(new THREE.Vector3(0, 0.5, 0)), hex, 16);
       }
+    },
+
+    // Call Lightning: a storm cloud gathers overhead and thick forked bolts strike the targets one after another.
+    callLightning(info, targets) {
+      const k = info.k ?? 1;
+      const hex = 0xcfe6ff;
+      const spots = (targets && targets.length ? targets : [info.center]).slice(0, 8);
+      const cloud = new THREE.Group();
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0x2a2f40, transparent: true, opacity: 0 });
+      for (let i = 0; i < 9; i++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), cloudMat);
+        puff.position.set((Math.random() - 0.5) * (info.width + 5), 13 + Math.random(), (Math.random() - 0.5) * (info.width + 3));
+        puff.scale.set(2 + Math.random() * 1.5, 0.9, 2 + Math.random() * 1.5);
+        cloud.add(puff);
+      }
+      cloud.position.copy(info.center); cloud.position.y = 0;
+      const total = 0.5 + spots.length * 0.35 + 0.7;
+      add(cloud, total, p => { cloudMat.opacity = 0.85 * Math.min(1, p * total / 0.4, (1 - p) * total / 0.5); });
+      const boltMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+      const glowM = () => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+      const seg = (g, a, b, r, mc, mg) => {
+        const d = b.clone().sub(a), len = d.length();
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 5), mc);
+        const halo = new THREE.Mesh(new THREE.CylinderGeometry(r * 3, r * 3, len, 6), mg);
+        for (const m of [core, halo]) { m.position.copy(mid); m.quaternion.copy(q); g.add(m); }
+      };
+      spots.forEach((pos, n) => {
+        const delay = 0.45 + n * 0.35;
+        const life = 0.55;
+        const g = new THREE.Group();
+        const mc = boltMat(), mg = glowM();
+        let a = new THREE.Vector3(pos.x + (Math.random() - 0.5) * 2, 13, pos.z + (Math.random() - 0.5) * 2);
+        const end = new THREE.Vector3(pos.x, pos.y + 0.2, pos.z);
+        const steps = 9;
+        for (let i = 1; i <= steps; i++) {
+          const f = i / steps;
+          const b = i === steps ? end : new THREE.Vector3(end.x + (Math.random() - 0.5) * 1.6 * (1 - f), a.y + (end.y - 13) / steps, end.z + (Math.random() - 0.5) * 1.6 * (1 - f));
+          seg(g, a, b, 0.07 * k, mc, mg);
+          if (i > 2 && i < steps && Math.random() < 0.5) {
+            const br = b.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, -1.8 - Math.random() * 1.5, (Math.random() - 0.5) * 3));
+            seg(g, b, br, 0.035 * k, mc, mg);
+          }
+          a = b;
+        }
+        const flash = new THREE.PointLight(hex, 0, 30);
+        flash.position.set(pos.x, pos.y + 2, pos.z);
+        g.add(flash);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.7, 24).rotateX(-Math.PI / 2), glowM());
+        ring.position.set(pos.x, 0.05, pos.z); g.add(ring);
+        g.visible = false;
+        add(g, delay + life, p => {
+          const t = p * (delay + life) - delay;
+          g.visible = t > 0;
+          if (t <= 0) return;
+          if (!g.userData.hit) { g.userData.hit = true; sparks(end.clone(), hex, 18); }
+          const on = t < 0.35 ? (Math.floor(t * 30) % 3 !== 2 ? 1 : 0.35) : Math.max(0, 1 - (t - 0.35) / 0.2);
+          mc.opacity = on; mg.opacity = 0.45 * on;
+          flash.intensity = 40 * k * on;
+          ring.scale.setScalar(1 + t * 5); ring.material.opacity = 0.6 * Math.max(0, 1 - t / 0.5);
+        });
+      });
     },
 
     magic(info, hex) {
@@ -348,25 +470,60 @@ export function createCombatFx(THREE, scene, lookup) {
       }
     },
 
-    // Glowing missiles fly from the caster to the target.
+    // Magic missiles: glowing darts with fading trails leave the caster's hand, curve in and burst on the target.
     missiles(info, hex) {
       const k = info.k ?? 1;
-      const n = Math.max(1, Math.round(k * 2.2));
+      const n = info.count ?? Math.max(1, Math.round(k * 2.2));
       const from = (info.from ?? info.center.clone().add(new THREE.Vector3(0, 0, -6))).clone();
       from.y += 1.6;
+      const TRAIL = 12, FLIGHT = 1.0;
       for (let i = 0; i < n; i++) {
-        const delay = i * 0.12;
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16 + 0.03 * k, 10, 8), flameMat(hex));
-        const to = info.center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.1 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8));
-        const bend = new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2);
-        const life = delay + 0.55;
+        const delay = i * 0.3;
+        const g = new THREE.Group();
+        const glowMat = flameMat(hex);
+        const dart = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        dart.scale.set(1, 1, 2.4);
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), glowMat);
+        halo.scale.set(1, 1, 1.8);
+        const light = new THREE.PointLight(hex, 4, 7);
+        const head = new THREE.Group();
+        head.add(dart, halo, light);
+        g.add(head);
+        const trail = [];
+        for (let j = 0; j < TRAIL; j++) {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(0.26, 6, 5), glowMat);
+          g.add(m); trail.push(m);
+        }
+        const aim = info.targets ? info.targets[i % info.targets.length] : info.center;
+        const to = aim.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 1.1 + Math.random() * 0.4, (Math.random() - 0.5) * 0.5));
+        const bend = new THREE.Vector3((Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 2);
+        const posAt = f => new THREE.Vector3().lerpVectors(from, to, f * f * (3 - 2 * f)).addScaledVector(bend, Math.sin(Math.min(1, Math.max(0, f)) * Math.PI) * (1 - f * 0.3));
+        const life = delay + FLIGHT + 0.25;
         let hit = false;
-        add(orb, life, p => {
+        add(g, life, p => {
           const t = p * life - delay;
-          orb.visible = t > 0 && t < 0.55;
-          const f = clamp01(t / 0.55);
-          orb.position.lerpVectors(from, to, f).addScaledVector(bend, Math.sin(f * Math.PI));
-          if (t >= 0.55 && !hit) { hit = true; sparks(to, hex, 8); }
+          const f = clamp01(t / FLIGHT);
+          const flying = t > 0 && t < FLIGHT;
+          head.visible = flying;
+          if (flying) {
+            const pos = posAt(f);
+            head.position.copy(pos);
+            head.lookAt(posAt(Math.min(1, f + 0.03)).add(pos.clone().sub(posAt(Math.max(0, f - 0.03))).multiplyScalar(0.01)));
+            glowMat.opacity = 0.75;
+          }
+          trail.forEach((m, j) => {
+            const tf = clamp01((t - (j + 1) * 0.035) / FLIGHT);
+            m.visible = flying && t - (j + 1) * 0.035 > 0;
+            if (m.visible) { m.position.copy(posAt(tf)); m.scale.setScalar(1 - j / TRAIL); }
+          });
+          if (t >= FLIGHT && !hit) {
+            hit = true;
+            sparks(to, hex, 12);
+            sparks(to, 0xffffff, 6);
+            const flash = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), flameMat(0xf0e0ff));
+            flash.position.copy(to);
+            add(flash, 0.3, q => { flash.scale.setScalar(0.2 + q * 0.9); flash.material.opacity = 0.9 * (1 - q); });
+          }
         });
       }
     },
@@ -440,6 +597,7 @@ export function createCombatFx(THREE, scene, lookup) {
     if (step.ti >= 0 && step.ts === step.fs) {
       // Spells on an ally: the caster touches the target while the light plays.
       if (isHealing(name)) spellFx.heal(info);
+      else if (/invisib/.test(name)) spellFx.heal(info, 0xbfe4ff);
       else spellFx.heal(info, 0xffe58a);
       if (step.heal > 0) { const t = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti); if (t) floatText(t, '+' + step.heal, '#8dff9a'); }
       return;
@@ -448,14 +606,36 @@ export function createCombatFx(THREE, scene, lookup) {
     if (lk && wanted.has(lk)) { startLinger(lk); return; }
     if (/insect/.test(name)) spellFx.insects(info);
     else if (/wall of fire|fire wall/.test(name)) spellFx.firewall(info);
+    else if (/blindness/.test(name)) {
+      const t = step.ti >= 0 ? (step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti)) : null;
+      if (t) info.eyeHeight = eyeHeightOf(t).eye;
+      spellFx.blind(info);
+    }
     else if (/blade barrier/.test(name)) spellFx.blades(info);
     else if (/thorn/.test(name)) spellFx.thorns(info);
     else if (/meteor/.test(name)) spellFx.meteors(info);
     else if (/fire|flame|burning|pyro|incendiary/.test(name)) spellFx.burst(info, 0xff6a1a);
+    else if (/call lightning/.test(name)) {
+      const side = step.ts;
+      const n = side === 'p' ? lookup.partyCount() : lookup.monsterCount();
+      const spots = [];
+      for (let i = 0; i < n; i++) {
+        const o = side === 'p' ? lookup.party(i) : lookup.monster(i);
+        if (o && o.visible && !o.userData.fxDead) spots.push(o.getWorldPosition(new THREE.Vector3()));
+      }
+      spellFx.callLightning(info, spots);
+    }
     else if (/lightning|shock/.test(name)) spellFx.bolt(info, 0xcfe6ff);
     else if (/ice|cold|frost/.test(name)) spellFx.burst(info, 0x9fe8ff);
     else if (/acid|cloud|death fog|stinking|poison/.test(name)) spellFx.burst(info, 0x8fcf40);
-    else if (/missile|orb|arrow/.test(name)) spellFx.missiles(info, 0xc080ff);
+    else if (/missile|orb|arrow/.test(name)) {
+      const side = step.ts;
+      const spots = (step.missiles || []).map(i => (side === 'p' ? lookup.party(i) : lookup.monster(i)))
+        .map(o => (o ? o.getWorldPosition(new THREE.Vector3()) : null));
+      info.targets = spots.some(Boolean) ? spots.map(s => s || info.center) : null;
+      info.count = Math.max(step.missileCount || 0, spots.length) || null;
+      spellFx.missiles(info, 0xc080ff);
+    }
     else spellFx.magic(info, 0xc8a0ff);
   }
 
@@ -495,8 +675,583 @@ export function createCombatFx(THREE, scene, lookup) {
     else if (kind === 'inferno') spellFx.cloud(info, 0xff6a1a, kind);
   }
 
+  // ---- chest traps: a bolt, a needle, an explosion, gas or a blast from the chest hits the party ----------------------
+  function trapFx(kind, idxs, origin) {
+    const o0 = new THREE.Vector3(origin.x, origin.y, origin.z);
+    const objs = (idxs || []).map(i => lookup.party(i)).filter(Boolean);
+    const Y = new THREE.Vector3(0, 1, 0);
+    const hitAt = (o, k = 0.55) => { const p = o.getWorldPosition(new THREE.Vector3()); p.y += eyeHeightOf(o).h * k; return p; };
+    const flash = (pos, color, I, life) => {
+      const l = new THREE.PointLight(color, I, 10);
+      l.position.copy(pos);
+      add(l, life, p => { l.intensity = I * (1 - p); });
+    };
+    const ring = (pos, color, life, size, delay = 0) => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32), glowMat(color, 0.8));
+      m.rotation.x = -Math.PI / 2; m.position.copy(pos); m.position.y += 0.05; m.visible = false;
+      add(m, life + delay, p => {
+        const q = Math.max(0, (p * (life + delay) - delay) / life);
+        m.visible = q > 0;
+        m.scale.setScalar(0.4 + q * size); m.material.opacity = 0.8 * (1 - q);
+      });
+    };
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.8, roughness: 0.3 });
+
+    if (kind === 'crossbow' || kind === 'needle') {
+      const crossbow = kind === 'crossbow';
+      for (const o of objs) {
+        const to = hitAt(o, crossbow ? 0.6 : 0.42);
+        const dir = to.clone().sub(o0).normalize();
+        const bolt = new THREE.Group();
+        const len = crossbow ? 0.8 : 0.28;
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(crossbow ? 0.025 : 0.012, crossbow ? 0.025 : 0.012, len, 6), crossbow ? new THREE.MeshStandardMaterial({ color: 0x6b4a2a }) : steel);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(crossbow ? 0.055 : 0.02, crossbow ? 0.2 : 0.08, 6), crossbow ? steel : new THREE.MeshBasicMaterial({ color: 0x7dff3a }));
+        tip.position.y = len / 2 + 0.05;
+        bolt.add(shaft, tip);
+        if (crossbow) for (const r of [0, Math.PI / 2]) {
+          const f = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.01), new THREE.MeshStandardMaterial({ color: 0xd8d0c0 }));
+          f.position.y = -len / 2 + 0.1; f.rotation.y = r; bolt.add(f);
+        }
+        bolt.quaternion.setFromUnitVectors(Y, dir);
+        bolt.position.copy(o0);
+        let landed = false;
+        const lift = crossbow ? 0 : 0.3;
+        add(bolt, crossbow ? 2.0 : 2.0, p => {
+          const t = Math.min(1, p / (crossbow ? 0.14 : 0.2));
+          bolt.position.lerpVectors(o0, to, t).addScaledVector(dir, -(len / 2 + 0.05) * t);
+          bolt.position.y += Math.sin(t * Math.PI) * lift;
+          if (t >= 1 && !landed) {
+            landed = true;
+            if (crossbow) { sparks(to, 0xff3030, 14); flash(to, 0xff5040, 3, 0.4); floatText(o, 'BOLT!', '#ff4a3a'); }
+            else {
+              sparks(to, 0x7dff3a, 12); flash(to, 0x7dff3a, 2.5, 0.6); floatText(o, 'Poisoned!', '#8dff5a');
+              const head = hitAt(o, 0.9);
+              const puff = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0x66d640, transparent: true, opacity: 0.4, depthWrite: false }));
+              puff.position.copy(head);
+              add(puff, 1.2, q => { puff.scale.setScalar(0.4 + q * 0.9); puff.material.opacity = 0.4 * (1 - q); });
+            }
+          }
+        });
+      }
+      return;
+    }
+
+    if (kind === 'explosion') {
+      const g = new THREE.Group();
+      const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), flameMat(0xff7a1a));
+      const core = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), flameMat(0xfff2a0));
+      g.add(fire, core);
+      const smoke = [];
+      for (let i = 0; i < 7; i++) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3a3532, transparent: true, opacity: 0, depthWrite: false }));
+        s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 2.4, 0.8 + Math.random() * 1.4, (Math.random() - 0.5) * 2.4);
+        smoke.push(s); g.add(s);
+      }
+      g.position.copy(o0);
+      add(g, 1.6, p => {
+        const e = 1 - Math.pow(1 - p, 3);
+        fire.scale.setScalar(0.3 + e * 2.8); fire.material.opacity = 0.9 * (1 - p);
+        core.scale.setScalar(0.2 + e * 1.6); core.material.opacity = 1 - p * p;
+        smoke.forEach(s => { s.position.copy(s.userData.v).multiplyScalar(p * 1.6); s.scale.setScalar(0.5 + p * 1.8); s.material.opacity = Math.sin(Math.min(1, p) * Math.PI) * 0.5; });
+      });
+      sparks(o0, 0xffa030, 30); sparks(o0, 0xffe070, 20);
+      flash(o0, 0xffa040, 8, 0.9);
+      ring(o0, 0xffc060, 0.9, 8);
+      for (const o of objs) { const p = hitAt(o); sparks(p, 0xff5020, 12); flash(p, 0xff6a30, 2, 0.5); }
+      return;
+    }
+
+    if (kind === 'gas') {
+      const puffs = [];
+      for (let i = 0; i < 12; i++) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 9), new THREE.MeshBasicMaterial({ color: 0x7fdc4a, transparent: true, opacity: 0, depthWrite: false }));
+        s.userData.v = new THREE.Vector3((Math.random() - 0.5) * 3.2, 0.2 + Math.random() * 0.9, (Math.random() - 0.5) * 3.2);
+        s.position.copy(o0); puffs.push(s);
+      }
+      const g = new THREE.Group(); puffs.forEach(s => g.add(s));
+      g.position.set(0, 0, 0);
+      add(g, 2.2, p => puffs.forEach(s => {
+        s.position.copy(o0).addScaledVector(s.userData.v, p * 1.4);
+        s.scale.setScalar(0.5 + p * 2.2);
+        s.material.opacity = 0.42 * Math.sin(Math.min(1, p) * Math.PI);
+      }));
+      for (const o of objs) {
+        const head = hitAt(o, 0.85);
+        const c = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), new THREE.MeshBasicMaterial({ color: 0x66d640, transparent: true, opacity: 0, depthWrite: false }));
+        c.position.copy(head);
+        add(c, 2.0, p => { c.scale.setScalar(0.6 + p * 0.7); c.material.opacity = 0.38 * Math.sin(Math.min(1, p) * Math.PI); });
+        floatText(o, 'Gas!', '#8dff5a');
+      }
+      return;
+    }
+
+    if (kind === 'mage' || kind === 'priest') {
+      const color = kind === 'mage' ? 0x9a6bff : 0xffe27a;
+      sparks(o0, color, 18); flash(o0, color, 5, 0.9); ring(o0, color, 0.8, 5);
+      for (const o of objs) {
+        const to = hitAt(o, 0.6);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 8), glowMat(color, 0.9));
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), glowMat(0xffffff, 1));
+        const g = new THREE.Group(); g.add(beam, core);
+        const dir = to.clone().sub(o0); const len = dir.length();
+        g.position.copy(o0).addScaledVector(dir, 0.5);
+        g.quaternion.setFromUnitVectors(Y, dir.normalize());
+        g.scale.y = len;
+        add(g, 0.9, p => {
+          const k = p < 0.15 ? p / 0.15 : (1 - p) / 0.85;
+          const wob = 1 + Math.sin(p * 60) * 0.35;
+          beam.scale.x = beam.scale.z = k * wob; core.scale.x = core.scale.z = k;
+        });
+        sparks(to, color, 16); flash(to, color, 4, 0.7);
+        ring(to, color, 0.9, 3.5, 0.1);
+        if (kind === 'priest') {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5, 14, 1, true), glowMat(0xfff0b0, 0.5));
+          pillar.position.copy(to); pillar.position.y += 2;
+          add(pillar, 1.1, p => { pillar.material.opacity = 0.5 * Math.sin(Math.min(1, p) * Math.PI); });
+        } else {
+          for (let i = 0; i < 5; i++) {
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), glowMat(color, 1));
+            const a0 = i * 1.256;
+            add(orb, 1.4, p => { const a = a0 + p * 9; orb.position.set(to.x + Math.cos(a) * 0.55, to.y - 0.4 + p * 0.9, to.z + Math.sin(a) * 0.55); orb.material.opacity = 1 - p; });
+          }
+        }
+        floatText(o, kind === 'mage' ? 'Blasted!' : 'Smitten!', kind === 'mage' ? '#c8a8ff' : '#fff0a0');
+      }
+      return;
+    }
+
+    if (kind === 'alarm') {
+      const top = o0.clone(); top.y += 1.6;
+      const s = textSprite('ALARM!', '#ff4a3a');
+      s.position.copy(top);
+      add(s, 1.8, p => { s.position.y = top.y + p * 1.2; s.material.opacity = p < 0.75 ? 1 : (1 - p) / 0.25; });
+      for (let i = 0; i < 3; i++) ring(o0, 0xff3030, 0.8, 9, i * 0.4);
+      flash(o0, 0xff2020, 4, 1.4);
+    }
+  }
+
+  // ---- poison: the face of a poisoned party member turns sickly green for as long as the poison lasts -------------
+  let poisonWanted = new Set();
+  const poisonFaces = new Map();   // party object -> { parts: [{ mesh, orig, mat, base }], fade }
+  function setPoisoned(list) { poisonWanted = new Set((list || []).map((on, i) => on ? i : -1).filter(i => i >= 0)); }
+  function faceParts(o) {
+    const head = o.userData.head;
+    if (!head) return [];
+    const clones = new Map();
+    const parts = [];
+    head.traverse(m => {
+      if (!m.isMesh || !m.material?.userData?.faceSkin) return;
+      if (!clones.has(m.material)) clones.set(m.material, m.material.clone());
+      parts.push({ mesh: m, orig: m.material, mat: clones.get(m.material), base: m.material.color.clone() });
+    });
+    return parts;
+  }
+  const SICK_GREEN = new THREE.Color(0x4fb83a);
+  function syncPoison(dt) {
+    const want = new Set();
+    for (const i of poisonWanted) { const o = lookup.party(i); if (o && !o.userData.fxDead) want.add(o); }
+    for (const o of want) {
+      if (poisonFaces.has(o)) continue;
+      const parts = faceParts(o);
+      parts.forEach(p => { p.mesh.material = p.mat; });
+      poisonFaces.set(o, { parts, fade: 0 });
+    }
+    for (const [o, f] of [...poisonFaces]) {
+      const keep = want.has(o);
+      f.fade = Math.min(1, Math.max(0, f.fade + (keep ? dt : -dt) * 0.8));
+      // The sickly tint throbs slightly.
+      const k = f.fade * (0.82 + 0.1 * Math.sin(performance.now() / 450));
+      const done = new Set();
+      for (const p of f.parts) {
+        if (done.has(p.mat)) continue;
+        done.add(p.mat);
+        p.mat.color.copy(p.base).lerp(SICK_GREEN, k);
+      }
+      if (!keep && f.fade <= 0) {
+        f.parts.forEach(p => { p.mesh.material = p.orig; p.mat.dispose(); });
+        poisonFaces.delete(o);
+      }
+    }
+  }
+
+  // ---- blindfolds: a dark band over the eyes of every blinded monster, kept while the game says it is blinded ------
+  const blindWanted = new Set();
+  const blindBands = new Map();   // monster object -> { mesh, eye, fade }
+  function eyeHeightOf(o) {
+    const box = new THREE.Box3().setFromObject(o);
+    const h = Math.max(0.3, box.max.y - box.min.y);
+    return { h, eye: (box.max.y - o.getWorldPosition(new THREE.Vector3()).y) - 0.13 * h };
+  }
+  function makeBand(o) {
+    const { h, eye } = eyeHeightOf(o);
+    const r = Math.min(0.6, Math.max(0.1, 0.13 * h));
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0c0a10, roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4 * r, 18, 1, true), mat));
+    const knot = new THREE.Mesh(new THREE.BoxGeometry(0.5 * r, 0.5 * r, 0.3 * r), mat);
+    knot.position.set(0, 0, -r);
+    g.add(knot);
+    for (const s of [-1, 1]) {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15 * r, 0.8 * r, 0.05 * r), mat);
+      tail.position.set(s * 0.25 * r, -0.5 * r, -r * 1.05);
+      tail.rotation.z = s * 0.25;
+      g.add(tail);
+    }
+    scene.add(g);
+    return { mesh: g, mat, eye, fade: 0 };
+  }
+  function syncBlindfolds(dt, allowNew) {
+    for (const i of blindWanted) {
+      const o = lookup.monster(i);
+      if (o && !o.userData.fxDead && !blindBands.has(o) && allowNew) blindBands.set(o, makeBand(o));
+    }
+    for (const [o, b] of [...blindBands]) {
+      const idx = [...blindWanted].find(i => lookup.monster(i) === o);
+      const keep = idx !== undefined && !o.userData.fxDead;
+      b.fade = Math.min(1, Math.max(0, b.fade + (keep ? dt : -dt) * 2.5));
+      b.mat.opacity = b.fade;
+      const p = o.getWorldPosition(new THREE.Vector3());
+      b.mesh.position.set(p.x, p.y + b.eye, p.z);
+      b.mesh.rotation.y = o.rotation.y;
+      if (!keep && b.fade <= 0) {
+        scene.remove(b.mesh);
+        b.mesh.traverse(m => m.geometry?.dispose?.());
+        blindBands.delete(o);
+      }
+    }
+  }
+
+  // ---- buffs on party members: shown around the member for as long as the game says the spell lasts ----------------
+  const buffWanted = new Map();   // kind -> Set of party indices
+  const invisLevel = new Map();   // party index -> 1 (invisible) or 2 (improved)
+  const buffFx = new Map();       // `${index}:${kind}` -> { o, group, update, mat list, fade }
+  const invisState = new Map();   // party index -> { o, saved: [{ mesh, orig }], fade, target }
+  const glowMat = (hex, op) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+
+  function buildBuff(kind, h) {
+    const s = h / 1.8;
+    const g = new THREE.Group();
+    const mats = [];
+    const m = (hex, op) => { const x = glowMat(hex, op); x.userData = { base: op }; mats.push(x); return x; };
+    let update = () => {};
+    if (kind === 'bless') {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.27 * s, 0.035 * s, 8, 32).rotateX(Math.PI / 2), m(0xffe070, 0.95));
+      halo.position.y = h + 0.3 * s;
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.5 * s, 0.5 * s, h * 1.1, 20, 1, true), m(0xffd860, 0.16));
+      column.position.y = h * 0.55;
+      const motes = [];
+      for (let i = 0; i < 8; i++) {
+        const d = new THREE.Mesh(new THREE.SphereGeometry(0.035 * s, 6, 6), m(0xfff0a0, 0.9));
+        d.userData = { a: i * 0.8, k: Math.random() };
+        g.add(d); motes.push(d);
+      }
+      g.add(halo, column);
+      update = t => {
+        halo.position.y = h + 0.3 * s + Math.sin(t * 2) * 0.04 * s;
+        halo.rotation.y = t;
+        motes.forEach(d => { const k = (d.userData.k + t * 0.25) % 1; d.position.set(Math.cos(d.userData.a + t) * 0.45 * s, k * h * 1.1, Math.sin(d.userData.a + t) * 0.45 * s); });
+      };
+    } else if (kind === 'barkskin') {
+      const bark = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x6a4a26, roughness: 1, flatShading: true, transparent: true, opacity: 0.4, depthWrite: false }));
+      bark.scale.set(0.55 * s, h * 0.52, 0.5 * s);
+      bark.position.y = h * 0.52;
+      mats.push(bark.material); bark.material.userData = { base: 0.4 };
+      const leaves = [];
+      for (let i = 0; i < 6; i++) {
+        const l = new THREE.Mesh(new THREE.ConeGeometry(0.06 * s, 0.22 * s, 4), new THREE.MeshBasicMaterial({ color: 0x4a8a2a, transparent: true, opacity: 0.9 }));
+        l.userData = { a: i * 1.05, y: 0.2 + (i % 3) * 0.3 };
+        mats.push(l.material); l.material.userData = { base: 0.9 };
+        g.add(l); leaves.push(l);
+      }
+      g.add(bark);
+      update = t => leaves.forEach(l => { const a = l.userData.a + t * 0.6; l.position.set(Math.cos(a) * 0.5 * s, l.userData.y * h, Math.sin(a) * 0.5 * s); l.rotation.set(t, a, 0.5); });
+    } else if (kind === 'strength') {
+      const aura = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * s, 0.5 * s, h, 20, 1, true), m(0xff4020, 0.2));
+      aura.position.y = h * 0.5;
+      const rings = [0, 1, 2].map(i => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.46 * s, 0.025 * s, 6, 24).rotateX(Math.PI / 2), m(0xff7040, 0.8)); r.userData.k = i / 3; return r; });
+      g.add(aura, ...rings);
+      update = t => {
+        aura.material.opacity = aura.material.userData.base * (0.7 + 0.3 * Math.sin(t * 5));
+        rings.forEach(r => { const k = (r.userData.k + t * 0.5) % 1; r.position.y = k * h; r.scale.setScalar(1 + 0.15 * Math.sin(k * Math.PI)); r.material.opacity = 0.8 * Math.sin(k * Math.PI); });
+      };
+    } else if (kind === 'haste') {
+      const streaks = [0, 1, 2].map(i => {
+        const r = new THREE.Mesh(new THREE.TorusGeometry(0.55 * s, 0.018 * s, 6, 30, Math.PI * 1.3), m(0xa8e0ff, 0.85));
+        r.userData = { y: (0.25 + i * 0.28) * h, sp: 5 + i * 1.5 };
+        g.add(r); return r;
+      });
+      update = t => streaks.forEach((r, i) => { r.position.y = r.userData.y; r.rotation.set(Math.PI / 2, 0, t * r.userData.sp + i); });
+    } else if (kind === 'mirror') {
+      const ghosts = [0, 1].map(i => {
+        const gh = new THREE.Mesh(new THREE.CapsuleGeometry(0.22 * s, h * 0.55, 6, 12), m(0x8fe8ff, 0.2));
+        gh.position.y = h * 0.5; gh.userData.i = i;
+        g.add(gh); return gh;
+      });
+      update = t => ghosts.forEach(gh => { const a = t * 0.9 + gh.userData.i * Math.PI; gh.position.x = Math.cos(a) * 0.8 * s; gh.position.z = Math.sin(a) * 0.5 * s; gh.material.opacity = 0.15 + 0.08 * Math.sin(t * 3 + gh.userData.i); });
+    } else if (kind === 'invis') {
+      const ripples = [0, 1].map(i => { const r = new THREE.Mesh(new THREE.RingGeometry(0.4 * s, 0.46 * s, 28).rotateX(-Math.PI / 2), m(0xbfe4ff, 0.6)); r.userData.k = i / 2; r.position.y = 0.04; g.add(r); return r; });
+      update = t => ripples.forEach(r => { const k = (r.userData.k + t * 0.35) % 1; r.scale.setScalar(1 + k * 1.2); r.material.opacity = 0.6 * (1 - k); });
+    }
+    return { group: g, mats, update };
+  }
+
+  function setPartyOpacity(o, level, k) {
+    // Fades a figure to a ghostly see-through look (k 0..1); the originals are kept so the look is restored exactly.
+    let st = invisState.get(o);
+    if (!st) return;
+    const target = level >= 2 ? 0.1 : 0.24;
+    const now = performance.now() / 1000;
+    const op = 1 - (1 - target - 0.04 * Math.sin(now * 3)) * k;
+    st.saved.forEach(({ mesh, clone }) => {
+      (Array.isArray(clone) ? clone : [clone]).forEach(c => { c.opacity = op; });
+    });
+  }
+  function startInvisible(idx, o) {
+    const saved = [];
+    o.traverse(mesh => {
+      if (!mesh.isMesh || !mesh.material) return;
+      const orig = mesh.material;
+      const dup = x => { const c = x.clone(); c.transparent = true; c.depthWrite = false; return c; };
+      const clone = Array.isArray(orig) ? orig.map(dup) : dup(orig);
+      mesh.material = clone;
+      saved.push({ mesh, orig, clone });
+    });
+    invisState.set(idx, { o, saved, fade: 0 });
+  }
+  function endInvisible(idx) {
+    const st = invisState.get(idx);
+    if (!st) return;
+    st.saved.forEach(({ mesh, orig, clone }) => {
+      mesh.material = orig;
+      (Array.isArray(clone) ? clone : [clone]).forEach(c => c.dispose?.());
+    });
+    invisState.delete(idx);
+  }
+
+  // Strength: the arms swell to huge muscled limbs while the buff lasts.
+  function setArmBulk(o, f) {
+    const ud = o.userData;
+    ud.arms?.forEach(a => { if (a.shoulder) a.shoulder.scale.set(1 + 1.7 * f, 1 + 0.2 * f, 1 + 1.7 * f); });
+  }
+
+  function syncPartyBuffs(dt, allowNew) {
+    const wantedKeys = new Set();
+    for (const [kind, set] of buffWanted) for (const i of set) wantedKeys.add(`${i}:${kind}`);
+    for (const [idx] of invisLevel) wantedKeys.add(`${idx}:invis`);
+    for (const key of wantedKeys) {
+      if (buffFx.has(key) || !allowNew) continue;
+      const [idx, kind] = [Number(key.split(':')[0]), key.split(':')[1]];
+      const o = lookup.party(idx);
+      if (!o || lookup.partyDead?.(idx)) continue;
+      const { h } = eyeHeightOf(o);
+      const b = buildBuff(kind, h);
+      scene.add(b.group);
+      buffFx.set(key, { o, idx, kind, ...b, fade: 0 });
+      if (kind === 'invis' && !invisState.has(idx)) startInvisible(idx, o);
+    }
+    const t = performance.now() / 1000;
+    for (const [key, b] of [...buffFx]) {
+      const keep = wantedKeys.has(key) && !lookup.partyDead?.(b.idx);
+      b.fade = Math.min(1, Math.max(0, b.fade + (keep ? dt : -dt) * 2));
+      b.mats.forEach(x => { if (x.userData?.base !== undefined && b.kind !== 'strength' && b.kind !== 'mirror' && b.kind !== 'invis') x.opacity = x.userData.base * b.fade; });
+      const p = b.o.getWorldPosition(new THREE.Vector3());
+      b.group.position.set(p.x, p.y, p.z);
+      b.update(t);
+      if (b.kind === 'strength') setArmBulk(b.o, b.fade);
+      if (b.kind === 'invis') setPartyOpacity(b.o, invisLevel.get(b.idx) ?? 1, b.fade);
+      if (!keep && b.fade <= 0) {
+        if (b.kind === 'strength') setArmBulk(b.o, 0);
+        scene.remove(b.group);
+        b.group.traverse(m => m.geometry?.dispose?.());
+        if (b.kind === 'invis') endInvisible(b.idx);
+        buffFx.delete(key);
+      }
+    }
+  }
+
+  // ---- status marks on monsters: charm hearts, sleep Zs, webs and so on, kept while the game says the status lasts ----
+  const markWanted = new Map();   // kind -> Set of monster indices
+  const markFx = new Map();       // `${index}:${kind}` -> { o, idx, kind, group, update, fade }
+  const glyphCache = new Map();
+  function glyphTex(ch, color) {
+    const key = ch + color;
+    if (glyphCache.has(key)) return glyphCache.get(key);
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.font = 'bold 48px "Segoe UI Symbol", "Segoe UI", sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineWidth = 6; x.strokeStyle = 'rgba(20,10,30,0.85)'; x.strokeText(ch, 32, 34);
+    x.fillStyle = color; x.fillText(ch, 32, 34);
+    const t = new THREE.CanvasTexture(c);
+    glyphCache.set(key, t);
+    return t;
+  }
+  function glyph(ch, color, size) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphTex(ch, color), transparent: true, depthTest: false }));
+    s.scale.set(size, size, 1); s.renderOrder = 10; s.material.userData = { base: 1 };
+    return s;
+  }
+  const shellMat = (hex, op, wire) => { const m = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, wireframe: !!wire }); m.userData = { base: op }; return m; };
+
+  function buildMark(kind, h) {
+    const r = Math.max(0.4, h * 0.38);
+    const g = new THREE.Group();
+    g.userData.fade = 0;
+    let update = () => {};
+    const rising = (ch, color, n, size, period, y0, y1, spread) => {
+      const list = [];
+      for (let i = 0; i < n; i++) { const s = glyph(ch, color, size); s.userData = { k: i / n, a: i * 2.1 }; g.add(s); list.push(s); }
+      update = t => list.forEach(s => {
+        const k = (s.userData.k + t / period) % 1;
+        s.position.set(Math.sin(s.userData.a + t * 1.5) * spread, y0 + (y1 - y0) * k, Math.cos(s.userData.a + t * 1.5) * spread * 0.5);
+        s.scale.setScalar(size * (0.6 + 0.6 * Math.sin(k * Math.PI)));
+        s.material.opacity = Math.sin(k * Math.PI) * g.userData.fade;
+      });
+    };
+    const orbit = (ch, color, n, size, y, speed) => {
+      const list = [];
+      for (let i = 0; i < n; i++) { const s = glyph(ch, color, size); s.userData = { a: i * Math.PI * 2 / n }; g.add(s); list.push(s); }
+      update = t => list.forEach(s => { const a = s.userData.a + t * speed; s.position.set(Math.cos(a) * r * 0.9, y + Math.sin(t * 3 + a) * 0.05 * h, Math.sin(a) * r * 0.9); });
+    };
+    const cage = (hex) => {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), shellMat(hex, 0.7, true));
+      m.scale.set(r * 1.15, h * 0.58, r * 1.15); m.position.y = h * 0.5;
+      const f = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), shellMat(hex, 0.12));
+      f.scale.copy(m.scale); f.position.y = m.position.y;
+      g.add(m, f);
+      update = t => { m.rotation.y = t * 0.2; };
+    };
+    const shell = (hex, op) => {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), shellMat(hex, op));
+      f.scale.set(r * 1.1, h * 0.58, r * 1.1); f.position.y = h * 0.5;
+      g.add(f);
+      update = t => { f.material.opacity = f.material.userData.base * g.userData.fade * (0.7 + 0.3 * Math.sin(t * 4)); };
+    };
+    const roots = () => {
+      const k0 = Math.max(1, h / 1.6);
+      const bark = new THREE.MeshBasicMaterial({ color: 0x5a3c1e, transparent: true, opacity: 0.95, depthWrite: false });
+      bark.userData = { base: 0.95 };
+      const leaf = new THREE.MeshBasicMaterial({ color: 0x4a8c2a, transparent: true, opacity: 0.95, depthWrite: false });
+      leaf.userData = { base: 0.95 };
+      const list = [];
+      const n = 9, segs = 28, radial = 5;
+      for (let i = 0; i < n; i++) {
+        const a0 = i / n * Math.PI * 2 + (i % 2) * 0.3;
+        const turns = 0.9 + (i % 3) * 0.35, top = h * (0.14 + (i % 4) * 0.05), rad = r * (0.42 - (i % 3) * 0.04);
+        const pts = [];
+        for (let s = 0; s <= 14; s++) {
+          const k = s / 14, a = a0 + k * turns * Math.PI * 2;
+          const rr = rad * (1.5 - 0.5 * Math.min(1, k * 3));
+          pts.push(new THREE.Vector3(Math.cos(a) * rr, -0.05 + k * top + Math.sin(k * 9 + i) * 0.03, Math.sin(a) * rr));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.032 * k0, radial), bark);
+        mesh.userData = { total: segs * radial * 6, delay: (i % 4) * 0.12 };
+        mesh.geometry.setDrawRange(0, 0);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.04 * k0, 6, 5), leaf);
+        tip.visible = false;
+        g.add(mesh, tip);
+        list.push({ mesh, tip, curve });
+      }
+      const ground = new THREE.Mesh(new THREE.CircleGeometry(r * 1.5, 20), new THREE.MeshBasicMaterial({ color: 0x2c1c0c, transparent: true, opacity: 0.55, depthWrite: false }));
+      ground.material.userData = { base: 0.55 };
+      ground.rotation.x = -Math.PI / 2; ground.position.y = 0.02;
+      g.add(ground);
+      let t0 = null;
+      update = t => list.forEach((x, i) => {
+        if (t0 === null) t0 = t;
+        const tt = t - t0;
+        const k = Math.min(1, Math.max(0, (tt - x.mesh.userData.delay) / 1.4));
+        const e = k * k * (3 - 2 * k);
+        x.mesh.geometry.setDrawRange(0, Math.floor(x.mesh.userData.total * e / 6) * 6);
+        x.tip.visible = e > 0.02;
+        x.curve.getPoint(Math.max(0.001, e * 0.999), x.tip.position);
+        x.tip.position.y += Math.sin(t * 2 + i) * 0.01;
+      });
+    };
+    switch (kind) {
+      case 'charm': rising('\u2665', '#ff6fa8', 5, 0.42 * Math.max(1, h / 1.6), 2.4, h * 0.95, h * 1.7, r * 0.5); break;
+      case 'sleep': rising('Z', '#c4d8ff', 3, 0.4 * Math.max(1, h / 1.6), 2.8, h * 1.0, h * 1.8, r * 0.35); break;
+      case 'confuse': orbit('?', '#ffe070', 3, 0.4 * Math.max(1, h / 1.6), h * 1.15, 2.2); break;
+      case 'maze': orbit('@', '#c898ff', 3, 0.4 * Math.max(1, h / 1.6), h * 1.15, 2.8); break;
+      case 'stun': orbit('\u2605', '#ffd23a', 4, 0.34 * Math.max(1, h / 1.6), h * 1.1, 3); break;
+      case 'poison': rising('\u25CF', '#7fdc3a', 5, 0.2 * Math.max(1, h / 1.6), 2, h * 0.3, h * 1.3, r * 0.6); break;
+      case 'feeble': rising('\u2026', '#c8c8d8', 2, 0.4 * Math.max(1, h / 1.6), 3, h * 1.0, h * 1.5, r * 0.2); break;
+      case 'fear': {
+        const s = glyph('!', '#ff5040', 0.55 * Math.max(1, h / 1.6)); g.add(s);
+        update = t => { s.position.set(Math.sin(t * 25) * 0.04, h * 1.3 + Math.abs(Math.sin(t * 5)) * 0.15, 0); };
+        break;
+      }
+      case 'silence': {
+        const s = glyph('\u2716', '#d0d0e0', 0.5 * Math.max(1, h / 1.6)); g.add(s);
+        update = t => { s.position.set(0, h * 1.3, 0); s.scale.setScalar(0.5 * Math.max(1, h / 1.6) * (1 + 0.1 * Math.sin(t * 4))); };
+        break;
+      }
+      case 'curse': {
+        shell(0x7a2aa0, 0.22);
+        const s = glyph('\u2620', '#c070ff', 0.5 * Math.max(1, h / 1.6)); g.add(s);
+        const sh = update;
+        update = t => { sh(t); s.position.set(0, h * 1.3 + Math.sin(t * 2) * 0.08, 0); };
+        break;
+      }
+      case 'faerie': shell(0xff8ce8, 0.3); break;
+      case 'hold': cage(0xffe070); break;
+      case 'web': cage(0xf0f0f0); break;
+      case 'entangle': roots(); break;
+      case 'snare': cage(0xc8a060); break;
+      case 'slow': {
+        const rings = [0, 1].map(i => { const m = new THREE.Mesh(new THREE.TorusGeometry(r * (0.8 + i * 0.35), 0.03 * Math.max(1, h / 1.6), 6, 28).rotateX(Math.PI / 2), shellMat(0x6fa0ff, 0.8)); m.position.y = 0.06; g.add(m); return m; });
+        update = t => rings.forEach((m, i) => { m.rotation.y = t * (i ? -0.6 : 0.6); m.scale.setScalar(1 + 0.08 * Math.sin(t * 1.5 + i)); });
+        break;
+      }
+      default: break;
+    }
+    return { group: g, update };
+  }
+
+  function syncMarks(dt, allowNew) {
+    const wantedKeys = new Set();
+    for (const [kind, set] of markWanted) for (const i of set) wantedKeys.add(`${i}:${kind}`);
+    if (allowNew) for (const key of wantedKeys) {
+      if (markFx.has(key)) continue;
+      const [idxS, kind] = key.split(':');
+      const idx = Number(idxS);
+      const o = lookup.monster(idx);
+      if (!o || !o.visible || o.userData.fxDead) continue;
+      const b = buildMark(kind, eyeHeightOf(o).h);
+      scene.add(b.group);
+      markFx.set(key, { o, idx, kind, ...b, fade: 0 });
+    }
+    const t = performance.now() / 1000;
+    for (const [key, b] of [...markFx]) {
+      const keep = wantedKeys.has(key) && b.o.visible && !b.o.userData.fxDead;
+      b.fade = Math.min(1, Math.max(0, b.fade + (keep ? dt : -dt) * 2));
+      b.group.userData.fade = b.fade;
+      b.group.traverse(m => { const mat = m.material; if (mat && mat.userData?.base !== undefined) mat.opacity = mat.userData.base * b.fade; });
+      b.o.getWorldPosition(b.group.position);
+      b.update(t);
+      if (!keep && b.fade <= 0) {
+        scene.remove(b.group);
+        b.group.traverse(m => { m.geometry?.dispose?.(); m.material?.dispose?.(); });
+        markFx.delete(key);
+      }
+    }
+  }
+
   // list: [{ kind, monsters: [indices] }] of effects that are still active in the game.
-  function setLingering(list) {
+  // party: [{ kind, members: [indices] }] of buffs on party members.
+  // marks: [{ kind, monsters: [indices] }] of statuses on monsters (charm, sleep, hold ...).
+  function setLingering(list, party = [], marks = []) {
+    markWanted.clear();
+    marks.forEach(m => markWanted.set(m.kind, new Set(m.monsters)));
+    buffWanted.clear(); invisLevel.clear();
+    party.forEach(b => {
+      if (b.kind === 'invis' || b.kind === 'invis2') b.members.forEach(i => invisLevel.set(i, Math.max(invisLevel.get(i) ?? 0, b.kind === 'invis2' ? 2 : 1)));
+      else buffWanted.set(b.kind, new Set(b.members));
+    });
+    blindWanted.clear();
+    list.filter(l => l.kind === 'blind').forEach(l => l.monsters.forEach(i => blindWanted.add(i)));
+    list = list.filter(l => l.kind !== 'blind');
     wanted.clear();
     list.forEach(l => wanted.set(l.kind, l.monsters));
     for (const [kind, l] of lingers) if (!wanted.has(kind) && l.fade === null) l.fade = 0;
@@ -506,12 +1261,23 @@ export function createCombatFx(THREE, scene, lookup) {
   }
 
   function clearLingering() {
-    wanted.clear(); pendingKinds.clear();
+    wanted.clear(); pendingKinds.clear(); blindWanted.clear();
+    for (const b of blindBands.values()) scene.remove(b.mesh);
+    blindBands.clear();
+    buffWanted.clear(); invisLevel.clear(); markWanted.clear();
+    for (const [, b] of markFx) { scene.remove(b.group); b.group.traverse(m => m.geometry?.dispose?.()); }
+    markFx.clear();
+    for (const [, b] of buffFx) { if (b.kind === 'strength') setArmBulk(b.o, 0); scene.remove(b.group); b.group.traverse(m => m.geometry?.dispose?.()); }
+    buffFx.clear();
+    for (const idx of [...invisState.keys()]) endInvisible(idx);
     for (const l of lingers.values()) { scene.remove(l.obj); l.obj.traverse?.(o => { o.geometry?.dispose?.(); }); }
     lingers.clear();
   }
 
   function tickLingering(rawDt, showNow) {
+    syncBlindfolds(rawDt, showNow);
+    syncPartyBuffs(rawDt, true);
+    syncMarks(rawDt, showNow);
     if (showNow && pendingKinds.size) {
       pendingAge += rawDt;
       if (pendingAge > 0.3) [...pendingKinds].forEach(startLinger);
@@ -532,6 +1298,14 @@ export function createCombatFx(THREE, scene, lookup) {
 
   // ---- fighters: every combatant keeps a rest pose and is moved by summing contributions each frame ------
   const actors = new Map();
+  const engaged = new Map();
+  let front = new Set();
+  const aliveO = (o, side) => {
+    if (!o || o.userData.fxDead) return false;
+    if (side === 'm') return o.visible;
+    for (let i = 0; i < lookup.partyCount(); i++) if (lookup.party(i) === o) return !lookup.partyDead?.(i);
+    return false;
+  };
   const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const clamp01 = x => Math.min(1, Math.max(0, x));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -545,11 +1319,15 @@ export function createCombatFx(THREE, scene, lookup) {
     const ud = o.userData ?? {};
     const arm = ud.weaponArm ?? null;
     const twistObj = ud.torso ?? ud.body ?? null;
+    // A fighter that closed in on its foe in an earlier round stays where it stood.
+    const mem = engaged.get(o);
+    const kept = mem && mem.pos.distanceTo(o.position) < 0.05 ? mem : null;
     a = {
       o, side,
-      home: o.position.clone(), baseYaw: o.rotation.y,
+      home: kept ? kept.home.clone() : o.position.clone(), baseYaw: o.rotation.y,
+      stay: kept ? kept.stay.clone() : new THREE.Vector3(), boundO: kept ? kept.boundO : null, angle: kept ? kept.angle : (Math.random() - 0.5) * 1.6,
       wander: new THREE.Vector3(), wanderGoal: new THREE.Vector3(), wanderT: Math.random() * 1.5,
-      radius: side === 'm' ? 0.9 : 0.6,
+      radius: side === 'm' ? 0.35 : 0.25,
       atk: new THREE.Vector3(), rec: new THREE.Vector3(),
       yawGoal: null, roll: 0, pitch: 0, hop: 0, twist: 0, lean: 0,
       arm, armRest: arm ? { x: arm.shoulder.rotation.x, y: arm.shoulder.rotation.y, z: arm.shoulder.rotation.z, ex: arm.elbow ? arm.elbow.rotation.x : 0 } : null,
@@ -566,7 +1344,8 @@ export function createCombatFx(THREE, scene, lookup) {
   }
 
   function restoreActor(a) {
-    a.o.position.copy(a.home);
+    if (a.o.userData.fxDead) return;
+    a.o.position.copy(a.home).add(a.stay);
     a.o.rotation.set(0, a.baseYaw, 0);
     if (a.arm) {
       a.arm.shoulder.rotation.set(a.armRest.x, a.armRest.y, a.armRest.z);
@@ -608,15 +1387,25 @@ export function createCombatFx(THREE, scene, lookup) {
 
   function begin(step) {
     const fromO = step.fs === 'p' ? lookup.party(step.fi) : lookup.monster(step.fi);
-    const toO = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti);
+    let toO = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti);
     const from = actorOf(fromO, step.fs);
-    const to = actorOf(toO, step.ts);
+    let to = actorOf(toO, step.ts);
+    // Melee fighters (the front three of the party, and monsters facing them) hold one foe until it falls;
+    // the rear rank and anyone with no foe to close on strike from where they stand.
+    let still = false;
+    if (from && to && step.t !== 'spell') {
+      const canMove = step.fs === 'm' || front.has(fromO);
+      const meleeFoe = step.fs === 'p' || front.has(toO);
+      if (from.boundO && !aliveO(from.boundO, step.ts)) from.boundO = null;
+      if (!from.boundO && canMove && meleeFoe) from.boundO = toO;
+      if (from.boundO && canMove) { toO = from.boundO; to = actorOf(toO, step.ts); } else still = true;
+    }
     const state = { step, from, to, age: 0, duration: step.t === 'spell' ? STEP_SPELL : STEP_HIT + Math.random() * 0.3, triggered: false };
     if (step.t === 'spell') {
       if (from) from.casting = true;
       state.touch = !!(from && to && from !== to && step.ts === step.fs);
       if (state.touch) {
-        const now = x => x.home.clone().add(x.wander);
+        const now = x => x.home.clone().add(x.stay).add(x.wander);
         const tp = now(to), fp = now(from);
         const dir = tp.clone().sub(fp); dir.y = 0;
         const gap = dir.length();
@@ -645,18 +1434,18 @@ export function createCombatFx(THREE, scene, lookup) {
       }
       state.kickIdx = Math.random() < 0.5 ? 0 : 1;
       // Strike from a random side: the attacker circles to a point around the target.
-      const now = (x) => x.home.clone().add(x.wander);
+      const now = (x) => x.home.clone().add(x.stay).add(x.wander);
       const tp = now(to), fp = now(from);
       const dir = tp.clone().sub(fp); dir.y = 0;
       const gap = Math.max(0.01, dir.length());
       dir.normalize();
-      const angle = (Math.random() - 0.5) * 2.4;
+      const angle = from.angle;
       const ca = Math.cos(angle), sa = Math.sin(angle);
       const approach = new THREE.Vector3(dir.x * ca - dir.z * sa, 0, dir.x * sa + dir.z * ca);
       const reach = ({ thrust: 1.9, low: 1.9, punch: 1.7, kick: 1.8, smash: 1.6 }[state.style] ?? 1.5) + Math.random() * 0.3;
       const goal = tp.clone().addScaledVector(approach, -reach).sub(fp);
       goal.y = 0;
-      if (gap < reach) goal.multiplyScalar(0.3);
+      if (still || gap < reach + 0.4) goal.set(0, 0, 0);
       state.goal = goal;
       state.dir = dir;
     }
@@ -730,8 +1519,8 @@ export function createCombatFx(THREE, scene, lookup) {
     }
     if (!from || !to) return p >= 1;
 
-    // 0..0.3 approach, 0.3..0.62 swing, 0.62..1 withdraw.
-    const approach = p < 0.3 ? ease(p / 0.3) : p < 0.62 ? 1 : 1 - ease((p - 0.62) / 0.38);
+    // 0..0.3 close in, then swing; the fighter keeps the ground it gained.
+    const approach = p < 0.3 ? ease(p / 0.3) : 1;
     from.atk.addScaledVector(state.goal, approach);
     from.yawGoal = Math.atan2(state.dir.x, state.dir.z);
 
@@ -787,6 +1576,7 @@ export function createCombatFx(THREE, scene, lookup) {
         to.hop += env * 0.12;
       }
     }
+    if (p >= 1) from.stay.add(state.goal);
     return p >= 1;
   }
 
@@ -814,6 +1604,8 @@ export function createCombatFx(THREE, scene, lookup) {
 
   function play(steps, monstersAlive, done) {
     actors.clear();
+    front = new Set();
+    for (let i = 0; i < lookup.partyCount() && front.size < 3; i++) if (!lookup.partyDead?.(i)) front.add(lookup.party(i));
     for (let i = 0; i < lookup.partyCount(); i++) actorOf(lookup.party(i), 'p');
     for (let i = 0; i < lookup.monsterCount(); i++) { const m = lookup.monster(i); if (m && m.visible) actorOf(m, 'm'); }
     queue = steps.slice();
@@ -843,6 +1635,7 @@ export function createCombatFx(THREE, scene, lookup) {
 
   function applyActors(dt, wander) {
     for (const a of actors.values()) {
+      if (a.o.userData.fxDead) continue;
       // Fighters shuffle about their spot, picking a new place now and then.
       a.wanderT -= dt;
       if (!wander) a.wanderGoal.set(0, 0, 0);
@@ -854,8 +1647,8 @@ export function createCombatFx(THREE, scene, lookup) {
       const step = Math.min(toGoal.length(), 1.1 * dt);
       if (step > 0) a.wander.addScaledVector(toGoal.normalize(), step);
 
-      const x = a.home.x + a.wander.x + a.atk.x + a.rec.x;
-      const z = a.home.z + a.wander.z + a.atk.z + a.rec.z;
+      const x = a.home.x + a.stay.x + a.wander.x + a.atk.x + a.rec.x;
+      const z = a.home.z + a.stay.z + a.wander.z + a.atk.z + a.rec.z;
       const gy = lookup.ground ? lookup.ground(x, z) - lookup.ground(a.home.x, a.home.z) : 0;
       const o = a.o;
       o.position.set(x, a.home.y + gy + a.hop, z);
@@ -912,24 +1705,73 @@ export function createCombatFx(THREE, scene, lookup) {
 
   function setSpeed(s) { speed = Math.min(8, Math.max(0.25, s)); return speed; }
 
+  // A fallen monster topples onto its back and stays there; main.js removes the corpse after a while.
+  function fall(o, animated) {
+    if (!o || o.userData.fxDead) return;
+    o.userData.fxDead = true;
+    const y = o.position.y;
+    const box = new THREE.Box3().setFromObject(o);
+    const sc = o.scale.x || 1;
+    const h = Math.max(0.5, (box.max.y - box.min.y) / sc);
+    const wide = Math.max(0.4, (box.max.x - box.min.x) / sc);
+    // Limbs go slack, and blood pools under and splatters over the body.
+    const ud = o.userData;
+    ud.arms?.forEach?.((a, j) => {
+      if (!a.shoulder) return;
+      a.shoulder.rotation.x = 0.15 * (j ? -1 : 1);
+      a.shoulder.rotation.z = (j === 0 ? 0.55 : -0.55) + 0.1 * (j ? -1 : 1);
+      if (a.elbow) a.elbow.rotation.x = -0.2;
+    });
+    ud.legs?.forEach?.((l, j) => {
+      if (!l.hip) return;
+      l.hip.rotation.z = (j === 0 ? 0.18 : -0.22);
+      l.hip.rotation.x = 0.1 * (j ? 1 : -1);
+      if (l.knee) l.knee.rotation.x = 0;
+    });
+    const blood = new THREE.Group();
+    const redMat = () => new THREE.MeshStandardMaterial({ color: 0x6b0b0b, roughness: 0.25, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.9, Math.max(0.3, wide * 0.4)), 24), redMat());
+    pool.scale.set(1.1, 0.8, 1);
+    pool.position.set(0, h * 0.45, -0.1);
+    blood.add(pool);
+    for (let i = 0; i < 2; i++) {
+      const d = new THREE.Mesh(new THREE.CircleGeometry(0.05 + Math.random() * 0.06, 10), redMat());
+      const a = Math.random() * Math.PI * 2, r = wide * (0.35 + Math.random() * 0.4);
+      d.position.set(Math.cos(a) * r, h * 0.45 + Math.sin(a) * r * 0.9, -0.098);
+      blood.add(d);
+    }
+    // Wounds on the body facing up (local +z once the body lies on its back).
+    for (let i = 0; i < 2; i++) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.05 + Math.random() * 0.04, 8, 6), redMat());
+      w.scale.z = 0.35;
+      w.position.set((Math.random() - 0.5) * wide * 0.7, h * (0.5 + Math.random() * 0.25), wide * 0.28 + 0.02);
+      blood.add(w);
+    }
+    blood.scale.setScalar(0.001);
+    o.add(blood);
+    const set = p => {
+      o.rotation.x = -Math.PI / 2 * p;
+      o.position.y = y + 0.12 * p;
+      blood.scale.setScalar(Math.max(0.001, p * p));
+    };
+    if (animated) add(new THREE.Object3D(), 0.7, p => set(p * p * (3 - 2 * p)));
+    else set(1);
+  }
+
   function endRound() {
     if (finalState) {
       finalState.forEach((alive, i) => {
         const o = lookup.monster(i);
-        if (o && !alive && o.visible) {
-          const y = o.position.y;
-          add(new THREE.Object3D(), 0.8, p => {
-            o.scale.setScalar(Math.max(0.001, 1 - p));
-            o.position.y = y - p * 0.6;
-            if (p >= 0.99) o.visible = false;
-          });
-        }
+        if (o && !alive) fall(o, true);
       });
     }
   }
 
   function complete() {
-    for (const a of actors.values()) restoreActor(a);
+    for (const a of actors.values()) {
+      restoreActor(a);
+      engaged.set(a.o, { home: a.home.clone(), stay: a.stay.clone(), pos: a.o.position.clone(), boundO: a.boundO, angle: a.angle });
+    }
     actors.clear();
     playing = false;
     [...pendingKinds].forEach(startLinger);
@@ -947,7 +1789,7 @@ export function createCombatFx(THREE, scene, lookup) {
     effects.length = 0;
     if (finalState) finalState.forEach((alive, i) => {
       const o = lookup.monster(i);
-      if (o && !alive) o.visible = false;
+      if (o && !alive) fall(o, false);
     });
     complete();
   }
@@ -955,6 +1797,7 @@ export function createCombatFx(THREE, scene, lookup) {
   function tick(rawDt) {
     const dt = rawDt * speed;
     tickLingering(rawDt, !playing);
+    syncPoison(rawDt);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       e.age += dt;
@@ -992,5 +1835,8 @@ export function createCombatFx(THREE, scene, lookup) {
     if (settling > 1.0) complete();
   }
 
-  return { play, tick, setLingering, clearLingering, skip, setSpeed, get speed() { return speed; }, get busy() { return playing; } };
+  // Forgets who stands where; called when an encounter ends or a new one starts.
+  function reset() { engaged.clear(); }
+
+  return { play, tick, reset, fall, setLingering, clearLingering, trapFx, setPoisoned, skip, setSpeed, get speed() { return speed; }, get busy() { return playing; } };
 }

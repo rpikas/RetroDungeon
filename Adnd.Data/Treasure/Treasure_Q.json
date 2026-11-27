@@ -10,8 +10,8 @@
       "Chance": 0
     },
     "ElectrumPieces": {
-      "Amount": "1d2*1000",
-      "Chance": 25
+      "Amount": "nil",
+      "Chance": 0
     },
     "GoldPieces": {
       "Amount": "nil",
@@ -23,12 +23,16 @@
     }
   },
   "Gems": {
-    "Amount": "nil",
-    "Chance": 0
+    "Amount": "1d4",
+    "Chance": 50,
+    "MinValueGp": 10,
+    "MaxValueGp": 100
   },
   "Jewelry": {
     "Amount": "nil",
     "Chance": 0
   },
-  "Magic": { "Rolls": [] }
+  "Magic": {
+    "Rolls": []
+  }
 }

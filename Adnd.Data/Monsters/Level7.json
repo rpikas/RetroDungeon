@@ -472,7 +472,7 @@
       "Type": "Monster",
       "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
-      "NumberOfAppearancesMax": 2,
+      "NumberOfAppearancesMax": 4,
       "ArmorClass": 5,
       "Movement": 18,
       "HitDice": 9,
@@ -523,7 +523,7 @@
     {
       "Name": "Demon, Succubus",
       "Type": "Demon",
-      "Frequency": "Very rare",
+      "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": 0,
@@ -1160,7 +1160,11 @@
       "ArmorClass": 2,
       "Movement": 36,
       "HitDice": 12,
-      "HitDiceOptions": [ 8, 12, 16 ],
+      "HitDiceOptions": [
+        8,
+        12,
+        16
+      ],
       "HitDiceType": 8,
       "ExtraHitPoints": 0,
       "%InLair": "0",
@@ -1523,11 +1527,11 @@
       "SpecialAttacks": [
         {
           "Name": "Death Groan",
-        "Description": "Once per day, during darkness, emits a wail; creatures within 3\" must save vs magic or die."
+          "Description": "Once per day, during darkness, emits a wail; creatures within 3\" must save vs magic or die."
         },
         {
-        "Name": "Fear Aura",
-        "Description": "The sight of a groaning spirit causes fear unless a save vs. magic is made."
+          "Name": "Fear Aura",
+          "Description": "The sight of a groaning spirit causes fear unless a save vs. magic is made."
         }
       ],
       "SpecialDefenses": [
@@ -1691,7 +1695,7 @@
       "Intelligence": "High",
       "Alignment": "Neutral",
       "Type": "Elemental",
-      "Frequency": "Uncommon",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": 3,
@@ -2002,8 +2006,8 @@
       "Name": "Mummy",
       "Type": "Undead",
       "Frequency": "Rare",
-      "NumberOfAppearancesMin": 1,
-      "NumberOfAppearancesMax": 2,
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 8,
       "ArmorClass": 3,
       "Movement": 6,
       "HitDice": 6,
@@ -2224,7 +2228,7 @@
       "Type": "Aberration",
       "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
-      "NumberOfAppearancesMax": 2,
+      "NumberOfAppearancesMax": 3,
       "ArmorClass": 0,
       "Movement": 3,
       "HitDice": 11,
@@ -2279,7 +2283,7 @@
       "Type": "Plant Creature",
       "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
-      "NumberOfAppearancesMax": 2,
+      "NumberOfAppearancesMax": 3,
       "ArmorClass": 0,
       "Movement": 6,
       "HitDice": 10,
@@ -2325,8 +2329,8 @@
       "Name": "Shedu",
       "Type": "Outsider",
       "Frequency": "Rare",
-      "NumberOfAppearancesMin": 1,
-      "NumberOfAppearancesMax": 2,
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 8,
       "ArmorClass": 4,
       "Movement": 12,
       "HitDice": 9,
@@ -2630,8 +2634,8 @@
         {
           "Name": "Immunity to fire and heat",
           "Description": "Immune to fire."
-      },
-      {
+        },
+        {
           "Name": "Immunity to cold",
           "Description": "Immune to cold; lightning does half or no damage."
         }

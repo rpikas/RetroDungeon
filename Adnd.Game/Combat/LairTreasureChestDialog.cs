@@ -106,6 +106,7 @@ internal sealed class LairTreasureChestDialog : Form
         }
 
         KeyDown += (_, e) => HandleChoiceKey(e.KeyCode);
+        DialogDrag.Enable(this);
     }
 
     // Proving Grounds look: options in a frame on top, the corridor below with a small chest where a monster would stand.

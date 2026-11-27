@@ -10,8 +10,8 @@
       "Chance": 30
     },
     "ElectrumPieces": {
-      "Amount": "nil",
-      "Chance": 0
+      "Amount": "1d2*1000",
+      "Chance": 25
     },
     "GoldPieces": {
       "Amount": "nil",
@@ -30,5 +30,7 @@
     "Amount": "nil",
     "Chance": 0
   },
-  "Magic": { "Rolls": [] }
+  "Magic": {
+    "Rolls": []
+  }
 }

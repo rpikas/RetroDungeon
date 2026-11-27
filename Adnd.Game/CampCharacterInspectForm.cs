@@ -30,6 +30,7 @@ public sealed class CampCharacterInspectForm : Form
     private readonly TextBox _detailsBox;
     private readonly FlowLayoutPanel _buttonsPanel;
     private readonly Label _oldStyleFooterLabel;
+    private readonly Button _showLooksButton;
     private readonly Button _layOnHandsButton;
     private readonly Button _monkBodyHealButton;
 
@@ -197,6 +198,8 @@ public sealed class CampCharacterInspectForm : Form
         _buttonsPanel.Controls.Add(MakeButton("S)pell", (_, _) => CastSpellAction()));
         _buttonsPanel.Controls.Add(MakeButton("U)se Item", (_, _) => UseItemAction()));
         _buttonsPanel.Controls.Add(MakeButton("C)haracter Sheet", (_, _) => ShowCharacterSheetAction()));
+        _showLooksButton = MakeButton("K) Show Looks", (_, _) => ShowLooksAction());
+        _buttonsPanel.Controls.Add(_showLooksButton);
 
         _layOnHandsButton = MakeButton("L)ay on Hands", (_, _) => LayOnHandsAction());
         _buttonsPanel.Controls.Add(_layOnHandsButton);
@@ -214,8 +217,8 @@ public sealed class CampCharacterInspectForm : Form
             BackColor = Color.Black,
             ForeColor = GameRulesProvider.Current.DefaultColor,
             BorderStyle = BorderStyle.FixedSingle,
-            Font = new Font("Consolas", 24f, FontStyle.Bold),
-            Text = "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP  D)ROP  I)DENTIFY  U)SE ITEM C)HARACTER SHEET",
+            Font = new Font("Consolas", 20f, FontStyle.Bold),
+            Text = "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP  D)ROP  I)DENTIFY  U)SE ITEM  C)HARACTER SHEET  K)LOOKS",
             TextAlign = ContentAlignment.MiddleLeft,
             Visible = false
         };
@@ -295,12 +298,13 @@ public sealed class CampCharacterInspectForm : Form
             ("spell", "Spell"),
             ("useItem", "Use item"),
             ("characterSheet", "Character Sheet"),
+            ("looks", "Show looks"),
 
         };
 
         var c = GetCharacter();
         if (c?.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
-            actions.RemoveAll(a => a.Id == "characterSheet");
+            actions.RemoveAll(a => a.Id is "characterSheet" or "looks");
         if (c?.IsPaladin() == true)
             actions.Add(("layOnHands", c.LayOnHandsUsedToday ? "Lay on Hands (used today)" : "Lay on Hands"));
         if (c?.IsMonk() == true && c.GetMonkLevel() >= 7)
@@ -331,6 +335,7 @@ public sealed class CampCharacterInspectForm : Form
                 case "spell": CastSpellAction(); break;
                 case "useItem": UseItemAction(); break;
                 case "characterSheet": ShowCharacterSheetAction(); break;
+                case "looks": ShowLooksAction(); break;
                 case "layOnHands": LayOnHandsAction(); break;
                 case "monkBodyHeal": MonkBodyHealAction(); break;
                 case "leave": Close(); return;
@@ -389,6 +394,9 @@ public sealed class CampCharacterInspectForm : Form
                 break;
             case Keys.C:
                 ShowCharacterSheetAction();
+                break;
+            case Keys.K:
+                ShowLooksAction();
                 break;
             case Keys.U:
                 UseItemAction();
@@ -613,11 +621,14 @@ public sealed class CampCharacterInspectForm : Form
         _layOnHandsButton.Text = c.LayOnHandsUsedToday ? "L)ay Hands (used)" : "L)ay on Hands";
         _monkBodyHealButton.Visible = c.IsMonk() && c.GetMonkLevel() >= 7;
         _monkBodyHealButton.Text = c.MonkBodyHealUsedToday ? "H)eal Body (used)" : "H)eal Body";
+        var adnd = c.Ruleset != Adnd.Core.Config.Ruleset.Wizardry;
+        var looks = adnd ? " K)LOOKS" : string.Empty;
         _oldStyleFooterLabel.Text = c.IsPaladin()
-            ? "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP D)ROP I)DENTIFY U)SE C)HARACTER L)AY ON HANDS"
+            ? "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP D)ROP I)DENTIFY U)SE C)HARACTER L)AY ON HANDS" + looks
             : c.IsMonk() && c.GetMonkLevel() >= 7
-                ? "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP D)ROP I)DENTIFY U)SE C)HARACTER H)EAL BODY"
-                : "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP  D)ROP   I)DENTIFY  U)SE ITEM  C)HARACTER SHEET";
+                ? "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP D)ROP I)DENTIFY U)SE C)HARACTER H)EAL BODY" + looks
+                : "R)EAD  T)RADE  P)OOL GOLD  S)PELL  N)UNEQUIP  L↵EAVE\nE)QUIP  D)ROP   I)DENTIFY  U)SE ITEM  C)HARACTER SHEET" + (adnd ? "  K)LOOKS" : string.Empty);
+        _showLooksButton.Visible = adnd;
 
         if (GameRulesProvider.Current.UIOldStyle)
         {
@@ -1573,6 +1584,16 @@ public sealed class CampCharacterInspectForm : Form
         PublishToViewer();
     }
     */
+    private void ShowLooksAction()
+    {
+        var c = GetCharacter();
+        if (c == null || c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+            return;
+
+        using var looks = new LooksForm(c, _characterRepository);
+        looks.ShowDialog(this);
+    }
+
     private void ShowCharacterSheetAction()
     {
         var c = GetCharacter();

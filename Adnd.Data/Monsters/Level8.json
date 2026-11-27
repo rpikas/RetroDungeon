@@ -4,7 +4,7 @@
     {
       "Name": "Aerial Servant",
       "Type": "Elemental",
-      "Frequency": "Uncommon",
+      "Frequency": "Very rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 1,
       "ArmorClass": 3,
@@ -933,12 +933,13 @@
           "Description": "Semi-material ghosts are harmed only by silver (half damage) or magic weapons."
         }
       ],
-      "Other": "A human killed by a ghost is permanently dead; spells work only from the ethereal state."
+      "Other": "A human killed by a ghost is permanently dead; spells work only from the ethereal state.",
+      "Frequency": "Very rare"
     },
     {
       "Name": "Giant, Cloud",
       "Type": "Giant",
-      "Frequency": "Common",
+      "Frequency": "Rare",
       "NumberOfAppearancesMin": 1,
       "NumberOfAppearancesMax": 6,
       "ArmorClass": 2,

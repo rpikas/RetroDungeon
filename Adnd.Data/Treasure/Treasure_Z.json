@@ -1,30 +1,30 @@
 {
-  "Name": "Treasure Type W",
+  "Name": "Treasure Type Z",
   "Coins": {
     "CopperPieces": {
-      "Amount": "nil",
-      "Chance": 0
+      "Amount": "1d3*1000",
+      "Chance": 20
     },
     "SilverPieces": {
-      "Amount": "nil",
-      "Chance": 0
+      "Amount": "1d4*1000",
+      "Chance": 25
     },
     "ElectrumPieces": {
-      "Amount": "nil",
-      "Chance": 0
+      "Amount": "1d4*1000",
+      "Chance": 25
     },
     "GoldPieces": {
-      "Amount": "5d30*1000",
-      "Chance": 60
+      "Amount": "1d4*1000",
+      "Chance": 30
     },
     "PlatinumPieces": {
-      "Amount": "1d8*100",
-      "Chance": 15
+      "Amount": "1d6*100",
+      "Chance": 30
     }
   },
   "Gems": {
     "Amount": "10d6",
-    "Chance": 60,
+    "Chance": 55,
     "MinValueGp": 10,
     "MaxValueGp": 100
   },

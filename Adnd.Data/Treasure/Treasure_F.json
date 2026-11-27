@@ -37,8 +37,18 @@
   "Magic": {
     "Rolls": [
       {
-        "Table": "Any",
-        "Amount": "5",
+        "Table": "Any except weapons",
+        "Amount": "3",
+        "Chance": 30
+      },
+      {
+        "Table": "Potion",
+        "Amount": "1",
+        "Chance": 30
+      },
+      {
+        "Table": "Scroll",
+        "Amount": "1",
         "Chance": 30
       }
     ]

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Adnd.Core.Characters;
@@ -628,10 +628,16 @@ public class CityMenu
         var saveKey = Console.ReadKey(true).Key;
         if (saveKey == ConsoleKey.Y || (saveKey != ConsoleKey.N && saveKey != ConsoleKey.Y))
         {
+            AppearanceDesigner.Offer(character);
             var existingNames = _repo.GetAll().Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            string name;
-            while (true)
+            var name = (character.Name ?? string.Empty).Trim();
+            if (name == "Unknown") name = string.Empty;
+            // a name chosen in the looks designer is kept unless it is empty or already taken
+            while (string.IsNullOrWhiteSpace(name) || existingNames.Contains(name))
             {
+                if (!string.IsNullOrWhiteSpace(name))
+                    Console.WriteLine("A character with that name already exists. Please enter another name.");
+
                 Console.Write("Name: ");
                 name = (Console.ReadLine() ?? string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(name))
@@ -646,11 +652,6 @@ public class CityMenu
                     name = name.Substring(0, 15);
                     Console.WriteLine($"(Name truncated to: {name})");
                 }
-
-                if (!existingNames.Contains(name))
-                    break;
-
-                Console.WriteLine("A character with that name already exists. Please enter another name.");
             }
             character.Name = name;
             _repo.Save(character);

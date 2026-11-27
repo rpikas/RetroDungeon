@@ -117,7 +117,9 @@ public sealed class LevelUpService
         }
         else if (result.LeveledUp && availableSpells != null && availableSpells.Count > 0)
         {
-            result.SpellsLearned = _spellLearningService.AttemptLearnSpellsOnLevelUp(character, result.OldLevel, result.NewLevel, availableSpells);
+            // Wizardry-only spells (e.g. Dumapic) are not part of the AD&D spell lists.
+            var adndSpells = availableSpells.Where(s => !WizardrySpells.IsWizardrySpellId(s.Id)).ToList();
+            result.SpellsLearned = _spellLearningService.AttemptLearnSpellsOnLevelUp(character, result.OldLevel, result.NewLevel, adndSpells);
         }
 
         return result;

@@ -1,0 +1,1177 @@
+{
+  "Level": 0,
+  "Monsters": [
+    {
+      "Name": "Bear, Brown",
+      "Type": "Animal",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 6,
+      "ArmorClass": 6,
+      "Movement": 12,
+      "HitDice": 5,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 5,
+      "%InLair": "25",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d6"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d8"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Hug",
+          "Description": "If both claws hit (18 or better) the bear hugs for an additional 2d4 damage."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 175,
+      "XPValuePerHitPoint": 8,
+      "Source": "Adnd",
+      "Other": "Fights on for 1d4 rounds after reaching 0 to -8 hit points."
+    },
+    {
+      "Name": "Beaver, Giant",
+      "Type": "Animal",
+      "Frequency": "Very rare",
+      "NumberOfAppearancesMin": 10,
+      "NumberOfAppearancesMax": 40,
+      "ArmorClass": 6,
+      "Movement": {
+        "Walk": 6,
+        "Swim": 12
+      },
+      "HitDice": 4,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "80",
+      "TreasureType": "C",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "4d4"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Low to average",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 60,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Beetle, Bombardier",
+      "Type": "Insect",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 3,
+      "NumberOfAppearancesMax": 12,
+      "ArmorClass": 4,
+      "Movement": 9,
+      "HitDice": 2,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 2,
+      "%InLair": "10",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "3d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Acidic Cloud",
+          "Description": "Every other round it can expel a burst of acidic vapour (2d6 damage, save vs. poison for half); affects 1d3 random characters within 1\"."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Non-",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 40,
+      "XPValuePerHitPoint": 3,
+      "Source": "Adnd",
+      "Other": "Non-intelligent."
+    },
+    {
+      "Name": "Beetle, Stag",
+      "Type": "Insect",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 12,
+      "ArmorClass": 3,
+      "Movement": 6,
+      "HitDice": 7,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "10",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "4d4"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Non-",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 200,
+      "XPValuePerHitPoint": 8,
+      "Source": "Adnd",
+      "Other": "Non-intelligent."
+    },
+    {
+      "Name": "Boar, Wild",
+      "Type": "Animal",
+      "Frequency": "Common",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 12,
+      "ArmorClass": 7,
+      "Movement": 15,
+      "HitDice": 3,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 3,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Tusk",
+          "NumberOfAttacks": 1,
+          "Damage": "3d4"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 40,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": "Fights on for 2-5 rounds after reaching 0 to -6 hit points."
+    },
+    {
+      "Name": "Cattle, Wild",
+      "Type": "Animal",
+      "Frequency": "Common",
+      "NumberOfAppearancesMin": 20,
+      "NumberOfAppearancesMax": 200,
+      "ArmorClass": 7,
+      "Movement": 15,
+      "HitDice": 2,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Horn",
+          "NumberOfAttacks": 1,
+          "Damage": "1d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Stampede",
+          "Description": "25% chance a herd stampedes; each character in the path is trampled for 1d4 damage per creature, using two d4 to find how many trample him."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 20,
+      "XPValuePerHitPoint": 2,
+      "Source": "Adnd",
+      "Other": "Usually flees; 75% of the males attack if the herd is surprised. Bulls have 4 HD."
+    },
+    {
+      "Name": "Catoblepas",
+      "Type": "Monster",
+      "Frequency": "Very rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 3,
+      "ArmorClass": 7,
+      "Movement": 6,
+      "HitDice": 6,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 2,
+      "%InLair": "60",
+      "TreasureType": "C",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Tail",
+          "NumberOfAttacks": 1,
+          "Damage": "1d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Death Gaze",
+          "Description": "Gaze within 3\" kills unless a saving throw vs. death is made."
+        },
+        {
+          "Name": "Stunning Tail",
+          "Description": "A tail hit stuns the victim unless a saving throw vs. paralysis is made."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 425,
+      "XPValuePerHitPoint": 8,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Dog, Wild",
+      "Type": "Animal",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 4,
+      "NumberOfAppearancesMax": 24,
+      "ArmorClass": 7,
+      "Movement": 15,
+      "HitDice": 1,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 1,
+      "%InLair": "5",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d6"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 15,
+      "XPValuePerHitPoint": 2,
+      "Source": "Adnd",
+      "Other": "Pack animals."
+    },
+    {
+      "Name": "Dragonne",
+      "Type": "Monster",
+      "Frequency": "Very rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 1,
+      "ArmorClass": 2,
+      "Movement": {
+        "Walk": 9,
+        "Fly": 15
+      },
+      "HitDice": 9,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "40",
+      "TreasureType": "B,S,T",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d8"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "3d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Roar",
+          "Description": "Three times a day: weakens (-1 to hit and damage) those who fail a save vs. paralysis; those within 3\" flee in panic."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Low",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 650,
+      "XPValuePerHitPoint": 12,
+      "Source": "Adnd",
+      "Other": "AC 6 on its body, AC 2 on its head and shoulders; 5' tall at the shoulder."
+    },
+    {
+      "Name": "Eagle, Giant",
+      "Type": "Animal",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 20,
+      "ArmorClass": 7,
+      "Movement": {
+        "Walk": 3,
+        "Fly": 48
+      },
+      "HitDice": 4,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "20",
+      "TreasureType": "Q,C",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d6"
+        },
+        {
+          "Name": "Beak",
+          "NumberOfAttacks": 1,
+          "Damage": "2d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Dive",
+          "Description": "Attacks from above with +4 to hit and doubled damage on its first pass."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Average",
+      "Alignment": "Neutral good",
+      "Size": "Medium",
+      "BaseXPValue": 60,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": "Aerial combat class D; 20' wingspan; magic treasure only."
+    },
+    {
+      "Name": "Frog, Giant",
+      "Type": "Animal",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 5,
+      "NumberOfAppearancesMax": 40,
+      "ArmorClass": 7,
+      "Movement": {
+        "Walk": 3,
+        "Swim": 9
+      },
+      "HitDice": 2,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Tongue",
+          "Description": "A frog can lash out its tongue to pull prey into its mouth."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Non-",
+      "Alignment": "Neutral",
+      "Size": "Small",
+      "BaseXPValue": 20,
+      "XPValuePerHitPoint": 2,
+      "Source": "Adnd",
+      "Other": "Hit dice range from 1 to 3 (bite 1d3, 1d6 or 2d4)."
+    },
+    {
+      "Name": "Goat, Giant",
+      "Type": "Animal",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 12,
+      "ArmorClass": 7,
+      "Movement": 18,
+      "HitDice": 3,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 1,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Butt",
+          "NumberOfAttacks": 1,
+          "Damage": "2d8"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Charge",
+          "Description": "Charging doubles the damage of the butt."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 40,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Griffon",
+      "Type": "Monster",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 12,
+      "ArmorClass": 3,
+      "Movement": {
+        "Walk": 12,
+        "Fly": 30
+      },
+      "HitDice": 7,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "25",
+      "TreasureType": "C,S",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d4"
+        },
+        {
+          "Name": "Beak",
+          "NumberOfAttacks": 1,
+          "Damage": "2d8"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 200,
+      "XPValuePerHitPoint": 8,
+      "Source": "Adnd",
+      "Other": "Aerial combat class D; hates horses and attacks them first."
+    },
+    {
+      "Name": "Hippogriff",
+      "Type": "Monster",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 16,
+      "ArmorClass": 5,
+      "Movement": {
+        "Walk": 18,
+        "Fly": 36
+      },
+      "HitDice": 3,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 3,
+      "%InLair": "10",
+      "TreasureType": "Q(x5)",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d6"
+        },
+        {
+          "Name": "Beak",
+          "NumberOfAttacks": 1,
+          "Damage": "1d10"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 40,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": "Aerial combat class E."
+    },
+    {
+      "Name": "Horse, Wild",
+      "Type": "Animal",
+      "Frequency": "Common",
+      "NumberOfAppearancesMin": 10,
+      "NumberOfAppearancesMax": 100,
+      "ArmorClass": 7,
+      "Movement": 24,
+      "HitDice": 3,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Hoof",
+          "NumberOfAttacks": 2,
+          "Damage": "1d6"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d3"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 35,
+      "XPValuePerHitPoint": 3,
+      "Source": "Adnd",
+      "Other": "Stallions defend the herd."
+    },
+    {
+      "Name": "Jackal",
+      "Type": "Animal",
+      "Frequency": "Common",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 6,
+      "ArmorClass": 7,
+      "Movement": 12,
+      "HitDice": 1,
+      "HitDiceType": 4,
+      "ExtraHitPoints": 0,
+      "%InLair": "5",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d2"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Small",
+      "BaseXPValue": 5,
+      "XPValuePerHitPoint": 1,
+      "Source": "Adnd",
+      "Other": "Pack scavengers; half hit die."
+    },
+    {
+      "Name": "Ki-rin",
+      "Type": "Monster",
+      "Frequency": "Very rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 1,
+      "ArmorClass": -5,
+      "Movement": {
+        "Walk": 24,
+        "Fly": 48
+      },
+      "HitDice": 12,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "5",
+      "TreasureType": "I,S,T",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Hoof",
+          "NumberOfAttacks": 2,
+          "Damage": "2d4"
+        },
+        {
+          "Name": "Horn",
+          "NumberOfAttacks": 1,
+          "Damage": "3d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Spell-like Powers",
+          "Description": "Can become ethereal, travel the planes, create food, walk on air and cast wind walk, control weather and summon an air elemental at will."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "90%",
+      "Intelligence": "Exceptional",
+      "Alignment": "Lawful good",
+      "Size": "Large",
+      "BaseXPValue": 1700,
+      "XPValuePerHitPoint": 18,
+      "Source": "Adnd",
+      "Other": "Aerial combat class E."
+    },
+    {
+      "Name": "Leprechaun",
+      "Type": "Humanoid",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 20,
+      "ArmorClass": 8,
+      "Movement": 15,
+      "HitDice": 1,
+      "HitDiceType": 4,
+      "ExtraHitPoints": 0,
+      "%InLair": "10",
+      "TreasureType": "F",
+      "IndividualTreasure": "Pot of gold",
+      "Attacks": [
+        {
+          "Name": "Dagger",
+          "NumberOfAttacks": 1,
+          "Damage": "1d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Magic",
+          "Description": "Can become invisible, create illusions, polymorph objects, ventriloquism and make confusion at will."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Very",
+      "Alignment": "Neutral",
+      "Size": "Small",
+      "BaseXPValue": 15,
+      "XPValuePerHitPoint": 1,
+      "Source": "Adnd",
+      "Other": "Half hit die; 25% likely to carry a small hoard of gold."
+    },
+    {
+      "Name": "Brownie",
+      "Type": "Humanoid",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 4,
+      "NumberOfAppearancesMax": 16,
+      "ArmorClass": 3,
+      "Movement": 12,
+      "HitDice": 1,
+      "HitDiceType": 4,
+      "ExtraHitPoints": 0,
+      "%InLair": "20",
+      "TreasureType": "O,P,Q",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Dagger",
+          "NumberOfAttacks": 1,
+          "Damage": "1d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Magic",
+          "Description": "Can become invisible, create illusions, ventriloquism and cast dimension door and confusion once a day."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Very",
+      "Alignment": "Lawful good",
+      "Size": "Small",
+      "BaseXPValue": 15,
+      "XPValuePerHitPoint": 1,
+      "Source": "Adnd",
+      "Other": "Half hit die; infravision 60'."
+    },
+    {
+      "Name": "Leucrotta",
+      "Type": "Monster",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 4,
+      "ArmorClass": 4,
+      "Movement": 18,
+      "HitDice": 6,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 1,
+      "%InLair": "40",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Hoof",
+          "NumberOfAttacks": 2,
+          "Damage": "2d4"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "3d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Mimicry",
+          "Description": "Can mimic voices to lure prey; retreats and then attacks again."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Average",
+      "Alignment": "Chaotic evil",
+      "Size": "Large",
+      "BaseXPValue": 175,
+      "XPValuePerHitPoint": 8,
+      "Source": "Adnd",
+      "Other": "Bite deals 3d6 damage; can run at 18\" and has acute senses."
+    },
+    {
+      "Name": "Lion",
+      "Type": "Animal",
+      "Frequency": "Common",
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 12,
+      "ArmorClass": 5,
+      "Movement": 12,
+      "HitDice": 5,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 2,
+      "%InLair": "25",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d4"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d10"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Rear Claws",
+          "Description": "If both front claws hit, the lion rakes with its rear claws for 2d4 more."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 100,
+      "XPValuePerHitPoint": 6,
+      "Source": "Adnd",
+      "Other": "Lions have a 25% lair chance; males 5+2 HD."
+    },
+    {
+      "Name": "Lynx, Giant",
+      "Type": "Animal",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 4,
+      "ArmorClass": 6,
+      "Movement": 12,
+      "HitDice": 2,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 2,
+      "%InLair": "5",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "1d2"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Rear Claws",
+          "Description": "If both front claws hit, rakes with rear claws for 2d4 more."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Semi",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 90,
+      "XPValuePerHitPoint": 5,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Owl, Giant",
+      "Type": "Animal",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 2,
+      "NumberOfAppearancesMax": 5,
+      "ArmorClass": 6,
+      "Movement": {
+        "Walk": 3,
+        "Fly": 18
+      },
+      "HitDice": 4,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "5",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Claw",
+          "NumberOfAttacks": 2,
+          "Damage": "2d5"
+        },
+        {
+          "Name": "Beak",
+          "NumberOfAttacks": 1,
+          "Damage": "2d8"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Low to average",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 60,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": "Aerial combat class E; nocturnal."
+    },
+    {
+      "Name": "Pegasus",
+      "Type": "Monster",
+      "Frequency": "Very rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 10,
+      "ArmorClass": 6,
+      "Movement": {
+        "Walk": 24,
+        "Fly": 48
+      },
+      "HitDice": 4,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "15",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Hoof",
+          "NumberOfAttacks": 2,
+          "Damage": "1d8"
+        },
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d3"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Average",
+      "Alignment": "Chaotic good",
+      "Size": "Large",
+      "BaseXPValue": 60,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": "Aerial combat class E; will only carry a good rider."
+    },
+    {
+      "Name": "Porcupine, Giant",
+      "Type": "Animal",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 2,
+      "ArmorClass": 5,
+      "Movement": 6,
+      "HitDice": 6,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Quill Lash",
+          "NumberOfAttacks": 1,
+          "Damage": "2d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Quills",
+          "Description": "Anyone striking it with a hand weapon in melee may be hit by a quill (save vs. poison or take 1d6 damage)."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Animal",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 60,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Pseudo-Dragon",
+      "Type": "Dragon",
+      "Frequency": "Very rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 1,
+      "ArmorClass": 2,
+      "Movement": {
+        "Walk": 6,
+        "Fly": 24
+      },
+      "HitDice": 2,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "5",
+      "TreasureType": "Q(x10)",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Sting",
+          "NumberOfAttacks": 1,
+          "Damage": "1d3"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Poison Sting",
+          "Description": "Save vs. poison or the victim is put into a catatonic state for 1d6 days."
+        }
+      ],
+      "SpecialDefenses": [
+        {
+          "Name": "Chameleon",
+          "Description": "Can change colour to blend into surroundings."
+        }
+      ],
+      "MagicResistance": "35%",
+      "Intelligence": "Average",
+      "Alignment": "Neutral good",
+      "Size": "Small",
+      "BaseXPValue": 170,
+      "XPValuePerHitPoint": 2,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Skunk, Giant",
+      "Type": "Animal",
+      "Frequency": "Uncommon",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 4,
+      "ArmorClass": 7,
+      "Movement": 12,
+      "HitDice": 5,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Bite",
+          "NumberOfAttacks": 1,
+          "Damage": "1d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Musk",
+          "Description": "Sprays a nauseating musk; targets within 1\" are blinded and sickened for 1d6 rounds unless they save vs. poison. Affects 1d3 random characters."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Animal",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 20,
+      "XPValuePerHitPoint": 2,
+      "Source": "Adnd",
+      "Other": ""
+    },
+    {
+      "Name": "Stag",
+      "Type": "Animal",
+      "Frequency": "Common",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 8,
+      "ArmorClass": 7,
+      "Movement": 24,
+      "HitDice": 3,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "Nil",
+      "TreasureType": "Nil",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Antlers",
+          "NumberOfAttacks": 1,
+          "Damage": "2d4"
+        },
+        {
+          "Name": "Hoof",
+          "NumberOfAttacks": 2,
+          "Damage": "1d4"
+        }
+      ],
+      "SpecialAttacks": [],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Animal",
+      "Alignment": "Neutral",
+      "Size": "Large",
+      "BaseXPValue": 35,
+      "XPValuePerHitPoint": 3,
+      "Source": "Adnd",
+      "Other": "Normally flees."
+    },
+    {
+      "Name": "Treant",
+      "Type": "Plant",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 20,
+      "ArmorClass": 0,
+      "Movement": 12,
+      "HitDice": 8,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "10",
+      "TreasureType": "Q(x5),S",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Branch",
+          "NumberOfAttacks": 2,
+          "Damage": "4d6"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Animate Trees",
+          "Description": "Can animate 1-2 trees within 6\" to fight for it."
+        }
+      ],
+      "SpecialDefenses": [
+        {
+          "Name": "Fire",
+          "Description": "Takes double damage from fire attacks."
+        }
+      ],
+      "MagicResistance": "Standard",
+      "Intelligence": "Exceptional",
+      "Alignment": "Chaotic good",
+      "Size": "Large",
+      "BaseXPValue": 400,
+      "XPValuePerHitPoint": 10,
+      "Source": "Adnd",
+      "Other": "Hit dice range from 7 to 12."
+    },
+    {
+      "Name": "Wasp, Giant",
+      "Type": "Insect",
+      "Frequency": "Rare",
+      "NumberOfAppearancesMin": 1,
+      "NumberOfAppearancesMax": 20,
+      "ArmorClass": 4,
+      "Movement": {
+        "Walk": 6,
+        "Fly": 21
+      },
+      "HitDice": 4,
+      "HitDiceType": 8,
+      "ExtraHitPoints": 0,
+      "%InLair": "25",
+      "TreasureType": "Q(x20)",
+      "IndividualTreasure": "",
+      "Attacks": [
+        {
+          "Name": "Sting",
+          "NumberOfAttacks": 1,
+          "Damage": "2d4"
+        },
+        {
+          "Name": "Sting",
+          "NumberOfAttacks": 1,
+          "Damage": "1d4"
+        }
+      ],
+      "SpecialAttacks": [
+        {
+          "Name": "Poison",
+          "Description": "Save vs. poison or die."
+        }
+      ],
+      "SpecialDefenses": [],
+      "MagicResistance": "Standard",
+      "Intelligence": "Non-",
+      "Alignment": "Neutral",
+      "Size": "Medium",
+      "BaseXPValue": 120,
+      "XPValuePerHitPoint": 4,
+      "Source": "Adnd",
+      "Other": "Non-intelligent; stings only once a victim is helpless."
+    }
+  ]
+}

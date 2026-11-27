@@ -450,26 +450,40 @@ public class MainMenu
 
     private void EnterEldoria()
     {
-        var party = _partyRepo.Load();
-        var roster = _charRepo.GetAll().ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
-        var members = party.Members.Where(roster.ContainsKey).Select(n => roster[n]).ToList();
-        if (members.Count == 0)
-            return;
-
-        Enter("EdgeOfTown");
-        using var form = new EldoriaForm(members);
-        var host = TermConsole.Host;
-        if (host != null)
+        System.Drawing.PointF? startAt = null;
+        string? ignore = null;
+        while (true)
         {
-            form.StartPosition = FormStartPosition.Manual;
-            form.Location = host.Location;
-            form.ClientSize = host.ClientSize;
-            if (host.WindowState == FormWindowState.Maximized)
-                form.WindowState = FormWindowState.Maximized;
-        }
+            var party = _partyRepo.Load();
+            var roster = _charRepo.GetAll().ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
+            var members = party.Members.Where(roster.ContainsKey).Select(n => roster[n]).ToList();
+            if (members.Count == 0)
+                return;
 
-        form.ShowDialog(host);
-        host?.Activate();
+            Enter("EdgeOfTown");
+            using var form = new EldoriaForm(members, 1, startAt, ignore);
+            var host = TermConsole.Host;
+            if (host != null)
+            {
+                form.StartPosition = FormStartPosition.Manual;
+                form.Location = host.Location;
+                form.ClientSize = host.ClientSize;
+                if (host.WindowState == FormWindowState.Maximized)
+                    form.WindowState = FormWindowState.Maximized;
+            }
+
+            form.ShowDialog(host);
+            host?.Activate();
+
+            // The party walked up to a door and said yes: run that place's menu, then put them back at the door.
+            if (form.PlaceId == null || Array.IndexOf(TownWalk, form.PlaceId) < 0)
+                return;
+
+            _standing = form.PlaceId;
+            EnterStanding();
+            startAt = form.PlaceAt;
+            ignore = form.PlaceId;
+        }
     }
 
     private bool ConfirmEarSeekerRiskBeforeDungeonEntry()

@@ -398,8 +398,8 @@ public class TempleMenu
         }
 
         Console.Write("Choose #: ");
-        var payerSelection = InputHelper.ReadNumber(1, partyCharacters.Count);
-        if (!payerSelection.HasValue)
+        var payerChoice = ReadPayerChoice(partyCharacters.Count, allowShare: false);
+        if (!int.TryParse(payerChoice, out var payerIndex))
         {
             Console.WriteLine("Invalid selection.");
             Console.ReadKey(true);
@@ -407,12 +407,38 @@ public class TempleMenu
         }
 
         Console.WriteLine();
-        foreach (var line in Temple.Restore(target, partyCharacters[payerSelection.Value - 1], _charRepo))
+        foreach (var line in Temple.Restore(target, partyCharacters[payerIndex - 1], _charRepo))
             Console.WriteLine(line);
 
         Console.WriteLine();
         Console.WriteLine("Press any key to continue...");
         Console.ReadKey(true);
+    }
+
+    /// <summary>Single-key payer pick: a digit (typed or clicked) or S to share; anything else returns empty.</summary>
+    private static string ReadPayerChoice(int count, bool allowShare)
+    {
+        Console.ClickableNumberDigits = 1;
+        try
+        {
+            while (true)
+            {
+                var keyInfo = Console.ReadKey(true);
+                string choice;
+                if (allowShare && keyInfo.Key == ConsoleKey.S)
+                    choice = "S";
+                else if (keyInfo.KeyChar >= '1' && keyInfo.KeyChar <= '9' && keyInfo.KeyChar - '0' <= count)
+                    choice = keyInfo.KeyChar.ToString();
+                else if (keyInfo.Key is ConsoleKey.Enter or ConsoleKey.Escape)
+                    choice = string.Empty;
+                else
+                    continue;
+
+                Console.WriteLine(choice);
+                return choice;
+            }
+        }
+        finally { Console.ClickableNumberDigits = 0; }
     }
 
     private void RaiseDead(Party party)
@@ -469,7 +495,7 @@ public class TempleMenu
         Console.WriteLine("S)hare costs");
 
         Console.Write("Choose # or S: ");
-        var payerChoice = Console.ReadLine()?.Trim();
+        var payerChoice = ReadPayerChoice(partyCharacters.Count, allowShare: true);
         if (string.Equals(payerChoice, "S", StringComparison.OrdinalIgnoreCase))
         {
             Console.WriteLine();

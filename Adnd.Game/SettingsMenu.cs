@@ -83,6 +83,8 @@ public class SettingsMenu
                 {
                     if (property.Name == nameof(GameRules.Rules))
                         _notice = SwitchParty((Ruleset)beforeValue!, rules.Rules).Trim();
+                    else if (property.Name == nameof(GameRules.TattooAndPiercings) && afterValue is true)
+                        _notice = "WARNING: tattoos and piercings are under development and will look misplaced on characters.";
 
                     RuleApplicationInfo.Publish(
                         $"Settings changed: {property.Name} = {FormatValue(beforeValue)}; now {FormatValue(afterValue)}.");

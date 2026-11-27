@@ -473,7 +473,7 @@
     {
       "Name": "Devil, Lemure",
       "Type": "Devil",
-      "Frequency": "Rare",
+      "Frequency": "Common",
       "NumberOfAppearancesMin": 5,
       "NumberOfAppearancesMax": 30,
       "ArmorClass": 7,
@@ -557,7 +557,7 @@
     {
       "Name": "Gnoll",
       "Type": "Humanoid",
-      "Frequency": "Very Rare",
+      "Frequency": "Uncommon",
       "NumberOfAppearancesMin": 20,
       "NumberOfAppearancesMax": 200,
       "ArmorClass": 5,

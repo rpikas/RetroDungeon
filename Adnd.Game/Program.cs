@@ -75,6 +75,7 @@ internal class Program
             }
         };
 
+        DialogDrag.InstallGlobal();
         Application.Run(host);
     }
 }

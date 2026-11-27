@@ -33,24 +33,34 @@
   "Magic": {
     "Rolls": [
       {
-        "Table": "Any",
+        "Table": "Ring",
         "Amount": "2",
         "Chance": 85
       },
       {
-        "Table": "Any",
-        "Amount": "1",
-        "Chance": 55
-      },
-      {
-        "Table": "Any",
+        "Table": "Rod",
         "Amount": "2",
-        "Chance": 60
+        "Chance": 85
       },
       {
-        "Table": "Any",
-        "Amount": "3",
-        "Chance": 50
+        "Table": "Misc",
+        "Amount": "2",
+        "Chance": 85
+      },
+      {
+        "Table": "Armor",
+        "Amount": "2",
+        "Chance": 85
+      },
+      {
+        "Table": "Sword",
+        "Amount": "2",
+        "Chance": 85
+      },
+      {
+        "Table": "Weapon",
+        "Amount": "2",
+        "Chance": 85
       }
     ]
   }

@@ -1,11 +1,26 @@
 {
   "Name": "Treasure Type A",
   "Coins": {
-    "CopperPieces": { "Amount": "1d6*1000", "Chance": 25 },
-    "SilverPieces": { "Amount": "1d6*1000", "Chance": 30 },
-    "ElectrumPieces": { "Amount": "1d6*1000", "Chance": 35 },
-    "GoldPieces": { "Amount": "1d10*1000", "Chance": 40 },
-    "PlatinumPieces": { "Amount": "1d4*1000", "Chance": 25 }
+    "CopperPieces": {
+      "Amount": "1d6*1000",
+      "Chance": 25
+    },
+    "SilverPieces": {
+      "Amount": "1d6*1000",
+      "Chance": 30
+    },
+    "ElectrumPieces": {
+      "Amount": "1d6*1000",
+      "Chance": 35
+    },
+    "GoldPieces": {
+      "Amount": "1d10*1000",
+      "Chance": 40
+    },
+    "PlatinumPieces": {
+      "Amount": "1d4*100",
+      "Chance": 25
+    }
   },
   "Gems": {
     "Amount": "4d10",
@@ -21,7 +36,11 @@
   },
   "Magic": {
     "Rolls": [
-      { "Table": "Any", "Amount": "3", "Chance": 30 }
+      {
+        "Table": "Any",
+        "Amount": "3",
+        "Chance": 30
+      }
     ]
   }
 }

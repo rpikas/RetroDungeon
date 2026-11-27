@@ -37,11 +37,15 @@
   "Magic": {
     "Rolls": [
       {
-        "Table": "Any 3 plus 1 scroll",
-        "Amount": "4",
+        "Table": "Any",
+        "Amount": "3",
+        "Chance": 25
+      },
+      {
+        "Table": "Scroll",
+        "Amount": "1",
         "Chance": 25
       }
     ]
   }
 }
-

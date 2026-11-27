@@ -1,5 +1,7 @@
 import { makeKit, buildWeapon, buildShield, buildHelm } from './gear.js';
 import { emblem } from './textures.js';
+import { attachRealHead } from './realhead.js';
+import { attachRealBody } from './realbody.js';
 
 const CLASS_LOOK = {
   Fighter:     { cloth: 0x7a2a2a, trim: 0x8a8a8a, robe: false },
@@ -15,17 +17,33 @@ const CLASS_LOOK = {
   Bard:        { cloth: 0x1f7a7a, trim: 0xb03a2e, robe: false, hat: 'feather', lute: true }
 };
 
-const RACE_LOOK = {
+export const RACE_LOOK = {
   Human:    { skin: 0xe0b894, height: 1.0,  width: 1.0 },
   Elf:      { skin: 0xf0d8c0, height: 1.06, width: 0.88, ears: true },
   HalfElf:  { skin: 0xe6c4a4, height: 1.03, width: 0.95, ears: true },
   Dwarf:    { skin: 0xd09a78, height: 0.8,  width: 1.22, beard: true },
   Gnome:    { skin: 0xd8a888, height: 0.72, width: 1.0,  beard: true, bigNose: true },
   Halfling: { skin: 0xe2b48c, height: 0.66, width: 0.95, ears: true },
-  HalfOrc:  { skin: 0x7f9a6a, height: 1.1,  width: 1.2,  tusks: true }
+  HalfOrc:  { skin: 0x7f9a6a, height: 1.1,  width: 1.2,  tusks: true },
+  // Monster races, drawn with the same figure pipeline as the party.
+  Orc:       { skin: 0x5a7a40, height: 1.05, width: 1.18, tusks: true, ears: true },
+  Goblin:    { skin: 0x6c8a3a, height: 0.74, width: 0.9,  ears: true, bigNose: true },
+  Hobgoblin: { skin: 0xb0622e, height: 1.0,  width: 1.12, ears: true, tusks: true, fiend: true },
+  Bugbear:   { skin: 0x8a5a30, height: 1.15, width: 1.3,  ears: true, tusks: true }
 };
 
 const HAIR = [0x2b1b10, 0x6b4a2a, 0xc9a227, 0x9a9a9a, 0x151515, 0x8a3a1a];
+
+export const HAIR_COLORS = {
+  'Black': 0x151515, 'Dark brown': 0x2b1b10, 'Brown': 0x6b4a2a, 'Auburn': 0x8a3a1a, 'Red': 0xb02a10,
+  'Blond': 0xd2ae3c, 'Silver': 0xc4c8d0, 'Grey': 0x9a9a9a, 'White': 0xeeeeee
+};
+const EYE_COLORS = { Brown: 0x5a3a1a, Blue: 0x3a6a9a, Green: 0x3a7a4a, Grey: 0x7a8088, Hazel: 0x7a6a2a, Amber: 0xc08a20, Violet: 0x7a4aa8 };
+const SKIN_SHIFT = { Pale: 1.14, Light: 1.06, Natural: 1, Tanned: 0.88, Dark: 0.7 };
+export const PALETTE = {
+  Red: 0xb02a2a, Crimson: 0x7a1530, Orange: 0xd9822b, Gold: 0xd4af37, Green: 0x3a8a3a, Forest: 0x2a5a2e, Teal: 0x1f7a7a,
+  Blue: 0x2a4fb0, Navy: 0x1a2a5a, Purple: 0x6a2a9a, Pink: 0xd96a9a, Brown: 0x6a4526, White: 0xe8e8f0, Grey: 0x7a7a82, Black: 0x18181a
+};
 
 export function armorKind(name) {
   const n = (name ?? '').toLowerCase();
@@ -48,6 +66,48 @@ export function weaponKind(name) {
 
 const hash = s => [...(s ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
+// A close-up iris: dark limbal ring, fibrous colour, lighter collarette and a soft-edged pupil.
+const irisCache = new Map();
+function irisTexture(T, hexColor) {
+  if (irisCache.has(hexColor)) return irisCache.get(hexColor);
+  const size = 128, c = size / 2;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  const base = new T.Color(hexColor);
+  const css = (k, a = 1) => `rgba(${Math.min(255, base.r * 255 * k) | 0},${Math.min(255, base.g * 255 * k) | 0},${Math.min(255, base.b * 255 * k) | 0},${a})`;
+  const grad = g.createRadialGradient(c, c, 0, c, c, c);
+  grad.addColorStop(0, css(0.5));
+  grad.addColorStop(0.3, css(1.5));
+  grad.addColorStop(0.65, css(1.0));
+  grad.addColorStop(0.9, css(0.55));
+  grad.addColorStop(1, css(0.25));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 140; i++) {                                    // radial fibres
+    const a = (i / 140) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.05;
+    const r0 = c * (0.3 + 0.1 * Math.abs(Math.sin(i * 3.1)));
+    g.strokeStyle = i % 2 ? css(1.7, 0.35) : css(0.4, 0.4);
+    g.lineWidth = 1 + (i % 3) * 0.4;
+    g.beginPath();
+    g.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0);
+    g.lineTo(c + Math.cos(a) * c * 0.92, c + Math.sin(a) * c * 0.92);
+    g.stroke();
+  }
+  const pg = g.createRadialGradient(c, c, c * 0.12, c, c, c * 0.34);
+  pg.addColorStop(0, 'rgba(3,3,3,1)');
+  pg.addColorStop(0.8, 'rgba(3,3,3,1)');
+  pg.addColorStop(1, 'rgba(3,3,3,0)');
+  g.fillStyle = pg;
+  g.beginPath();
+  g.arc(c, c, c * 0.36, 0, Math.PI * 2);
+  g.fill();
+  const tex = new T.CanvasTexture(cv);
+  tex.colorSpace = T.SRGBColorSpace;
+  irisCache.set(hexColor, tex);
+  return tex;
+}
+
 export function buildFigure(T, info, index) {
   const kit = makeKit(T);
   const { mat, steel, gold, wood, leather, cloth, add } = kit;
@@ -58,28 +118,35 @@ export function buildFigure(T, info, index) {
   const eq = info.equipment ?? {};
   const armor = armorKind(eq.body);
   const wKind = weaponKind(eq.mainHand);
-  const w = race.width * (female ? 0.92 : 1);
+  const ap = info.appearance ?? null;
+  const w = race.width * (female ? 0.92 : 1) * (info.widthScale ?? 1);
   const longRobe = look.robe && (armor === 'none' || armor === 'cloth');
   const seed = hash(info.name) + index;
 
+  const proc = [];   // procedural body pieces replaced by the real body mesh once it has loaded
+  const P = (m) => { proc.push(m); return m; };
   const fig = new T.Group();
   const body = new T.Group();
   fig.add(body);
 
-  const skin = mat('skin', race.skin, { roughness: 0.7, bump: 0.25, repeat: 2 });
-  const hairColor = HAIR[seed % HAIR.length];
+  const skinColor = ap ? new T.Color(race.skin).multiplyScalar(SKIN_SHIFT[ap.skin] ?? 1).getHex() : race.skin;
+  const skin = mat('skin', skinColor, { roughness: 0.7, bump: 0.25, repeat: 2 });
+  skin.userData.faceSkin = true;
+  const hairColor = (ap && HAIR_COLORS[ap.hairColor]) || HAIR[seed % HAIR.length];
   const hairMat = mat('wood', hairColor, { roughness: 0.6, repeat: 2, bump: 0.8 });
-  const clothMat = cloth(look.cloth);
-  const clothDouble = cloth(look.cloth, true);
+  const clothHex = PALETTE[ap?.clothColor] ?? look.cloth;
+  const armorHex = PALETTE[ap?.armorColor];
+  const clothMat = cloth(clothHex);
+  const clothDouble = cloth(clothHex, true);
   const trimMat = look.trim === 0xd4af37 ? gold() : cloth(look.trim);
   const bootMat = leather(0x35241a);
-  const pants = cloth(armor === 'plate' || armor === 'chain' ? 0x3a3a44 : (look.robe ? look.cloth : 0x46403a));
+  const pants = cloth(armor === 'plate' || armor === 'chain' ? 0x3a3a44 : (look.robe ? clothHex : 0x46403a));
 
-  const torsoMat = armor === 'plate' ? steel(0xbfc6d0)
-    : armor === 'chain' ? mat('mail', 0xb0b6be, { metalness: 0.8, roughness: 0.45, repeat: 6, bump: 1.2 })
-    : armor === 'leather' ? leather(0x6a4526)
+  const torsoMat = armor === 'plate' ? steel(armorHex ?? 0xbfc6d0)
+    : armor === 'chain' ? mat('mail', armorHex ?? 0xb0b6be, { metalness: 0.8, roughness: 0.45, repeat: 6, bump: 1.2 })
+    : armor === 'leather' ? leather(armorHex ?? 0x6a4526)
     : clothMat;
-  const sleeveMat = armor === 'plate' || armor === 'chain' ? torsoMat : armor === 'leather' ? leather(0x5a3a1e) : clothMat;
+  const sleeveMat = armor === 'plate' || armor === 'chain' ? torsoMat : armor === 'leather' ? leather(armorHex ?? 0x5a3a1e) : clothMat;
   const handMat = armor === 'plate' ? steel(0xa9b0ba) : (armor === 'leather' ? leather(0x3a2616) : skin);
 
   // ---- legs: thigh, knee, shin, boot --------------------------------------------------------------
@@ -87,12 +154,12 @@ export function buildFigure(T, info, index) {
   for (const side of [-1, 1]) {
     const hip = new T.Group();
     hip.position.set(side * 0.095 * w, 0.93, 0);
-    add(hip, new T.CylinderGeometry(0.082 * w, 0.058 * w, 0.46, 20), pants, 0, -0.23);
+    P(add(hip, new T.CylinderGeometry(0.082 * w, 0.058 * w, 0.46, 20), pants, 0, -0.23));
     const knee = new T.Group();
     knee.position.y = -0.46;
     hip.add(knee);
-    add(knee, new T.SphereGeometry(0.056 * w, 14, 10), pants);
-    add(knee, new T.CylinderGeometry(0.056 * w, 0.04 * w, 0.43, 20), pants, 0, -0.215);
+    P(add(knee, new T.SphereGeometry(0.056 * w, 14, 10), pants));
+    P(add(knee, new T.CylinderGeometry(0.056 * w, 0.04 * w, 0.43, 20), pants, 0, -0.215));
     const boot = new T.Group();
     boot.position.y = -0.43;
     knee.add(boot);
@@ -102,6 +169,19 @@ export function buildFigure(T, info, index) {
     add(boot, new T.SphereGeometry(0.047 * w, 14, 10), bootMat, 0, -0.03, 0.135).scale.set(1, 0.8, 1);
     add(boot, new T.BoxGeometry(0.1 * w, 0.018, 0.22), leather(0x1f140c), 0, -0.07, 0.05);
 
+    // muscle masses, seam, and boot detail
+    P(add(hip, new T.SphereGeometry(0.075 * w, 16, 12), pants, 0, -0.15)).scale.set(1, 1.7, 1.05);        // quadriceps
+    P(add(knee, new T.SphereGeometry(0.052 * w, 14, 10), pants, 0, -0.1, -0.025)).scale.set(1, 1.9, 1);   // calf
+    P(add(knee, new T.BoxGeometry(0.006, 0.4, 0.006), leather(0x24170d), side * 0.052 * w, -0.215, 0));     // outer seam
+    add(knee, new T.TorusGeometry(0.058 * w, 0.012, 8, 20), leather(0x2a1a0e), 0, -0.43).rotation.x = Math.PI / 2; // boot cuff
+    add(boot, new T.BoxGeometry(0.03 * w, 0.06, 0.012), leather(0x4a3220), 0, 0.12, 0.052 * w);       // tongue
+    for (let i = 0; i < 4; i++) add(knee, new T.BoxGeometry(0.036 * w, 0.006, 0.006), kit.mat(null, 0xd8cdb0), 0, -0.2 - i * 0.04, 0.056 * w); // laces
+    add(boot, new T.BoxGeometry(0.1 * w, 0.03, 0.05), leather(0x1f140c), 0, -0.045, -0.06);            // heel
+    if (armor === 'plate') {
+      add(boot, new T.SphereGeometry(0.05 * w, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), steel(), 0, -0.02, 0.15).scale.set(1, 0.7, 1.3); // sabaton
+      for (let i = 0; i < 3; i++) add(boot, new T.BoxGeometry(0.1 * w, 0.012, 0.03), steel(0x9aa2ad), 0, -0.01, 0.08 + i * 0.035);
+      add(knee, new T.ConeGeometry(0.022 * w, 0.05, 8), steel(0x9aa2ad), side * 0.05 * w, 0, 0.0).rotation.z = -side * Math.PI / 2; // poleyn wing
+    }
     if (armor === 'plate') {
       add(hip, new T.CylinderGeometry(0.088 * w, 0.064 * w, 0.28, 20), steel(), 0, -0.17);          // cuisse
       add(knee, new T.SphereGeometry(0.06 * w, 16, 12), steel(), 0, 0.0, 0.015);                      // knee cop
@@ -116,7 +196,7 @@ export function buildFigure(T, info, index) {
     ? [[0.001, 0], [0.16, 0], [0.205, 0.07], [0.145, 0.22], [0.19, 0.38], [0.2, 0.47], [0.16, 0.56], [0.07, 0.61], [0.001, 0.62]]
     : [[0.001, 0], [0.165, 0], [0.185, 0.06], [0.165, 0.22], [0.195, 0.4], [0.21, 0.5], [0.165, 0.58], [0.07, 0.62], [0.001, 0.63]];
   const lathe = (pr, k = 1) => new T.LatheGeometry(pr.map(([r, y]) => new T.Vector2(r * w * k, y)), 40);
-  const torso = add(body, lathe(prof), torsoMat, 0, 0.93);
+  const torso = P(add(body, lathe(prof), torsoMat, 0, 0.93));
   torso.scale.z = 0.72;
   const waistR = (female ? 0.145 : 0.165) * w;
 
@@ -127,8 +207,21 @@ export function buildFigure(T, info, index) {
     add(body, new T.CylinderGeometry(0.075, 0.09, 0.06, 20), steel(), 0, 1.56);                       // gorget
     const tassets = add(body, new T.CylinderGeometry(0.2 * w, 0.255 * w, 0.2, 28, 1, true), steel(), 0, 0.88);
     tassets.material = tassets.material.clone(); tassets.material.side = T.DoubleSide;
+    for (let i = 0; i < 3; i++) {                                                                   // fauld lames
+      const lame = add(body, new T.TorusGeometry((0.19 + i * 0.012) * w, 0.012, 8, 32), steel(0xaab2bd), 0, 1.12 - i * 0.05);
+      lame.rotation.x = Math.PI / 2; lame.scale.y = 0.76;
+    }
+    for (const s of [-1, 1]) {
+      add(body, new T.SphereGeometry(0.075 * w, 16, 12), steel(0xd0d6df), s * 0.09 * w, 1.38, 0.1 * w).scale.set(1, 1.1, 0.5); // breast
+      add(body, new T.BoxGeometry(0.012, 0.18, 0.012), steel(0x8a929c), s * 0.17 * w, 1.3, 0.09 * w).rotation.z = s * 0.1;     // side rivet strip
+    }
+    add(body, new T.TorusGeometry(0.19 * w, 0.01, 8, 32), gold(), 0, 1.5).rotation.x = Math.PI / 2;
   }
   if (armor === 'chain') {
+    for (let i = 0; i < 4; i++) {                                                                   // ring bands
+      const band = add(body, new T.TorusGeometry((0.185 + (i % 2) * 0.006) * w, 0.008, 6, 32), mat('mail', 0x8a9098, { metalness: 0.8, roughness: 0.5 }), 0, 1.0 + i * 0.11);
+      band.rotation.x = Math.PI / 2; band.scale.y = 0.72;
+    }
     const skirt = add(body, new T.CylinderGeometry(0.2 * w, 0.25 * w, 0.3, 28, 4, true), torsoMat, 0, 0.82);
     skirt.material = skirt.material.clone(); skirt.material.side = T.DoubleSide;
   }
@@ -152,46 +245,95 @@ export function buildFigure(T, info, index) {
       skirt.scale.z = 0.85;
       add(body, new T.TorusGeometry(0.215 * w, 0.01, 8, 28), trimMat, 0, 0.93 - len + 0.06).rotation.x = Math.PI / 2;
     }
-    add(body, new T.TorusGeometry(0.075 * w, 0.014, 8, 20), trimMat, 0, 1.55).rotation.x = Math.PI / 2;        // collar
   }
 
   // belt with buckle, pouch
   const belt = add(body, new T.CylinderGeometry(waistR + 0.012, waistR + 0.012, 0.05, 32), leather(0x2a1a0e), 0, 1.15);
   belt.scale.z = 0.76;
-  add(body, new T.BoxGeometry(0.045, 0.045, 0.014), gold(), 0, 1.15, (waistR + 0.014) * 0.76 + 0.006);
-  add(body, new T.BoxGeometry(0.08, 0.09, 0.05), leather(0x4a3220), -(waistR + 0.02), 1.06, 0.03);
-  add(body, new T.BoxGeometry(0.084, 0.02, 0.054), leather(0x2a1a0e), -(waistR + 0.02), 1.1, 0.03);
+  const buckle = add(body, new T.BoxGeometry(0.045, 0.045, 0.014), gold(), 0, 1.15, (waistR + 0.014) * 0.76 + 0.006);
+  const pouches = [
+    add(body, new T.BoxGeometry(0.08, 0.09, 0.05), leather(0x4a3220), -(waistR + 0.02), 1.06, 0.03),
+    add(body, new T.BoxGeometry(0.084, 0.02, 0.054), leather(0x2a1a0e), -(waistR + 0.02), 1.1, 0.03)
+  ];
 
-  const neck = add(body, new T.CylinderGeometry(0.048 * w, 0.056 * w, 0.1, 16), skin, 0, 1.58);
-  void neck;
+  P(add(body, new T.CylinderGeometry(0.048 * w, 0.056 * w, 0.1, 16), skin, 0, 1.58));
 
   // ---- arms: upper arm, elbow, forearm, hand ----------------------------------------------------------
   const handBuilder = () => {
     const h = new T.Group();
-    add(h, new T.BoxGeometry(0.07, 0.08, 0.03), handMat, 0, -0.045).scale.set(1, 1, 1);
+    P(add(h, new T.BoxGeometry(0.07, 0.08, 0.03), handMat, 0, -0.045));                                // palm
+    P(add(h, new T.SphereGeometry(0.02, 10, 8), handMat, 0.012, -0.05, 0.012)).scale.set(1.3, 1, 0.6);   // thenar pad
     for (let i = 0; i < 4; i++) {
-      const f = add(h, new T.CylinderGeometry(0.0085, 0.0075, 0.06, 8), handMat, -0.026 + i * 0.0175, -0.115, 0.004);
-      f.rotation.x = 0.35;
+      const len = [0.038, 0.044, 0.046, 0.036][i];
+      const fx = -0.026 + i * 0.0175;
+      const f1 = new T.Group();                                                                        // two phalanges, curled
+      f1.position.set(fx, -0.088, 0.006);
+      f1.rotation.x = 0.55;
+      add(f1, new T.SphereGeometry(0.0095, 8, 6), handMat);                                            // knuckle
+      add(f1, new T.CylinderGeometry(0.0088, 0.0078, len, 8), handMat, 0, -len / 2);
+      const f2 = new T.Group();
+      f2.position.y = -len;
+      f2.rotation.x = 0.7;
+      f1.add(f2);
+      add(f2, new T.SphereGeometry(0.0078, 8, 6), handMat);
+      add(f2, new T.CylinderGeometry(0.0078, 0.0068, len * 0.8, 8), handMat, 0, -len * 0.4);
+      if (armor !== 'plate') add(f2, new T.SphereGeometry(0.0058, 6, 5), mat(null, 0xf0d8d0, { roughness: 0.3 }), 0, -len * 0.8, 0.003).scale.set(1, 0.7, 0.8); // nail
+      h.add(P(f1));
     }
-    add(h, new T.CylinderGeometry(0.01, 0.009, 0.05, 8), handMat, 0.04, -0.06, 0.015).rotation.z = 0.5;
+    const th1 = new T.Group();                                                                         // thumb
+    th1.position.set(0.04, -0.045, 0.014);
+    th1.rotation.z = 0.7;
+    add(th1, new T.CylinderGeometry(0.0105, 0.0095, 0.035, 8), handMat, 0, -0.0175);
+    const th2 = new T.Group();
+    th2.position.y = -0.035;
+    th2.rotation.x = 0.4;
+    th1.add(th2);
+    add(th2, new T.SphereGeometry(0.0095, 8, 6), handMat);
+    add(th2, new T.CylinderGeometry(0.0095, 0.0082, 0.03, 8), handMat, 0, -0.015);
+    h.add(P(th1));
+    if (armor === 'plate') {
+      add(h, new T.CylinderGeometry(0.044, 0.04, 0.05, 16), steel(0xa9b0ba), 0, 0.0);                  // gauntlet cuff
+      add(h, new T.BoxGeometry(0.074, 0.03, 0.036), steel(0x8a929c), 0, -0.075, 0.003);                // knuckle guard
+    } else {
+      add(h, new T.TorusGeometry(0.034, 0.007, 6, 14), leather(0x3a2616), 0, -0.005).rotation.x = Math.PI / 2; // wrist strap
+    }
     return h;
   };
   const arms = [];
+  const trapBits = [];
+  // Shoulder girdle: a yoke across the top of the torso, trapezius slopes up to the neck and armpit webbing,
+  // so the arms grow out of the body instead of hanging beside it.
+  const shoulderX = 0.215 * w + 0.025;
+  const yoke = P(add(body, new T.CylinderGeometry(0.058 * w, 0.058 * w, shoulderX * 2, 20), sleeveMat, 0, 1.465));
+  yoke.rotation.z = Math.PI / 2;
+  yoke.scale.set(1, 1, 0.9);
+  for (const side of [-1, 1]) {
+    const trap = P(add(body, new T.SphereGeometry(0.075 * w, 16, 12), armor === 'plate' || armor === 'chain' ? torsoMat : (armor === 'leather' ? torsoMat : skin), side * 0.085 * w, 1.53, -0.005));
+    trap.scale.set(1.5, 0.6, 0.9);
+    trap.rotation.z = side * -0.35;
+    if (trap.material === skin) trapBits.push(trap);
+    const pit = P(add(body, new T.SphereGeometry(0.07 * w, 14, 10), sleeveMat, side * 0.18 * w, 1.34, 0));
+    pit.scale.set(0.8, 1.5, 1.0);                                                                 // chest-to-arm webbing
+  }
   for (const side of [-1, 1]) {
     const shoulder = new T.Group();
-    shoulder.position.set(side * (0.215 * w + 0.045), 1.46, 0);
-    add(shoulder, new T.SphereGeometry(0.052 * w, 16, 12), sleeveMat);
-    add(shoulder, new T.CylinderGeometry(0.05 * w, 0.042 * w, 0.3, 20), sleeveMat, 0, -0.15);
+    shoulder.position.set(side * shoulderX, 1.46, 0);
+    P(add(shoulder, new T.SphereGeometry(0.052 * w, 18, 14), sleeveMat));                                                 // deltoid ball joint
+    P(add(shoulder, new T.CylinderGeometry(0.056 * w, 0.042 * w, 0.3, 20), sleeveMat, 0, -0.15));
+    P(add(shoulder, new T.SphereGeometry(0.048 * w, 14, 10), sleeveMat, 0, -0.1, 0.015)).scale.set(1, 1.6, 1);   // biceps/deltoid mass
+    if (!longRobe) P(add(shoulder, new T.TorusGeometry(0.047 * w, 0.006, 6, 18), trimMat, 0, -0.27)).rotation.x = Math.PI / 2; // seam
     const elbow = new T.Group();
     elbow.position.y = -0.3;
     shoulder.add(elbow);
-    add(elbow, new T.SphereGeometry(0.042 * w, 14, 10), sleeveMat);
+    P(add(elbow, new T.SphereGeometry(0.034 * w, 14, 10), sleeveMat));
     if (longRobe) {
       const sleeve = add(elbow, new T.CylinderGeometry(0.044 * w, 0.1 * w, 0.28, 20, 1, true), clothDouble, 0, -0.14);
       void sleeve;
       add(elbow, new T.TorusGeometry(0.1 * w, 0.01, 8, 20), trimMat, 0, -0.28).rotation.x = Math.PI / 2;
     } else {
-      add(elbow, new T.CylinderGeometry(0.04 * w, 0.032 * w, 0.27, 18), sleeveMat, 0, -0.135);
+      P(add(elbow, new T.CylinderGeometry(0.04 * w, 0.032 * w, 0.27, 18), sleeveMat, 0, -0.135));
+      P(add(elbow, new T.SphereGeometry(0.038 * w, 12, 10), sleeveMat, 0, -0.06, 0.01)).scale.set(1, 1.7, 1);    // forearm muscle
+      P(add(elbow, new T.TorusGeometry(0.034 * w, 0.007, 6, 16), leather(0x3a2616), 0, -0.25)).rotation.x = Math.PI / 2; // cuff
     }
     if (armor === 'plate') {
       add(elbow, new T.SphereGeometry(0.05 * w, 14, 10), steel());
@@ -219,14 +361,24 @@ export function buildFigure(T, info, index) {
   // ---- head ---------------------------------------------------------------------------------------------
   const head = new T.Group();
   head.position.y = 1.72;
+  head.position.z = -0.05;
   body.add(head);
+  // parts are tagged 'skin' (hidden once the realistic head is attached) or 'hat' (kept)
+  let headPart = 'skin';
+  const rawHeadAdd = head.add.bind(head);
+  head.add = (...objs) => { for (const o of objs) o.userData.part = o.userData.part ?? headPart; return rawHeadAdd(...objs); };
+  const faceW = { Narrow: 0.9, Broad: 1.1, Round: 1.06, Angular: 0.96 }[ap?.face] ?? 1;
+  const faceH = { Narrow: 1.06, Round: 0.95, Angular: 1.04 }[ap?.face] ?? 1;
   const skull = add(head, new T.SphereGeometry(0.105, 40, 28), skin);
-  skull.scale.set(0.92 * (race.tusks ? 1.1 : 1), 1.12, 1.0);
+  skull.scale.set(0.92 * faceW * (race.tusks ? 1.1 : 1), 1.12 * faceH, 1.0);
   const jaw = add(head, new T.SphereGeometry(0.075, 28, 20), skin, 0, -0.065, 0.025);
-  jaw.scale.set(0.95 * (race.tusks ? 1.25 : 1), 0.85, 0.95);
+  jaw.scale.set(0.95 * faceW * (ap?.face === 'Angular' ? 0.85 : 1) * (race.tusks ? 1.25 : 1), 0.85, 0.95);
   for (const side of [-1, 1]) {
-    add(head, new T.SphereGeometry(0.018, 14, 10), mat(null, 0xf4f4f0, { roughness: 0.2 }), side * 0.04, 0.02, 0.092).scale.set(1, 0.8, 0.6);
-    add(head, new T.SphereGeometry(0.009, 10, 8), mat(null, [0x3a6a9a, 0x3a7a4a, 0x5a3a1a, 0x2a2a2a][seed % 4], { roughness: 0.2 }), side * 0.04, 0.02, 0.101);
+    add(head, new T.SphereGeometry(0.018, 24, 16), mat(null, 0xf4f1ea, { roughness: 0.15 }), side * 0.04, 0.02, 0.092).scale.set(1, 0.8, 0.6);
+    const iris = add(head, new T.CircleGeometry(0.0098, 32), new T.MeshStandardMaterial({ map: irisTexture(T, EYE_COLORS[ap?.eyes] ?? [0x3a6a9a, 0x3a7a4a, 0x5a3a1a, 0x2a2a2a][seed % 4]), roughness: 0.3 }), side * 0.04, 0.02, 0.1032);
+    iris.userData.iris = true;
+    const cornea = add(head, new T.SphereGeometry(0.0108, 20, 14), new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, roughness: 0.02, metalness: 0.1, depthWrite: false }), side * 0.04, 0.02, 0.1005);
+    cornea.scale.set(1, 1, 0.42);
     const brow = add(head, new T.BoxGeometry(0.036, race.tusks ? 0.014 : 0.007, 0.012), hairMat, side * 0.042, 0.05, 0.095);
     brow.rotation.z = side * (race.tusks ? -0.25 : -0.1);
     if (race.ears) {
@@ -240,34 +392,158 @@ export function buildFigure(T, info, index) {
   else add(head, new T.ConeGeometry(0.014, 0.04, 10), skin, 0, -0.012, 0.106).rotation.x = Math.PI / 2;
   add(head, new T.BoxGeometry(0.04, 0.006, 0.01), mat(null, 0x8a3a3a), 0, -0.062, 0.1);
 
+  // ---- face detail: lids, lashes, nose, lips, cheeks, chin ---------------------------------------------
+  const lipMat = mat(null, female ? 0xb04a55 : 0x9a4a4a, { roughness: 0.4 });
+  const shadow = mat(null, new T.Color(race.skin).multiplyScalar(0.8).getHex(), { roughness: 0.8 });
+  for (const side of [-1, 1]) {
+    const lid = add(head, new T.SphereGeometry(0.02, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), skin, side * 0.04, 0.026, 0.093);   // upper eyelid
+    lid.scale.set(1.05, 0.6, 0.7); lid.rotation.x = 0.5;
+    add(head, new T.BoxGeometry(0.03, 0.004, 0.006), shadow, side * 0.04, 0.0, 0.096);                                              // lower lid line
+    add(head, new T.SphereGeometry(0.0035, 6, 5), mat(null, 0xffffff, { roughness: 0.05 }), side * 0.037, 0.024, 0.1052);             // eye highlight
+    add(head, new T.SphereGeometry(0.0016, 6, 5), mat(null, 0xffffff, { roughness: 0.05 }), side * 0.044, 0.016, 0.1052);            // second glint
+    if (female) add(head, new T.BoxGeometry(0.034, 0.004, 0.006), hairMat, side * 0.04, 0.034, 0.1).rotation.z = side * -0.1;      // lashes
+    add(head, new T.SphereGeometry(0.026, 14, 10), skin, side * 0.056, -0.028, 0.075).scale.set(1, 0.75, 0.6);                      // cheekbone
+    add(head, new T.SphereGeometry(0.006, 8, 6), shadow, side * 0.012, -0.024, 0.108);                                               // nostril
+    add(head, new T.SphereGeometry(0.014, 10, 8), skin, side * 0.014, -0.02, 0.104).scale.set(1, 0.8, 0.8);                        // nose wing
+    add(head, new T.SphereGeometry(0.01, 8, 6), lipMat, side * 0.012, -0.058, 0.101).scale.set(1.3, 0.5, 0.6);                      // upper lip
+    if (!race.ears) add(head, new T.TorusGeometry(0.01, 0.003, 6, 10), shadow, side * 0.104, 0, 0.002).rotation.y = Math.PI / 2;     // inner ear
+  }
+  add(head, new T.BoxGeometry(0.012, 0.045, 0.01), skin, 0, 0.012, 0.1);                                                            // nose bridge
+  add(head, new T.SphereGeometry(0.014, 10, 8), lipMat, 0, -0.07, 0.098).scale.set(1.9, 0.5, 0.6);                                  // lower lip
+  add(head, new T.SphereGeometry(0.02, 12, 8), skin, 0, -0.1, 0.085).scale.set(1.1, 0.8, 0.8);                                      // chin
+  add(head, new T.BoxGeometry(0.03, 0.003, 0.004), shadow, 0, -0.0655, 0.105);                                                      // mouth line
+
+  if (race.fiend) {
+    // Angry monster face: heavy scowling brow, flat wide nose, snarling open mouth with fangs, huge ears and a jutting jaw.
+    const darkSkin = mat(null, new T.Color(race.skin).multiplyScalar(0.55).getHex(), { roughness: 0.9 });
+    const fangMat = mat(null, 0xefe8cc, { roughness: 0.4 });
+    const gum = mat(null, 0x5a1218, { roughness: 0.6 });
+    const gold = mat(null, 0xd4af37, { metalness: 0.8, roughness: 0.3 });
+    for (const side of [-1, 1]) {
+      const ridge = add(head, new T.BoxGeometry(0.056, 0.017, 0.022), darkSkin, side * 0.037, 0.046, 0.098);
+      ridge.rotation.z = side * 0.5;
+      add(head, new T.SphereGeometry(0.03, 14, 10), darkSkin, side * 0.04, 0.028, 0.092).scale.set(1.2, 0.45, 0.5);                  // heavy lid over each eye
+      add(head, new T.BoxGeometry(0.004, 0.034, 0.004), darkSkin, side * 0.03, -0.05, 0.104).rotation.z = side * 0.35;                // snarl line
+      add(head, new T.SphereGeometry(0.008, 8, 6), mat(null, 0x140606), side * 0.017, -0.031, 0.121);                                // wide nostril
+      add(head, new T.ConeGeometry(0.03, 0.15, 8), skin, side * 0.108, 0.05, -0.005).rotation.z = -side * 1.0;                       // huge pointed ear
+      add(head, new T.ConeGeometry(0.0065, 0.026, 6), fangMat, side * 0.02, -0.069, 0.108).rotation.x = Math.PI;                     // upper fang
+    }
+    add(head, new T.SphereGeometry(0.033, 14, 10), skin, 0, -0.027, 0.108).scale.set(1.45, 0.8, 0.85);                                // flat wide nose
+    add(head, new T.BoxGeometry(0.05, 0.02, 0.01), gum, 0, -0.07, 0.106);                                                           // open mouth
+    add(head, new T.BoxGeometry(0.038, 0.004, 0.004), fangMat, 0, -0.0615, 0.11);                                                    // upper teeth
+    add(head, new T.BoxGeometry(0.03, 0.007, 0.004), mat(null, 0xb02a34), 0, -0.076, 0.109);                                         // tongue
+    add(head, new T.SphereGeometry(0.03, 12, 8), skin, 0, -0.1, 0.09).scale.set(1.4, 0.9, 1);                                        // jutting chin
+    add(head, new T.TorusGeometry(0.013, 0.003, 6, 12), gold, -0.109, -0.012, 0).rotation.y = Math.PI / 2;                           // earring
+    if (seed % 3 === 0) add(head, new T.BoxGeometry(0.003, 0.05, 0.003), mat(null, 0x7a2a22), 0.05, -0.012, 0.099).rotation.z = 0.5;  // scar
+    if (seed % 2 === 0) add(head, new T.TorusGeometry(0.009, 0.002, 6, 12), gold, 0, -0.04, 0.12);                                   // nose ring
+  }
+
+  // ---- photographic face pass: socket shading, brow hair, lashes, nose, lips, folds, blush, ear, neck -----
+  const shade = (k) => { const m = mat(null, new T.Color(skinColor).multiplyScalar(k).getHex(), { roughness: 0.85 }); m.userData.faceSkin = true; return m; };
+  const tint = (hex, opacity) => new T.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false });
+  const socketMat = shade(0.86), foldMat = shade(0.8), liftMat = shade(1.06);
+  const browStrandMat = hairMat;
+  for (const side of [-1, 1]) {
+    add(head, new T.SphereGeometry(0.027, 18, 12), socketMat, side * 0.04, 0.02, 0.085).scale.set(1.15, 0.95, 0.35);                      // eye socket
+    add(head, new T.SphereGeometry(0.03, 16, 10), liftMat, side * 0.045, 0.052, 0.083).scale.set(1.5, 0.4, 0.55);                        // brow ridge
+    add(head, new T.SphereGeometry(0.003, 6, 5), mat(null, 0xd98a8a, { roughness: 0.4 }), side * 0.022, 0.019, 0.1);                     // tear duct
+    add(head, new T.BoxGeometry(0.03, 0.0028, 0.005), mat(null, 0x1a100c), side * 0.04, 0.0335, 0.1012).rotation.z = side * -0.1;         // upper lash line
+    const tuft = race.tusks ? 0.011 : 0.006;
+    for (let k = 0; k < 11; k++) {                                                                                                         // individual brow hairs
+      const t = k / 10;
+      const bx = side * (0.02 + t * 0.048);
+      const by = 0.05 + Math.sin(t * Math.PI) * 0.007 - t * 0.003;
+      const hairBrow = add(head, new T.BoxGeometry(0.009, 0.0022, 0.004), browStrandMat, bx, by + (k % 2) * 0.002, 0.099 - t * 0.012);
+      hairBrow.rotation.z = side * (0.35 - t * 0.9) * (race.tusks ? 1.3 : 1);
+      void tuft;
+    }
+    for (let k = 0; k < 6; k++) {                                                                                                          // lower lashes
+      add(head, new T.BoxGeometry(0.0016, 0.004, 0.003), mat(null, 0x2a1a14), side * (0.04 + (k - 2.5) * 0.0055), 0.0045, 0.1);
+    }
+    add(head, new T.SphereGeometry(0.02, 12, 8), tint(0xd05a55, 0.13), side * 0.058, -0.032, 0.088).scale.set(1.2, 0.9, 0.25);               // cheek blush
+    add(head, new T.SphereGeometry(0.014, 10, 8), tint(0x5a3a50, 0.12), side * 0.04, -0.002, 0.097).scale.set(1.5, 0.45, 0.2);              // under-eye shade
+    const fold = add(head, new T.BoxGeometry(0.003, 0.034, 0.005), foldMat, side * 0.03, -0.048, 0.101);                                   // nasolabial fold
+    fold.rotation.z = side * 0.3;
+    add(head, new T.SphereGeometry(0.004, 6, 5), foldMat, side * 0.0185, -0.0655, 0.1);                                                    // mouth corner
+    add(head, new T.SphereGeometry(0.0095, 10, 8), skin, side * 0.0075, -0.052, 0.105).scale.set(0.55, 1.2, 0.6);                          // philtrum ridge
+    add(head, new T.SphereGeometry(0.011, 10, 8), skin, side * 0.103, -0.026, 0.003).scale.set(0.5, 0.9, 0.7);                              // ear lobe
+    add(head, new T.SphereGeometry(0.016, 10, 8), skin, side * 0.05, -0.088, 0.084).scale.set(1.2, 0.8, 0.5);                               // jaw / cheek mass
+  }
+  add(head, new T.SphereGeometry(0.0115, 14, 10), skin, 0, -0.021, 0.111).scale.set(1, 0.85, 0.85);                                      // nose tip
+  add(head, new T.BoxGeometry(0.012, 0.004, 0.006), shade(0.72), 0, -0.0335, 0.108);                                                     // nose underside shadow
+  add(head, new T.SphereGeometry(0.009, 10, 8), shade(0.82), 0, -0.058, 0.1).scale.set(1.9, 0.35, 0.6);                                  // lip seam shadow
+  add(head, new T.SphereGeometry(0.004, 8, 6), tint(0xffffff, 0.35), 0.0, -0.0705, 0.1015).scale.set(2.4, 0.6, 0.4);                      // lower-lip sheen
+  add(head, new T.SphereGeometry(0.01, 10, 8), shade(0.8), 0, -0.083, 0.094).scale.set(1.6, 0.35, 0.5);                                  // mentolabial crease
+  add(head, new T.SphereGeometry(0.03, 14, 10), liftMat, 0, 0.082, 0.085).scale.set(1.6, 0.9, 0.35);                                     // forehead plane
+  add(head, new T.SphereGeometry(0.008, 8, 6), shade(0.92), 0, 0.048, 0.103).scale.set(1.2, 0.8, 0.4);                                   // glabella
+  const neckBits = [];
+  if (!female) neckBits.push(add(body, new T.SphereGeometry(0.014, 10, 8), skin, 0, 1.56, 0.046 * w));                                  // Adam's apple
+  neckBits[0]?.scale.set(0.8, 1.1, 0.9);
+  for (const side of [-1, 1]) { const s = add(body, new T.SphereGeometry(0.022 * w, 12, 8), skin, side * 0.045 * w, 1.54, -0.005); s.scale.set(0.8, 1.6, 1); neckBits.push(s); } // neck sinew
+
+  headPart = 'hat';
   const helmed = !!eq.head && armorKind(eq.head) !== 'none';
-  const covered = helmed || look.hat || look.hood;
+  const hatKind = ap?.hat && ap.hat !== 'Auto' ? ap.hat : (look.hat === 'wizard' ? 'Wizard' : look.hat === 'feather' ? 'Feather' : look.hood ? 'Hood' : 'None');
+  const hatHex = PALETTE[ap?.hatColor];
+  const hatMat = hatHex !== undefined ? cloth(hatHex) : clothMat;
+  const hatDouble = hatHex !== undefined ? cloth(hatHex, true) : clothDouble;
+  const hatted = !['None', 'Circlet'].includes(hatKind);
+  const covered = helmed || hatted;
+  const style = ap?.hairStyle || (female ? 'Long' : (seed % 3 === 0 ? 'Ponytail' : 'Short'));
+  const bald = style === 'Bald' || style === 'Shaved';
   if (helmed) {
     head.add(buildHelm(T, kit, cls === 'Paladin' ? 'crest' : ''));
-  } else if (look.hat === 'wizard') {
-    add(head, new T.CylinderGeometry(0.26, 0.27, 0.012, 32), clothMat, 0, 0.085).rotation.z = 0.05;
-    const cone = add(head, new T.ConeGeometry(0.135, 0.45, 28, 4), clothMat, 0.02, 0.31);
+  } else if (hatKind === 'Wizard') {
+    add(head, new T.CylinderGeometry(0.26, 0.27, 0.012, 32), hatMat, 0, 0.085).rotation.z = 0.05;
+    const cone = add(head, new T.ConeGeometry(0.135, 0.45, 28, 4), hatMat, 0.02, 0.31);
     cone.rotation.z = -0.16;
     add(head, new T.CylinderGeometry(0.137, 0.14, 0.035, 28), gold(), 0.0, 0.11);
-  } else if (look.hat === 'feather') {
-    add(head, new T.CylinderGeometry(0.085, 0.115, 0.08, 24), clothMat, 0, 0.1);
-    add(head, new T.TorusGeometry(0.13, 0.012, 8, 28), clothMat, 0, 0.065).rotation.x = Math.PI / 2;
+  } else if (hatKind === 'Feather') {
+    add(head, new T.CylinderGeometry(0.085, 0.115, 0.08, 24), hatMat, 0, 0.1);
+    add(head, new T.TorusGeometry(0.13, 0.012, 8, 28), hatMat, 0, 0.065).rotation.x = Math.PI / 2;
     const feather = add(head, new T.ConeGeometry(0.014, 0.3, 8), mat(null, 0xb03a2e), 0.09, 0.2, -0.02);
     feather.rotation.z = -0.7;
-  } else if (look.hood) {
-    const hood = add(head, new T.SphereGeometry(0.125, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.68), clothDouble, 0, 0.015);
+  } else if (hatKind === 'Hood') {
+    const hood = add(head, new T.SphereGeometry(0.125, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.68), hatDouble, 0, 0.015);
     hood.scale.set(1, 1.1, 1.12);
-    add(head, new T.CylinderGeometry(0.13, 0.15, 0.1, 24, 1, true), clothDouble, 0, -0.1, -0.02);
+    add(head, new T.CylinderGeometry(0.13, 0.15, 0.1, 24, 1, true), hatDouble, 0, -0.1, -0.02);
     if (look.mask) {
       const mask = add(head, new T.CylinderGeometry(0.1, 0.095, 0.075, 20, 1, true, -1.15, 2.3), cloth(0x101012, true), 0, -0.06, 0);
       mask.scale.set(1, 1, 1.02);
     }
-  } else {
+  } else if (hatKind === 'Cap') {
+    const crown = add(head, new T.SphereGeometry(0.118, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), hatMat, 0, 0.03);
+    crown.scale.set(1, 0.95, 1.08);
+    add(head, new T.CylinderGeometry(0.118, 0.12, 0.03, 28), hatMat, 0, 0.035);
+    add(head, new T.CylinderGeometry(0.1, 0.1, 0.008, 20, 1, false, -0.9, 1.8), hatMat, 0, 0.045, 0.1).scale.set(1, 1, 0.6);                 // short peak
+  } else if (hatKind === 'Wide-brim') {
+    add(head, new T.CylinderGeometry(0.21, 0.21, 0.008, 32), hatMat, 0, 0.07);
+    add(head, new T.CylinderGeometry(0.1, 0.118, 0.1, 28), hatMat, 0, 0.12);
+    add(head, new T.CylinderGeometry(0.119, 0.121, 0.02, 28), leather(0x2a1a0e), 0, 0.085);
+  } else if (hatKind === 'Turban') {
+    for (let i = 0; i < 4; i++) {
+      const wrap = add(head, new T.TorusGeometry(0.1 - i * 0.008, 0.028, 10, 28), hatMat, 0, 0.04 + i * 0.03);
+      wrap.rotation.set(Math.PI / 2 + (i % 2 ? 0.12 : -0.12), 0, i * 0.4);
+    }
+    add(head, new T.SphereGeometry(0.085, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hatMat, 0, 0.12);
+    add(head, new T.SphereGeometry(0.014, 10, 8), gold(), 0, 0.075, 0.11);                                                                      // jewel
+  } else if (hatKind === 'Beret') {
+    const b = add(head, new T.SphereGeometry(0.14, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hatMat, 0.03, 0.06);
+    b.scale.set(1.05, 0.45, 1); b.rotation.z = -0.2;
+    add(head, new T.SphereGeometry(0.012, 8, 6), hatMat, 0.03, 0.12, 0);
+  } else if (!bald) {
+    headPart = 'skin';
     const cap = add(head, new T.SphereGeometry(0.113, 32, 20, 0, Math.PI * 2, 0, Math.PI * (female ? 0.62 : 0.52)), hairMat, 0, 0.012);
     cap.scale.set(0.96, 1.15, 1.08);
     cap.rotation.x = -0.22;
     add(head, new T.BoxGeometry(0.15, 0.02, 0.02), hairMat, 0, 0.07, 0.1);                               // fringe
     if (look.band) add(head, new T.TorusGeometry(0.1, 0.01, 8, 28), mat('cloth', 0xb03a2e), 0, 0.05).rotation.x = Math.PI / 2;
+  }
+  headPart = 'hat';
+  if (hatKind === 'Circlet' && !helmed) {
+    const band = add(head, new T.TorusGeometry(0.108, 0.006, 8, 32), hatHex !== undefined ? mat(null, hatHex, { metalness: 0.8, roughness: 0.3 }) : gold(), 0, 0.07);
+    band.rotation.x = Math.PI / 2 - 0.12;
+    add(head, new T.SphereGeometry(0.012, 10, 8), mat(null, 0x3a6aff, { roughness: 0.1 }), 0, 0.085, 0.108);
   }
   if (look.leaves) {
     for (let i = 0; i < 12; i++) {
@@ -276,19 +552,176 @@ export function buildFigure(T, info, index) {
       leaf.scale.set(1, 0.4, 1.8); leaf.rotation.y = -a;
     }
   }
-  if (!covered) {
-    if (female) {
-      const back = add(head, new T.CylinderGeometry(0.1, 0.05, 0.42, 20, 1, true), cloth(hairColor, true), 0, -0.16, -0.075);
+  headPart = 'skin';
+  if (!covered && !bald) {
+    // individual strands and locks over the cap, plus sideburns
+    const lenK = { Cropped: 0.5, Pixie: 0.6, Long: 1.2, Wild: 1.5 }[style] ?? 1;
+    const strands = female ? 22 : 16;
+    for (let i = 0; i < strands; i++) {
+      const a = -Math.PI * 0.85 + (i / (strands - 1)) * Math.PI * 1.7;
+      const len = (0.07 + ((seed + i * 7) % 5) * 0.012) * lenK;
+      const lock = add(head, new T.ConeGeometry(0.014, len, 6), hairMat, Math.sin(a) * 0.116, 0.07 - (i % 3) * 0.02, Math.cos(a) * 0.112 - 0.01);
+      lock.rotation.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5);
+      lock.rotation.x += Math.PI;
+    }
+    for (const side of [-1, 1]) add(head, new T.BoxGeometry(0.014, 0.06, 0.02), hairMat, side * 0.095, -0.03, 0.04);                   // sideburn
+    add(head, new T.SphereGeometry(0.03, 10, 8), hairMat, 0.03, 0.115, 0.07).scale.set(1.8, 0.6, 1);                                   // swept fringe tuft
+    const longHair = ['Long', 'Braided', 'Wild', 'Curly'].includes(style);
+    if (longHair && female) {
+      for (const side of [-1, 1]) {                                                                                                    // face-framing locks
+        const lock = add(head, new T.CylinderGeometry(0.014, 0.006, 0.3, 8), hairMat, side * 0.1, -0.12, 0.03);
+        lock.rotation.z = side * 0.06;
+      }
+    }
+    if (longHair) {
+      const back = add(head, new T.CylinderGeometry(0.1, 0.05, style === 'Wild' ? 0.5 : 0.42, 20, 1, true), cloth(hairColor, true), 0, -0.16, -0.075);
       back.material = hairMat.clone(); back.material.side = T.DoubleSide;
-    } else if (seed % 3 === 0) {
+      for (let i = 0; i < 7; i++) {                                                                                                    // wavy strands down the back
+        const a = -0.9 + i * 0.3;
+        const st = add(head, new T.TorusGeometry(0.02, 0.006, 6, 10, Math.PI * 1.5), hairMat, Math.sin(a) * 0.09, -0.3 - (i % 2) * 0.04, -0.09 - Math.cos(a) * 0.03);
+        st.rotation.y = a;
+      }
+    }
+    if (style === 'Braided') {
+      for (let i = 0; i < 7; i++) add(head, new T.SphereGeometry(0.024 - i * 0.001, 8, 6), hairMat, 0, -0.12 - i * 0.045, -0.13).scale.set(1, 1.3, 1);
+      add(head, new T.TorusGeometry(0.02, 0.006, 6, 10), mat(null, 0xb03a2e), 0, -0.44, -0.13).rotation.x = Math.PI / 2;
+    } else if (style === 'Ponytail') {
       add(head, new T.CylinderGeometry(0.02, 0.012, 0.2, 10), hairMat, 0, -0.09, -0.12).rotation.x = -0.4;
+      add(head, new T.TorusGeometry(0.02, 0.008, 6, 12), leather(0x24170d), 0, -0.02, -0.12);                                         // tie
+    } else if (style === 'Bun') {
+      add(head, new T.SphereGeometry(0.05, 14, 10), hairMat, 0, 0.0, -0.12);
+      add(head, new T.TorusGeometry(0.04, 0.008, 6, 14), leather(0x24170d), 0, 0.0, -0.12);
+    } else if (style === 'Topknot') {
+      add(head, new T.SphereGeometry(0.045, 14, 10), hairMat, 0, 0.14, -0.02);
+      add(head, new T.TorusGeometry(0.036, 0.007, 6, 14), cloth(0xb03a2e), 0, 0.11, -0.02).rotation.x = Math.PI / 2;
+    } else if (style === 'Mohawk') {
+      for (let i = 0; i < 9; i++) add(head, new T.ConeGeometry(0.014, 0.08 - Math.abs(i - 4) * 0.005, 6), hairMat, 0, 0.12 - Math.abs(i - 4) * 0.004, -0.1 + i * 0.026).rotation.x = -0.1 * (i - 4);
+    } else if (style === 'Curly') {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        add(head, new T.SphereGeometry(0.03, 8, 6), hairMat, Math.sin(a) * 0.105, 0.07 - (i % 2) * 0.04, Math.cos(a) * 0.1 - 0.015);
+      }
     }
   }
-  if (race.beard && !female) {
-    const beard = add(head, new T.ConeGeometry(0.09, 0.3, 20, 1), hairMat, 0, -0.18, 0.06);
-    beard.rotation.x = Math.PI;
-    add(beard.parent, new T.TorusGeometry(0.04, 0.012, 8, 14), hairMat, 0, -0.065, 0.1).rotation.z = Math.PI / 2;
-    add(head, new T.CylinderGeometry(0.012, 0.012, 0.06, 8), gold(), 0, -0.3, 0.06);
+  const beardStyle = ap ? ap.beard : (race.beard && !female ? 'Braided' : 'None');
+  const mouthPart = (r, y, z, sx, sy, sz) => add(head, new T.SphereGeometry(r, 10, 8), hairMat, 0, y, z).scale.set(sx, sy, sz);
+  if (beardStyle && beardStyle !== 'None' && !female) {
+    const full = ['Braided', 'Forked', 'Long', 'Full', 'Short'].includes(beardStyle);
+    if (beardStyle === 'Stubble') {
+      add(head, new T.SphereGeometry(0.082, 20, 14, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.4), mat(null, new T.Color(hairColor).lerp(new T.Color(skinColor), 0.6).getHex(), { roughness: 0.9 }), 0, -0.065, 0.03).scale.set(1.12, 1, 1.0);
+    }
+    if (beardStyle === 'Sideburns' || full) for (const side of [-1, 1]) add(head, new T.BoxGeometry(0.02, 0.09, 0.03), hairMat, side * 0.092, -0.05, 0.05);
+    if (full) {
+      const len = { Short: 0.12, Full: 0.2, Long: 0.38, Braided: 0.3, Forked: 0.3 }[beardStyle];
+      const beard = add(head, new T.ConeGeometry(0.09, len, 20, 1), hairMat, 0, -0.1 - len * 0.4, 0.06);
+      beard.rotation.x = Math.PI;
+      if (beardStyle === 'Forked') {
+        beard.visible = false;
+        for (const side of [-1, 1]) add(head, new T.ConeGeometry(0.05, len, 12), hairMat, side * 0.035, -0.1 - len * 0.4, 0.07).rotation.set(Math.PI, 0, side * -0.18);
+      }
+      if (beardStyle === 'Braided') {
+        for (let i = 0; i < 5; i++) {
+          const st = add(head, new T.CylinderGeometry(0.008, 0.004, 0.22 - Math.abs(i - 2) * 0.03, 6), hairMat, (i - 2) * 0.025, -0.2, 0.11 - Math.abs(i - 2) * 0.01);
+          st.rotation.z = (i - 2) * 0.05;
+        }
+        add(head, new T.CylinderGeometry(0.012, 0.012, 0.06, 8), gold(), 0, -0.3, 0.06);
+        add(head, new T.TorusGeometry(0.04, 0.012, 8, 14), hairMat, 0, -0.065, 0.1).rotation.z = Math.PI / 2;
+      }
+    }
+    if (beardStyle === 'Goatee') {
+      const g2 = add(head, new T.ConeGeometry(0.03, 0.09, 12), hairMat, 0, -0.14, 0.09);
+      g2.rotation.x = Math.PI;
+    }
+    if (beardStyle !== 'Stubble' && beardStyle !== 'Sideburns') {
+      mouthPart(0.02, -0.045, 0.1, 3, 0.6, 0.8);                                                                                        // moustache
+      for (const side of [-1, 1]) add(head, new T.ConeGeometry(0.008, beardStyle === 'Moustache' ? 0.08 : 0.05, 6), hairMat, side * 0.04, -0.05, 0.095).rotation.z = side * 1.3;
+    }
+  }
+
+  // ---- tattoos and piercings -----------------------------------------------------------------------------
+  headPart = 'mark';
+  const ink = mat(null, 0x1f3a5a, { roughness: 0.6 });
+  const paint = mat(null, 0xa82a2a, { roughness: 0.7 });
+  const inkLine = (x, y, z, sx, sy, rz, m = ink) => { const b = add(head, new T.BoxGeometry(sx, sy, 0.004), m, x, y, z); b.rotation.z = rz; return b; };
+  const tattoo = ap?.tattoo ?? 'None';
+  if (tattoo === 'Tribal stripes') {
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) inkLine(side * 0.07, -0.03 - i * 0.012, 0.082 - i * 0.004, 0.03, 0.005, side * 0.4);
+  } else if (tattoo === 'Cheek spiral') {
+    const sp = add(head, new T.TorusGeometry(0.014, 0.0028, 6, 16), ink, 0.068, -0.03, 0.087); sp.rotation.y = 0.5;
+    add(head, new T.TorusGeometry(0.007, 0.0028, 6, 12), ink, 0.068, -0.03, 0.087).rotation.y = 0.5;
+  } else if (tattoo === 'Brow rune') {
+    inkLine(0, 0.075, 0.103, 0.03, 0.004, 0); inkLine(0, 0.075, 0.103, 0.004, 0.03, 0); inkLine(0, 0.075, 0.103, 0.02, 0.004, 0.8); inkLine(0, 0.075, 0.103, 0.02, 0.004, -0.8);
+  } else if (tattoo === 'Neck vine') {
+    for (let i = 0; i < 3; i++) add(body, new T.TorusGeometry(0.052 * w + i * 0.002, 0.004, 5, 18), mat(null, 0x2a6a3a, { roughness: 0.6 }), 0, 1.545 + i * 0.022, 0).rotation.x = Math.PI / 2;
+  } else if (tattoo === 'War paint') {
+    for (const side of [-1, 1]) inkLine(side * 0.04, -0.005, 0.099, 0.04, 0.012, 0, paint);
+    inkLine(0, 0.002, 0.108, 0.012, 0.03, 0, paint);
+  } else if (tattoo === 'Arcane rune' || tattoo === 'Holy sign' || tattoo === 'Forehead mark' || tattoo === 'Woad leaves') {
+    const col = tattoo === 'Holy sign' ? mat(null, 0xd4af37, { roughness: 0.4 }) : tattoo === 'Woad leaves' ? mat(null, 0x2a6aa0) : ink;
+    if (tattoo === 'Forehead mark') add(head, new T.CircleGeometry(0.009, 14), paint, 0, 0.075, 0.104);
+    else if (tattoo === 'Holy sign') { inkLine(0, 0.075, 0.103, 0.006, 0.034, 0, col); inkLine(0, 0.08, 0.103, 0.024, 0.006, 0, col); }
+    else if (tattoo === 'Woad leaves') for (const side of [-1, 1]) for (let i = 0; i < 3; i++) inkLine(side * (0.066 + i * 0.004), -0.01 - i * 0.015, 0.083, 0.018, 0.007, side * (0.6 + i * 0.3), col);
+    else { add(head, new T.TorusGeometry(0.014, 0.0028, 6, 16), col, 0, 0.078, 0.103); inkLine(0, 0.078, 0.104, 0.024, 0.003, 0.8, col); inkLine(0, 0.078, 0.104, 0.024, 0.003, -0.8, col); }
+  }
+  const pierce = new Set(ap?.piercings ?? []);
+  const metal = gold();
+  for (const side of [-1, 1]) {
+    const ex = race.ears ? side * 0.102 : side * 0.092;
+    if (pierce.has('Ear stud')) add(head, new T.SphereGeometry(0.006, 8, 6), metal, ex, -0.012, 0.006);
+    if (pierce.has('Ear hoop')) add(head, new T.TorusGeometry(0.014, 0.0026, 6, 14), metal, ex, -0.03, 0.004).rotation.y = Math.PI / 2;
+    if (pierce.has('Ear cuff')) { add(head, new T.TorusGeometry(0.012, 0.0028, 6, 14), steel(), ex, 0.04, 0).rotation.y = Math.PI / 2; add(head, new T.SphereGeometry(0.005, 8, 6), metal, ex, 0.052, 0); }
+    if (pierce.has('Lip ring') && side === 1) add(head, new T.TorusGeometry(0.007, 0.002, 6, 12), metal, 0.014, -0.082, 0.098);
+    if (pierce.has('Eyebrow ring') && side === 1) add(head, new T.TorusGeometry(0.006, 0.002, 6, 12), metal, 0.045, 0.02, 0.1);
+    if (pierce.has('Tusk ring') && race.tusks) add(head, new T.TorusGeometry(0.008, 0.002, 6, 12), metal, side * 0.032, -0.078, 0.1).rotation.y = Math.PI / 2;
+  }
+  if (pierce.has('Nose ring')) add(head, new T.TorusGeometry(0.01, 0.002, 6, 12), metal, 0.014, -0.03, 0.106);
+
+  if (tattoo === 'Skull mark') {
+    add(head, new T.SphereGeometry(0.011, 10, 8), mat(null, 0xe8e4d8), 0.066, -0.028, 0.086).scale.set(1, 1.1, 0.4);
+    for (const s of [-1, 1]) add(head, new T.CircleGeometry(0.0025, 6), mat(null, 0x050505), 0.066 + s * 0.004, -0.026, 0.0905);
+    inkLine(0.066, -0.037, 0.0905, 0.008, 0.002, 0, mat(null, 0x050505));
+  } else if (tattoo === 'Scar') {
+    inkLine(-0.045, 0.03, 0.1, 0.002, 0.06, 0.25, mat(null, 0xb07070, { roughness: 0.9 }));
+    for (let i = 0; i < 3; i++) inkLine(-0.045 + (i - 1) * 0.0045 - 0.004, 0.03 + (i - 1) * 0.018, 0.1005, 0.012, 0.0014, 0.25 + Math.PI / 2, mat(null, 0xc89090, { roughness: 0.9 }));
+  } else if (tattoo === 'Mask paint') {
+    const black = mat(null, 0x0c0c10, { roughness: 0.8 });
+    inkLine(0, 0.022, 0.1, 0.108, 0.026, 0, black);
+  }
+
+  headPart = 'skin';
+
+  // ---- demeanor: class temperament made visible (holy, evil, sneaky, smart) ------------------------------
+  const demeanor = ap?.demeanor ?? 'Plain';
+  const glow = (hex) => new T.MeshBasicMaterial({ color: hex });
+  if (demeanor === 'Holy') {
+    headPart = 'hat';
+    add(head, new T.TorusGeometry(0.11, 0.006, 8, 36), glow(0xffe58a), 0, 0.2, -0.01).rotation.x = Math.PI / 2;
+    const halo = add(head, new T.CircleGeometry(0.115, 32), new T.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.25, side: T.DoubleSide }), 0, 0.2, -0.01);
+    halo.rotation.x = -Math.PI / 2;
+    headPart = 'skin';
+    for (const side of [-1, 1]) add(head, new T.BoxGeometry(0.036, 0.005, 0.01), hairMat, side * 0.042, 0.058, 0.095).rotation.z = side * 0.12;   // serene, lifted brows
+  } else if (demeanor === 'Evil') {
+    for (const side of [-1, 1]) {
+      add(head, new T.SphereGeometry(0.0085, 10, 8), glow(0xff2a10), side * 0.04, 0.02, 0.1035).scale.set(1, 0.8, 0.5);
+      add(head, new T.BoxGeometry(0.04, 0.009, 0.012), mat(null, 0x0c0808), side * 0.042, 0.05, 0.097).rotation.z = side * 0.5;                    // angry brows
+    }
+    add(head, new T.BoxGeometry(0.026, 0.0035, 0.005), mat(null, 0x2a0808), 0.0, -0.0655, 0.1055).rotation.z = 0.0;
+    add(head, new T.BoxGeometry(0.008, 0.012, 0.006), mat(null, 0xeeeedd), 0.009, -0.07, 0.1035);                                                  // fang
+  } else if (demeanor === 'Sneaky') {
+    for (const side of [-1, 1]) {
+      add(head, new T.BoxGeometry(0.034, 0.012, 0.008), shadow, side * 0.04, 0.03, 0.1005).rotation.z = side * -0.12;                              // heavy half-lids
+      add(head, new T.BoxGeometry(0.036, 0.006, 0.012), hairMat, side * 0.042, 0.046, 0.095).rotation.z = side * 0.25;                              // one-sided scheming brows
+    }
+    add(head, new T.BoxGeometry(0.014, 0.004, 0.006), mat(null, 0x6a2a2a), 0.017, -0.063, 0.103).rotation.z = 0.5;                                  // smirk
+  } else if (demeanor === 'Smart') {
+    const rim = mat(null, 0x2a2a30, { metalness: 0.7, roughness: 0.3 });
+    for (const side of [-1, 1]) {
+      add(head, new T.TorusGeometry(0.024, 0.0023, 6, 20), rim, side * 0.04, 0.02, 0.108);
+      add(head, new T.CircleGeometry(0.0235, 18), new T.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.18 }), side * 0.04, 0.02, 0.1085);
+      add(head, new T.BoxGeometry(0.003, 0.003, 0.1), rim, side * 0.066, 0.02, 0.058);                                                              // temple arm
+    }
+    add(head, new T.BoxGeometry(0.018, 0.003, 0.003), rim, 0, 0.026, 0.109);                                                                        // bridge
+    for (const side of [-1, 1]) add(head, new T.BoxGeometry(0.036, 0.005, 0.01), hairMat, side * 0.042, 0.062, 0.095).rotation.z = side * -0.05;     // high, thoughtful brows
   }
 
   // ---- back/belt gear and class extras -----------------------------------------------------------------
@@ -376,7 +809,17 @@ export function buildFigure(T, info, index) {
     leftArm.elbow.add(shield);
   }
 
-  fig.scale.setScalar(race.height);
-  fig.userData = { legs, arms, body, armed: wKind === 'staff' || wKind === 'spear' || wKind === 'bow', weaponArm: rightArm, weaponKind: wKind };
+  fig.scale.setScalar(race.height * (info.heightScale ?? 1));
+  attachRealHead(T, head, {
+    female, raceName: info.race, face: ap?.face, demeanor: ap?.demeanor, widthScale: info.widthScale ?? 1, seed,
+    skinColor, hairColor, eyeColor: EYE_COLORS[ap?.eyes], style, bald, covered, helmed, beard: beardStyle,
+    neckBits: [...neckBits, ...trapBits]
+  });
+  attachRealBody(T, {
+    female, raceName: info.race, raceWidth: race.width, widthScale: info.widthScale ?? 1, skinColor,
+    body, legs, arms, proc, mats: { torso: torsoMat, sleeve: sleeveMat, pants }, belt: { belt, buckle, pouches, waistR },
+    debug: !!globalThis.__bodyDebug
+  });
+  fig.userData = { legs, arms, body, head, armed: wKind === 'staff' || wKind === 'spear' || wKind === 'bow', weaponArm: rightArm, weaponKind: wKind };
   return fig;
 }
