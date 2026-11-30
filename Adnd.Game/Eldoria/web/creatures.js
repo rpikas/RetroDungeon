@@ -1,4 +1,6 @@
 import { buildFigure } from './figure.js';
+import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp } from './beasts.js';
+import { attachModel } from './animals.js';
 
 // Procedural creatures for outdoor encounters. Every creature faces +z, stands on y = 0 and returns a Group
 // whose userData.tick(seconds) plays a small idle animation.
@@ -22,15 +24,23 @@ function figureInfo(name, spec) {
     eq.head = pick(['Helm', '', '', '', 'Leather Cap']);
     eq.shield = spec.weapon !== 'halberd' && spec.weapon !== 'spear' ? Math.random() < 0.55 : false;
   }
+  const dwarf = race === 'Dwarf';
+  if (dwarf) {
+    eq.body = pick(['Plate Mail', 'Chain Mail', 'Chain Mail', 'Studded Leather', 'Banded Mail']);
+    eq.head = pick(['Helm', 'Helm', 'Helm', '']);
+    eq.shield = Math.random() < 0.6;
+    eq.mainHand = pick(['Axe', 'Axe', 'Mace', 'Sword', 'Flail']);
+  }
   return {
     name: name + Math.floor(Math.random() * 1000), class: cls, race, gender: Math.random() < 0.15 && race === 'Human' ? 'Female' : 'Male',
     equipment: eq, heightScale: 0.97 + Math.random() * 0.08, widthScale: 0.95 + Math.random() * 0.1,
     appearance: {
-      skin: hob ? pick(['Natural', 'Tanned', 'Light', 'Dark']) : 'Natural', hairColor: hob ? pick(['Black', 'Black', 'Dark brown', 'Red']) : pick(['Black', 'Dark brown', 'Brown', 'Auburn', 'Grey', 'Blond']), hairStyle: monster ? pick(['Bald', 'Mohawk', 'Wild', 'Short']) : pick(['Short', 'Ponytail', 'Long', 'Shaved']),
-      beard: race === 'Dwarf' ? 'Braided' : monster ? 'None' : pick(['None', 'None', 'Stubble', 'Full']),
+      skin: hob ? pick(['Natural', 'Tanned', 'Light', 'Dark']) : 'Natural', hairColor: hob ? pick(['Black', 'Black', 'Dark brown', 'Red']) : dwarf ? pick(['Red', 'Auburn', 'Black', 'Dark brown', 'Grey', 'Blond']) : pick(['Black', 'Dark brown', 'Brown', 'Auburn', 'Grey', 'Blond']), hairStyle: monster ? pick(['Bald', 'Mohawk', 'Wild', 'Short']) : pick(['Short', 'Ponytail', 'Long', 'Shaved']),
+      armorColor: dwarf ? pick(['Grey', 'Grey', 'Brown', 'Navy', 'Forest']) : undefined,
+      beard: dwarf ? pick(['Braided', 'Long', 'Full', 'Forked', 'Short']) : monster ? 'None' : pick(['None', 'None', 'Stubble', 'Full']),
       face: pick(['Narrow', 'Broad', 'Angular', 'Natural']), demeanor: monster || has(n, 'bandit', 'brigand', 'thief', 'berserker') ? 'Evil' : 'Plain',
       eyes: monster ? 'Amber' : pick(['Brown', 'Blue', 'Green', 'Grey', 'Hazel']),
-      clothColor: hob ? pick(['Crimson', 'Red', 'Black', 'Brown', 'Orange', 'Purple']) : pick(['Brown', 'Grey', 'Forest', 'Crimson', 'Black', 'Navy']), armorColor: undefined
+      clothColor: hob ? pick(['Crimson', 'Red', 'Black', 'Brown', 'Orange', 'Purple']) : pick(['Brown', 'Grey', 'Forest', 'Crimson', 'Black', 'Navy'])
     }
   };
 }
@@ -65,9 +75,10 @@ export function createCreature(THREE, name) {
   const group = ({
     dragon: buildDragon, quad: buildQuadruped, horse: buildHorse, bird: buildQuadruped, humanoid: buildHumanoid, undead: buildHumanoid,
     insect: buildInsect, spider: buildInsect, serpent: buildSerpent, beholder: buildBeholder, blob: buildBlob,
+    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp,
   }[spec.kind])(ctx);
   // Flyers hover well above the ground and bob gently; main.js lifts the whole creature by userData.flyHeight.
-  const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1 }[spec.kind];
+  const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1, wasp: 1.3 }[spec.kind];
   if (hover !== undefined) {
     const inner = new THREE.Group();
     while (group.children.length) inner.add(group.children[0]);
@@ -100,6 +111,7 @@ export function createCreature(THREE, name) {
   });
   group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   if (hover !== undefined) group.userData.flyHeight = hover + group.scale.y * (spec.kind === 'dragon' ? 1.6 : 0.8);
+  attachModel(THREE, group, String(name ?? ''), spec);
   return group;
 }
 
@@ -116,7 +128,14 @@ function classify(rawName) {
   if (has(n, 'griffon', 'gryphon', 'hippogriff', 'pegasus')) return { kind: 'bird', color: 0xb08a4a, size: 1.2, tex: 'fur', wings: true, beak: true, mane: false, tail: 'lion' };
   if (has(n, 'eagle', 'hawk', 'harpy', 'vulture', 'bird') || /\b(owls?|rocs?)\b/.test(n)) return { kind: 'bird', color: 0x6a5238, size: 0.8, tex: 'fur', wings: true, beak: true, bipedBird: true };
   if (has(n, 'spider', 'tarantula')) return { kind: 'spider', color: 0x2a2224, size: 0.9, tex: 'skin', legs: 8 };
-  if (/\bants?\b/.test(n) || has(n, 'beetle', 'scorpion', 'centipede', 'wasp', 'insect', 'mantis') || /\b(bees?|fly|flies)\b/.test(n)) {
+  if (has(n, 'beetle')) {
+    const v = has(n, 'stag') ? 'stag' : has(n, 'rhino', 'horn') ? 'rhino' : has(n, 'fire') ? 'fire' : 'giant';
+    return { kind: 'beetle', beetle: v, color: { stag: 0x3a2214, rhino: 0x2a2018, fire: 0x6a2a18, giant: 0x1f3a2a }[v], size: has(n, 'giant', 'huge') ? 1.2 : 1, tex: 'skin' };
+  }
+  if (has(n, 'scorpion')) return { kind: 'scorpion', color: has(n, 'giant', 'huge') ? 0x7a5a24 : 0x8a6a2a, size: 1.1, tex: 'skin' };
+  if (has(n, 'centipede')) return { kind: 'centipede', color: 0x8a3a1c, size: 1, tex: 'skin' };
+  if (has(n, 'wasp', 'hornet') || /\bbees?\b/.test(n)) return { kind: 'wasp', wasp: /\bbees?\b/.test(n) ? 'bee' : 'wasp', color: 0xe8c820, size: 0.9, tex: 'skin' };
+  if (/\bants?\b/.test(n) || has(n, 'insect', 'mantis') || /\b(fly|flies)\b/.test(n)) {
     return { kind: 'insect', color: /\bants?\b/.test(n) ? 0x3a1c12 : 0x2f3a22, size: 0.9, tex: 'skin', legs: 6 };
   }
   if (has(n, 'snake', 'serpent', 'worm', 'eel', 'naga', 'asp', 'viper', 'cobra', 'python', 'hydra')) return { kind: 'serpent', color: has(n, 'green') ? 0x3a7a3a : 0x6a5a2a, size: 1.1, tex: 'scale' };
@@ -127,7 +146,10 @@ function classify(rawName) {
   if (has(n, 'wolf', 'worg', 'jackal', 'hyena') || /\b(dogs?|foxe?s?)\b/.test(n)) return { kind: 'quad', color: has(n, 'worg') ? 0x3a3530 : has(n, 'dire') ? 0x4a4440 : 0x80796f, size: has(n, 'worg', 'dire') ? 1.3 : 1, tex: 'fur', len: 1.3, h: 0.7, r: 0.38, headR: 0.27, snout: 0.45, ears: 'point', tail: 'bush', fangs: true };
   if (/\bbears?\b/.test(n)) return { kind: 'quad', color: has(n, 'black') ? 0x24201c : has(n, 'polar', 'white', 'cave') ? 0xe0dcd0 : 0x5e3d24, size: has(n, 'cave') ? 1.5 : 1.25, tex: 'fur', len: 1.5, h: 0.75, r: 0.62, headR: 0.36, snout: 0.3, ears: 'round', tail: 'stub', fangs: true, hump: true };
   if (has(n, 'boar', 'pig', 'warthog')) return { kind: 'quad', color: 0x3c2a20, size: 1, tex: 'fur', len: 1.3, h: 0.55, r: 0.5, headR: 0.3, snout: 0.4, ears: 'point', tail: 'stub', tusks: true, hump: true };
-  if (has(n, 'lion', 'tiger', 'panther', 'leopard', 'lynx', 'cougar', 'puma') || /\bcats?\b/.test(n)) return { kind: 'quad', color: has(n, 'panther') ? 0x1c1c22 : has(n, 'tiger') ? 0xc8782a : 0xc19a55, size: 1.1, tex: 'fur', len: 1.5, h: 0.65, r: 0.38, headR: 0.3, snout: 0.2, ears: 'round', tail: 'long', fangs: true, mane: has(n, 'lion'), stripes: has(n, 'tiger') };
+  if (has(n, 'lion', 'tiger', 'panther', 'leopard', 'lynx', 'cougar', 'puma') || /\bcats?\b/.test(n)) {
+    const cat = has(n, 'lion') ? 'lion' : has(n, 'tiger') ? 'tiger' : has(n, 'panther') ? 'panther' : has(n, 'leopard') ? 'leopard' : has(n, 'lynx') ? 'lynx' : 'cat';
+    return { kind: 'cat', cat, color: { lion: 0xc19a55, tiger: 0xc8782a, panther: 0x1c1c22, leopard: 0xd2a050, lynx: 0xb09a78 }[cat] ?? 0xb08a50, size: cat === 'lynx' ? 0.9 : 1.1, tex: 'fur' };
+  }
   if (has(n, 'horse', 'pony', 'unicorn', 'steed', 'warhorse', 'stallion', 'mare')) {
     const white = has(n, 'unicorn', 'white');
     return { kind: 'horse', color: white ? 0xeeeae0 : has(n, 'black') ? 0x1c1814 : has(n, 'war', 'heavy', 'draft') ? 0x4a3020 : has(n, 'wild') ? 0x8a5a30 : 0x6e4426, mane: white ? 0xd8d4c8 : 0x1c1208, size: has(n, 'pony') ? 0.75 : has(n, 'war', 'heavy', 'draft') ? 1.15 : 1, tex: 'skin', unicorn: has(n, 'unicorn') };

@@ -33,11 +33,17 @@ public class Party
     // Continual Light: the party sees two steps further until dispelled or until it enters magical darkness.
     public bool ContinualLightActive { get; set; } = false;
 
+    // Fly spell: seconds of flight left in Eldoria.
+    public double FlySecondsRemaining { get; set; } = 0;
+
     /// <summary>Stores what a Light, Continual Light or Dispel Magic cast outside combat did to the party's light.</summary>
     public void ApplyLightSpellResult(Adnd.Core.Spells.Casting.SpellCastResult result)
     {
         if (result.LightSteps > 0)
             LightStepsRemaining = Math.Max(LightStepsRemaining, result.LightSteps);
+
+        if (result.FlyTurns > 0)
+            FlySecondsRemaining = Math.Max(FlySecondsRemaining, result.FlyTurns * Adnd.Core.Spells.Casting.Handlers.FlyHandler.SecondsPerTurn);
 
         if (result.ContinualLight)
             ContinualLightActive = true;

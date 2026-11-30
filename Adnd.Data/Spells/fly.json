@@ -1,0 +1,13 @@
+{
+  "Id": "fly",
+  "Name": "Fly",
+  "Class": "MagicUser",
+  "Level": 3,
+  "Description": "Effect\n\nThe spell allows the whole party to fly at a movement rate of 12\".\n\nThe flyer can:\n\nMove in any direction.\nClimb or descend.\nHover.\nRemain airborne as long as the duration lasts.\n\nManeuverability\n\nAscending costs extra movement.\nDescending increases speed.\nDiving can become very fast.\n\nDuration\n\n1d6 turns + 1 turn per caster level.\n\nWhen it ends in mid-air the party falls: 1d6 damage per 3 meters, max 20d6.",
+  "RangeType": "Self",
+  "Targeting": "Single",
+  "TargetingScope": "SingleTarget",
+  "CastContext": "Exploration",
+  "EffectType": "Heal",
+  "EffectDescription": "The whole party flies in Eldoria for 1d6 turns + 1 turn per caster level. A fall deals 1d6 per 3 meters, max 20d6."
+}

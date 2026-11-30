@@ -9,6 +9,9 @@
   #hud { position: absolute; left: 12px; top: 12px; padding: 8px 12px; background: rgba(20, 14, 6, 0.65);
          border: 1px solid #8a7340; border-radius: 4px; font-size: 14px; line-height: 1.5; min-width: 220px; }
   #hud h1 { margin: 0 0 4px; font-size: 18px; letter-spacing: 2px; color: #e8cf86; }
+  .ptable { border-collapse: collapse; font-size: 13px; line-height: 1.35; }
+  .ptable th { text-align: left; color: #e8cf86; font-weight: normal; border-bottom: 1px solid #8a7340; padding: 0 8px 1px 0; }
+  .ptable td { padding: 0 8px 0 0; white-space: nowrap; }
   #log { position: absolute; left: 12px; bottom: 12px; width: 420px; max-height: 40%; overflow-y: auto; padding: 6px 10px;
          background: rgba(20, 14, 6, 0.7); border: 1px solid #8a7340; border-radius: 4px; font: 12px/1.4 Consolas, monospace; }
   #help { position: absolute; right: 12px; bottom: 12px; padding: 6px 10px; background: rgba(20, 14, 6, 0.55);
@@ -18,11 +21,12 @@
     background: rgba(24, 16, 6, 0.92); border: 2px solid #c9a24a; color: #f0e0b0; font: 18px Georgia, serif; text-align: center; z-index: 20; }
   #enterPrompt button { margin: 14px 8px 0; padding: 6px 18px; font: 16px Georgia, serif; background: #4a3416; color: #f0e0b0; border: 1px solid #c9a24a; cursor: pointer; }
   #enterPrompt button:hover { background: #6a4a20; }
-  #flyBox { display: none; position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 18px 28px;
+  #flyBox, #stableBox { display: none; position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 18px 28px;
     background: rgba(24, 16, 6, 0.92); border: 2px solid #c9a24a; color: #f0e0b0; font: 18px Georgia, serif; text-align: center; z-index: 21; }
-  #flyBox button { display: block; width: 100%; margin: 8px 0 0; padding: 6px 18px; font: 16px Georgia, serif; background: #4a3416; color: #f0e0b0; border: 1px solid #c9a24a; cursor: pointer; }
-  #flyBox button:hover { background: #6a4a20; }
-  #flyInfo { font-size: 15px; margin-top: 6px; }
+  #flyBox button, #stableBox button { display: block; width: 100%; margin: 8px 0 0; padding: 6px 18px; font: 16px Georgia, serif; background: #4a3416; color: #f0e0b0; border: 1px solid #c9a24a; cursor: pointer; }
+  #flyBox button:hover, #stableBox button:hover { background: #6a4a20; }
+  #stableBox button:disabled { opacity: 0.5; cursor: default; background: #4a3416; }
+  #flyInfo, #stableInfo { font-size: 15px; margin-top: 6px; }
   #minimap, #dungeonmap { position: absolute; right: 12px; bottom: 12px; width: 320px; height: 320px; border: 2px solid #8a7340;
              border-radius: 4px; background: rgba(20, 14, 6, 0.7); box-shadow: 0 0 8px rgba(0, 0, 0, 0.6); }
   #worldmap, #dungeonbig { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 92vw; max-height: 92vh;
@@ -32,10 +36,61 @@
   #fxbar button { background: #3a2c12; color: #f0e6c8; border: 1px solid #8a7340; border-radius: 3px; padding: 3px 10px; cursor: pointer; font: inherit; }
   #fxbar button:hover { background: #55411a; }
   #fxbar.idle { opacity: 0.55; }
+  #camp { display: none; position: fixed; inset: 0; z-index: 30; align-items: center; justify-content: center;
+          background: radial-gradient(ellipse at center, rgba(10, 8, 16, 0.55), rgba(4, 3, 8, 0.85)); backdrop-filter: blur(3px);
+          font-family: 'Segoe UI', system-ui, sans-serif; }
+  #camp .card { width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; padding: 22px 26px 24px; border-radius: 14px; color: #ece4d0;
+          background: linear-gradient(160deg, #241c2c 0%, #17131d 55%, #1d1612 100%); border: 1px solid #6a5530;
+          box-shadow: 0 0 0 1px #0008, 0 18px 60px #000c, inset 0 0 40px #0006, 0 0 0 4px #17131d, 0 0 0 5px #8a7340; }
+  #camp .head { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #5a4a2c; }
+  #camp .title { font: 700 26px/1 Georgia, 'Palatino Linotype', serif; letter-spacing: 6px; text-transform: uppercase; color: #e8c66a; text-shadow: 0 2px 8px #000a; }
+  #camp .sub { margin-top: 5px; font-size: 12px; letter-spacing: 1px; color: #a89a7c; }
+  #camp .members { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  #camp .mcard { position: relative; display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; cursor: pointer;
+          background: #ffffff0a; border: 1px solid #ffffff14; transition: background .15s, border-color .15s, transform .15s; }
+  #camp .mcard:hover { background: #ffffff14; }
+  #camp .mcard.sel, #camp .mcard.picked { border-color: #e8c66a; background: #e8c66a1c; box-shadow: 0 0 14px #e8c66a33; }
+  #camp .mcard.down { opacity: .55; }
+  #camp .portrait { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 20px Georgia, serif; color: #fff;
+          background: radial-gradient(circle at 35% 30%, hsl(var(--h) 55% 48%), hsl(var(--h) 55% 22%)); border: 2px solid #e8c66a99; }
+  #camp .minfo { flex: 1; min-width: 0; }
+  #camp .mname { font: 600 15px Georgia, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #camp .mnum { display: inline-block; width: 16px; margin-right: 6px; color: #e8c66a; font-size: 12px; opacity: .8; }
+  #camp .msub { font-size: 11.5px; color: #a89a7c; margin: 2px 0 6px; }
+  #camp .msub em { color: #e07a6a; font-style: normal; }
+  #camp .hp { position: relative; height: 14px; border-radius: 7px; background: #0007; overflow: hidden; border: 1px solid #ffffff18; }
+  #camp .hpfill { height: 100%; transition: width .3s; }
+  #camp .hp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+  #camp .badge { position: absolute; top: -8px; right: -6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+          background: #e8c66a; color: #231a08; font-weight: 700; font-size: 13px; box-shadow: 0 2px 6px #000a; }
+  #camp .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  #camp button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 8px; cursor: pointer; font: 600 13.5px 'Segoe UI', sans-serif;
+          color: #ece4d0; background: #ffffff10; border: 1px solid #ffffff22; transition: background .15s, transform .1s; }
+  #camp button:hover:not(:disabled) { background: #ffffff1e; transform: translateY(-1px); }
+  #camp button:disabled { opacity: .4; cursor: default; }
+  #camp button.primary { background: linear-gradient(#b8892f, #8a621c); border-color: #e8c66a; color: #fff6dc; }
+  #camp button.primary:hover:not(:disabled) { background: linear-gradient(#cc9a38, #9a6e20); }
+  #camp button.ghost { background: transparent; color: #a89a7c; }
+  #camp button.on { background: #e8c66a33; border-color: #e8c66a; }
+  #camp kbd { font: 600 10.5px Consolas, monospace; padding: 1px 5px; border-radius: 4px; background: #0006; border: 1px solid #ffffff2a; color: #e8c66a; }
+  #camp .panel { padding: 16px; border-radius: 10px; background: #0003; border: 1px solid #ffffff12; text-align: center; }
+  #camp h3 { margin: 0 0 12px; font: 600 16px Georgia, serif; letter-spacing: 1px; color: #e8c66a; }
+  #camp .stepper { display: flex; justify-content: center; align-items: center; gap: 22px; }
+  #camp .stepper button { width: 40px; height: 40px; justify-content: center; font-size: 22px; padding: 0; border-radius: 50%; }
+  #camp .big { min-width: 130px; } #camp .big span { font: 700 46px/1 Georgia, serif; color: #fff2cf; } #camp .big small { display: block; font-size: 12px; color: #a89a7c; margin-top: 2px; }
+  #camp input[type=range] { width: 80%; margin: 14px 0 8px; accent-color: #e8c66a; }
+  #camp .presets { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  #camp .presets button { padding: 5px 12px; }
+  #camp .hint { margin: 10px 0 14px; font-size: 12.5px; line-height: 1.55; color: #c8bca0; } #camp .hint b { color: #e8c66a; }
+  #restBar { display: none; position: fixed; left: 50%; bottom: 8%; transform: translateX(-50%); z-index: 29; min-width: 340px; padding: 12px 18px; border-radius: 12px;
+          background: rgba(20, 15, 26, .82); border: 1px solid #8a7340; color: #ece4d0; font: 14px 'Segoe UI', sans-serif; text-align: center; box-shadow: 0 8px 30px #000a; }
+  #restBar .rtrack { height: 8px; margin: 8px 0 10px; border-radius: 4px; background: #0008; overflow: hidden; }
+  #restBar .rtrack div { height: 100%; background: linear-gradient(90deg, #b8892f, #ff9a3a); }
+  #restBar button { padding: 4px 14px; border-radius: 6px; cursor: pointer; color: #ece4d0; background: #ffffff10; border: 1px solid #ffffff2a; font: inherit; }
 </style>
 </head>
 <body>
-<div id="hud"><h1>ELDORIA</h1><div id="party"></div><div id="pos"></div></div>
+  <div id="hud"><h1>ELDORIA</h1><div id="clock"></div><div id="party"></div><div id="pos"></div></div>
 <div id="log"></div>
 <div id="fxbar" class="idle">Battle simulation
   <button id="fxSlow" title="Slower ( [ )">&#9664;&#9664; Slower</button>
@@ -44,10 +99,11 @@
   <button id="fxSkip" title="Skip ( Space )">Skip &#9197;</button>
   <button id="fxToggle" title="Show or hide the simulation ( V )">Show: on</button>
 </div>
-<div id="help">W/A/S/D move &middot; Shift run &middot; drag mouse to look &middot; wheel zoom &middot; C camp &middot; M world map &middot; Dragonfly roosts: step on one to fly (10 gp each) &middot; Underground: F search for secret doors &middot; +/- or wheel over a map to zoom &middot; Esc leave Eldoria</div>
+<div id="help">W/A/S/D move<br>Shift run<br>drag mouse to look<br>wheel zoom<br>C camp (rest, equip, reorder)<br>H mount/dismount horses<br>Fly spell: Space climb, X / Ctrl descend, W/A/S/D fly<br>M world map<br>Dragonfly roosts: step on one to fly (10 gp each)<br>Stables beside the roosts: horses 10 gp each<br>Underground: F search for secret doors<br>+/- or wheel over a map to zoom<br>Esc leave Eldoria</div>
 <script type="module" src="./panels.js"></script>
 <script type="module" src="./main.js"></script>
 <div id="flyBox"><div id="flyTitle"></div><div id="flyInfo"></div><div id="flyDest"></div><button id="flyNo">No thanks (N)</button></div>
+<div id="stableBox"><div id="stableTitle"></div><div id="stableInfo"></div><div id="stableList"></div><button id="stableNo">Leave (N)</button></div>
 <div id="enterPrompt"><div id="enterName"></div><button id="enterYes">Enter (Y)</button><button id="enterNo">Not now (N)</button></div>
 </body>
 </html>

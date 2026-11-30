@@ -94,19 +94,30 @@ export function createCity(T, scene, world) {
   // ---- walls, towers, gate ------------------------------------------------------------------------------
   const wallH = 10, wallT = 4, wc = CITY.wall - wallT / 2;
   const merlons = [];
-  const wall = (cx, cz, w, d) => {
+  // The walkway on top of each wall: a stone lid on the inner three units of the wall; the battlements stand on the
+  // outer unit. Guards patrol along `walkway` entries (a line from [x0, z0] to [x1, z1] at height WALK_Y).
+  const WALK_Y = H + wallH + 0.25;
+  const walkway = [];
+  const stairReserved = [];
+  // (ox, oz) is the outward direction; [a0, a1] is the stretch (along the wall) that gets a walkable lid.
+  const wall = (cx, cz, w, d, ox, oz, a0, a1) => {
     const m = box(group, w, wallH, d, stoneM(0xb4ac9c, Math.max(w, d) / 10), cx, H + wallH / 2, cz);
     m.receiveShadow = true;
     rect(cx, cz, w, d);
-    if (w >= d) for (let x = cx - w / 2 + 1.5; x < cx + w / 2; x += 3.2) merlons.push([x, cz, 1.7, d + 0.5]);
-    else for (let z = cz - d / 2 + 1.5; z < cz + d / 2; z += 3.2) merlons.push([cx, z, w + 0.5, 1.7]);
+    const along = w >= d;
+    const lidX = along ? (a0 + a1) / 2 : cx - ox * 0.5, lidZ = along ? cz - oz * 0.5 : (a0 + a1) / 2;
+    const lid = box(group, along ? a1 - a0 : 3, 0.25, along ? 3 : a1 - a0, stoneM(0xc4bcac, 4), lidX, H + wallH + 0.125, lidZ);
+    lid.receiveShadow = true;
+    walkway.push(along ? { x0: a0, z0: lidZ, x1: a1, z1: lidZ } : { x0: lidX, z0: a0, x1: lidX, z1: a1 });
+    if (along) for (let x = cx - w / 2 + 1.5; x < cx + w / 2; x += 3.2) merlons.push([x, cz + oz * (d / 2 - 0.5), 1.7, 1]);
+    else for (let z = cz - d / 2 + 1.5; z < cz + d / 2; z += 3.2) merlons.push([cx + ox * (w / 2 - 0.5), z, 1, 1.7]);
   };
   const gateL = -CITY.gateHalf, gateR = CITY.gateHalf, edge = CITY.wall + 2;
-  wall(0, -wc, edge * 2, wallT);
-  wall(-wc, 0, wallT, edge * 2);
-  wall(wc, 0, wallT, edge * 2);
-  wall((-edge + gateL) / 2, wc, gateL + edge, wallT);
-  wall((edge + gateR) / 2, wc, edge - gateR, wallT);
+  wall(0, -wc, edge * 2, wallT, 0, -1, -52, 52);
+  wall(-wc, 0, wallT, edge * 2, -1, 0, -52, 52);
+  wall(wc, 0, wallT, edge * 2, 1, 0, -52, 52);
+  wall((-edge + gateL) / 2, wc, gateL + edge, wallT, 0, 1, -52, -19);
+  wall((edge + gateR) / 2, wc, edge - gateR, wallT, 0, 1, 19, 52);
   {
     const ms = new T.InstancedMesh(new T.BoxGeometry(1, 1.4, 1), stoneM(0xa8a090, 1), merlons.length);
     const o = new T.Object3D();
@@ -114,6 +125,27 @@ export function createCity(T, scene, world) {
     ms.castShadow = true;
     group.add(ms);
   }
+
+  // Stairs up to the walkway, on the inside of each wall. (ix, iz) is where the stairs start on the inner face of the
+  // wall (ground level), (dx, dz) the direction they climb along the wall, (nx, nz) points into the city.
+  const STEPS = 20, RUN = 0.9, RISE = (wallH + 0.25) / STEPS, STAIR_W = 2.6;
+  const stairs = (ix, iz, dx, dz, nx, nz) => {
+    const stone = stoneM(0xb0a898, 2);
+    for (let i = 0; i < STEPS; i++) {
+      const h = (i + 1) * RISE, t = (i + 0.5) * RUN + 0.2;
+      const s = box(group, dx !== 0 ? RUN : STAIR_W, h, dz !== 0 ? RUN : STAIR_W, stone, ix + dx * t + nx * STAIR_W / 2, H + h / 2, iz + dz * t + nz * STAIR_W / 2);
+      s.receiveShadow = true;
+    }
+    const len = STEPS * RUN + 0.4;
+    const cx = ix + dx * len / 2 + nx * STAIR_W / 2, cz = iz + dz * len / 2 + nz * STAIR_W / 2;
+    const w = dx !== 0 ? len : STAIR_W, d = dz !== 0 ? len : STAIR_W;
+    rect(cx, cz, w, d);
+    stairReserved.push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2]);
+  };
+  stairs(-42, -56, 1, 0, 0, 1);
+  stairs(56, -42, 0, 1, -1, 0);
+  stairs(-56, 42, 0, -1, 1, 0);
+  stairs(-50, 56, 1, 0, 0, -1);
 
   const banner = (parent, x, y, z, color, yaw = 0) => {
     add(parent, new T.CylinderGeometry(0.06, 0.06, 4, 6), wood(0x3a2616), x, y + 2, z);
@@ -154,7 +186,8 @@ export function createCity(T, scene, world) {
     [22, 38, -7, 7],       // tavern
     [-31, -13, 31, 45],    // inn
     [14, 30, 31, 45],      // shop
-    ...streets
+    ...streets,
+    ...stairReserved
   ];
   const free = (x0, x1, z0, z1, pad = 1.5) => !reserved.some(([a, b, c, d]) => x0 - pad < b && x1 + pad > a && z0 - pad < d && z1 + pad > c);
   const houses = [];
@@ -556,5 +589,5 @@ export function createCity(T, scene, world) {
 
   const isSafe = (x, z) => Math.hypot(x - CITY.x, z - CITY.z) < CITY.safe;
 
-  return { group, resolve, isSafe, places, start: CITY_START };
+  return { group, resolve, isSafe, places, start: CITY_START, walkway, walkY: WALK_Y, addBlocker: circle, helpers: { box, wood, timber, add } };
 }

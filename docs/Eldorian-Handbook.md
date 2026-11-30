@@ -5,13 +5,15 @@ hit points are always resolved by the game itself; the 3D page only shows what h
 
 ## Moving around
 
+The party walks in a 3+3 formation. While moving, the spacing between members drifts a little, and the party closes up when walls or obstacles are in the way, then spreads out again.
+
 | Input | Action |
 |---|---|
 | W / A / S / D | Move the party |
 | Shift | Run |
 | Drag with the mouse | Look around / rotate the view |
 | Mouse wheel | Zoom (or zoom a map when the pointer is over it) |
-| C | Camp (outdoors, not during an encounter) |
+| C | Camp (outdoors, not during an encounter): the same menu as in the dungeon - 1-6 or I inspects a member, R reorders the party, E equips (one member or all), L leaves |
 | M | Open or close the big map |
 | + / - | Zoom the map |
 | F | Search for secret doors and traps (dungeon only) |
@@ -25,16 +27,57 @@ While an encounter dialog is open you can still zoom and rotate the view, but no
 - Walk up to a functional house, the dungeon entrance or a dragonfly station and click it (or step
   on it) to get the Enter prompt.
 - Dragonfly roosts fly the party to another roost for 10 gp each.
-- The Dungeon of Mythgar is entered through its entrance; stairs lead between levels.
+- A stable stands a short way east of every dragonfly roost. Step in front of it (or click the barn)
+  to buy horses: 10 gp each, per character (keys 1-6) or for everyone without one (A). The party's
+  gold pays, split evenly with the richest covering any shortfall. Horses are saved with the
+  character.
+- A character with a horse rides it in the overland view; the party spreads out wider. When every
+  living member is mounted the party walks 1.6x faster and runs (Shift) 2x faster. Press H to dismount or mount (remounting
+  needs the horses within 8 units). A dismounted horse stands where it was left. Riders dismount
+  automatically during fights, at chests, underground and while flying, and the horse reappears
+  afterwards. When the party enters the dungeon, the horses wait outside the entrance. A fallen
+  character's horse is not shown.
+- The Dungeon of Mythgar is entered through its entrance; stairs lead between levels. During a fight the stones above the doors are hidden so they do not block the view of the battle.
+- **Fly spell** (Magic-User level 3, cast from the camp screen with C): the whole party flies for 1d6 turns
+  + 1 turn per caster level (1 turn = 30 seconds in Eldoria; the time left is saved with the party). Hold
+  Space to climb and X or Ctrl to descend, and W/A/S/D to fly at 12" (faster than running). Climbing
+  slows the party down and diving speeds it up. The party can cross water and, above 6 m, city walls, and
+  no random encounters happen above 2 m. Entering buildings, roosts, stables or the dungeon needs a
+  landing. If the spell ends while the party is in the air, everyone falls and takes 1d6 damage per full
+  3 m fallen (maximum 20d6).
+
+## Monster models
+
+Monsters are built from species-specific models so they read at a glance:
+
+- **Big cats**: lions have a shaggy mane and a tufted tail; tigers have stripes; leopards have spots;
+  panthers are black; lynxes have ear tufts and a stub tail. All have the lean, low-headed build of a cat
+  (not a bear).
+- **Beetles**: a domed, glossy wing case split by a seam, a shield-like thorax, short spiked legs and
+  clubbed antennae. Stag beetles have huge toothed mandibles, rhinoceros beetles a horn, fire beetles
+  glow orange on the thorax.
+- **Scorpions** (pincers and a stinger arched over the back), **centipedes** (long wavering segmented
+  body, many legs, fangs) and **wasps/bees** (striped abdomen, big eyes, beating wings, hovering) have
+  their own models as well. Ants, mantises, spiders and other insects keep the generic insect model.
+
+## Wildlife (decoration)
+
+Squirrels, rabbits and hedgehogs live in forests and meadows, frogs sit at the water's edge, small
+birds hop on the ground and flit away when you come near, crows circle at medium height and
+eagles glide high up. They are only decoration: you cannot click, fight or meet them, and they have
+no effect on the game. They are not shown in the dungeon.
 
 ## Small views (HUD)
 
 Each small view has a "-" button in its top-right corner. Click it to fold the view into an icon
 placed where the view was; click the icon to expand it again. The choice is remembered.
 
+The party/position view, the event log and the controls help can also be resized: drag the small grip in
+the corner away from the screen edge (bottom-right, top-right and top-left respectively). The size is remembered.
+
 | View | Icon | Contents |
 |---|---|---|
-| Party and position | 👥 | Party members, classes and your position / terrain |
+| Party and position | 👥 | Party table as in the maze (number, name, class, level, AC, HP, status; updated after fights, spells and traps) and your position / terrain |
 | Event log | 📜 | Recent messages |
 | Battle simulation | ⚔ | Speed, skip and show/hide for the battle animation |
 | Help | ❓ | Key reminders |
@@ -58,6 +101,11 @@ placed where the view was; click the icon to expand it again. The choice is reme
 - When a character inspects the chest for traps, they step up to it, go down on one knee and sweep a magnifier over it
   (about 2.5 s). Disarming shows the character working with a tool, sparks and a progress bar for
   3.5 s before the result is announced.
+- **Opening the chest:** whoever opens it (or disarmed it) walks up, kneels and lifts the lid, and a
+  golden glow pours out. Coins then arc out of the chest to every party member, each getting a
+  floating label with their share. Each magic item rises out of the chest, turns in the air and
+  flies to the member who receives it; they reach out to catch it and a label shows its name. The
+  chest stays until everything has been handed out, then the opener stands up.
 
 ## Spell effects
 
@@ -75,6 +123,10 @@ screen until the game says they have ended.
 | Ice / cold spells | A pale blue burst |
 | Acid / poison / cloud bursts | A green burst |
 | Meteor Swarm | Meteors fall on the area |
+| Web | A big spider web is thrown from the caster, spins over the encounter group, drapes down over it and sticky strands rise from the ground to entangle everyone |
+| Finger of Death | The caster stretches out a straight arm and points a visible finger at the victim; a violet-black beam with travelling rings stabs from the fingertip into the monster's heart, which pulses twice and goes still |
+| Fire Storm | A dark, boiling cloud gathers over the whole group and pours down teardrop-shaped flames, with flickering flame tongues licking up from the ground and a fiery glow |
+| Ice Storm | A grey storm cloud hails ice shards over the whole group, with a cold glow on the ground |
 | Thorn / briar spells | Tall thorny vines burst from the ground |
 | Healing spells | Green light on the target and a floating "+N" |
 | Other spells | Rings of violet magic rising from the target |
@@ -127,7 +179,7 @@ Shown around the party member for as long as the game keeps the buff active.
 | Barkskin | Brown bark shell with orbiting leaves |
 | Strength | Red aura with rising rings, and the arms swell to huge muscled limbs |
 | Haste | Blue speed streaks circling the body |
-| Mirror Image | Two translucent copies circling the member |
+| Mirror Image | Three shimmering, translucent copies of the caster fade in and circle him, mirroring his pose |
 | Invisibility | A pale ripple at the feet and the figure turns see-through (very faint for Improved Invisibility) |
 
 The Invisibility cast itself plays a pale blue light on the target. Ring of invisibility and the
@@ -160,3 +212,18 @@ before the result dialog:
 
 When the rules, monsters or items setting is Wizardry, Eldoria still shows the same effects; only
 the rules behind them change. See the Wizardry Handbook for those rules.
+
+## Creature models
+
+Horses, wolves, foxes, dogs, deer, stags, bulls, cows, donkeys, rats, spiders, wasps, snakes and dinosaur-like
+monsters use real animated 3D models (Quaternius, CC0). They idle, walk and gallop depending on how fast
+they move. Other creatures still use the built-in shapes, which are also used if a model fails to load.
+
+
+**Moving views.** Every HUD view (party table, log, controls help, map) has a ✥ handle in its top-right corner: drag it to reposition the view. Positions are remembered between sessions.
+
+Weapon hands are drawn as a closed fist (wrist block, four finger rings and a thumb) wrapped round the handle.
+
+Mounted characters now sit on the horse's back (thighs forward over the flanks, shins hanging down).
+
+**Resizing the map.** The minimap (and the dungeon map) has a resize grip in its top-left corner; drag it to make the map larger or smaller (it stays square). The size is remembered.

@@ -8,10 +8,15 @@ import { createCreature } from './creatures.js';
 import { createCombatFx } from './combatfx.js';
 import { createMinimap } from './minimap.js';
 import { createCity } from './city.js';
-import { CITY_START, STATIONS, FLY_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
+import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
 import { createDungeon, createEntrance } from './dungeon.js';
 import { createDungeonMap } from './dungeonmap.js';
 import { createStations, makeDragonfly } from './station.js';
+import { createStables } from './stable.js';
+import { createWildlife } from './wildlife.js';
+import { createNpcs } from './npcs.js';
+import { createCampUi } from './camp.js';
+import { createRestCamp } from './rest.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 1.5), 2));
@@ -28,6 +33,8 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 let world = null;
 let party = null;
 let minimap = null;
+let wildlife = null;
+let npcs = null;
 
 // Camera orbit around the party leader.
 const view = { yaw: 0, pitch: 0.45, distance: 9 };
@@ -40,6 +47,30 @@ const AUTOWALK_MS = 10 * 60 * 1000;
 // Simple stand-in creatures shown in front of the party when an encounter starts.
 let monsterGroup = null;
 let fx = null;
+// Game clock: one real second is `timeScale` game seconds (the EldoriaTimeScale setting). The world starts at 08:00.
+let gameHour = 8;
+let timeScale = 100;
+const clockLabel = document.getElementById('clock');
+let restCamp = null;
+const campUi = createCampUi({ post: m => bridge.post(m), hour: () => gameHour, onLeave: () => { paused = false; keys.clear(); } });
+function showClock(announce = []) {
+  const h = Math.floor(gameHour), m = Math.floor((gameHour - h) * 60);
+  const text = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${gameHour >= 6 && gameHour < 18 ? '☀ day' : '☾ night'}`;
+  if (clockLabel.textContent !== text) clockLabel.textContent = text;
+  for (const a of announce) addLog(a === 'sunrise' ? 'The sun rises.' : 'The sun sets.');
+}
+function advanceClock(hours) {
+  const before = gameHour;
+  gameHour = (gameHour + hours) % 24;
+  world?.setTimeOfDay(gameHour);
+  const crossed = h => hours >= 24 || (before <= gameHour ? before < h && gameHour >= h : before < h || gameHour >= h);
+  const events = [];
+  if (hours > 0 && crossed(6)) events.push('sunrise');
+  if (hours > 0 && crossed(18)) events.push('sunset');
+  if (events.length === 2 && before >= 6 && before < 18) events.reverse();
+  showClock(events);
+}
+function tickClock(dt) { advanceClock(dt * timeScale / 3600); }
 let showSim = localStorage.getItem('eldoria.showSim') !== '0';
 const fxBar = document.getElementById('fxbar');
 const fxSpeedLabel = document.getElementById('fxSpeed');
@@ -76,15 +107,19 @@ function showChest() {
   const iron = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.7, roughness: 0.4 });
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 0.75), wood); base.position.y = 0.3; g.add(base);
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.6, -0.375);
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 1.2, 16, 1, false, 0, Math.PI), wood);
-  lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2; lid.position.y = 0.6; g.add(lid);
+  lid.rotation.z = Math.PI / 2; lid.position.set(0, 0, 0.375); lidPivot.add(lid);
+  g.add(lidPivot);
   for (const bx of [-0.4, 0.4]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.62, 0.78), iron); band.position.set(bx, 0.3, 0); g.add(band);
     const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.1, 16, 1, false, 0, Math.PI), iron);
-    arch.rotation.z = Math.PI / 2; arch.rotation.y = Math.PI / 2; arch.position.set(bx, 0.6, 0); g.add(arch);
+    arch.rotation.z = Math.PI / 2; arch.position.set(bx, 0, 0.375); lidPivot.add(arch);
   }
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.06), iron); lock.position.set(0, 0.55, 0.39); g.add(lock);
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.06), iron); lock.position.set(0, -0.05, 0.765); lidPivot.add(lock);
   const glow = new THREE.PointLight(0xffd060, 1.2, 5); glow.position.set(0, 1, 0.5); g.add(glow);
+  g.userData.lid = lidPivot; g.userData.glow = glow;
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(x, world.heightAt(x, z), z);
   g.rotation.y = Math.atan2(origin.x - x, origin.z - z);
@@ -206,6 +241,200 @@ function tickChestWork(dt) {
   w.bar.quaternion.copy(camera.quaternion);
   if (w.t >= w.dur + 0.3) endChestWork();
 }
+// The opener walks up, kneels and lifts the lid; items fly to whoever got them and gold streams to every member.
+let loot = null;
+const LOOT_OPEN = 2.4, LOOT_COINS = 2.2, LOOT_ITEM = 1.1;
+function lootLabel(text, color) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+  const cx = cv.getContext('2d');
+  cx.font = 'bold 44px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.lineWidth = 8; cx.strokeStyle = '#000'; cx.strokeText(text, 256, 48);
+  cx.fillStyle = color; cx.fillText(text, 256, 48);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+  sp.scale.set(3.4, 0.64, 1); sp.renderOrder = 20;
+  return sp;
+}
+function lootItemMesh(name) {
+  const n = name.toLowerCase();
+  const glowy = (hex, e = 0.6) => new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: e, metalness: 0.4, roughness: 0.35 });
+  const g = new THREE.Group();
+  if (/potion|elixir|oil|philter|draught/.test(n)) {
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), glowy(0x6aa8ff)));
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.14, 8), glowy(0xcfe8ff, 0.3)); neck.position.y = 0.18; g.add(neck);
+  } else if (/scroll|book|tome|map/.test(n)) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 10), glowy(0xf0e2b0, 0.3)); r.rotation.z = Math.PI / 2; g.add(r);
+  } else if (/ring|amulet|necklace|periapt|brooch/.test(n)) {
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.035, 8, 18), glowy(0xffd34a, 0.8)));
+  } else if (/sword|dagger|blade|axe|mace|hammer|spear|bow|staff|wand|rod|flail|lance|club|trident|scimitar/.test(n)) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.02), glowy(0xd8e4ee, 0.5)); g.add(b);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.04), glowy(0xc9a227, 0.4)); h.position.y = -0.24; g.add(h);
+  } else if (/armor|armour|mail|plate|shield|helm|boots|gloves|gauntlet|cloak|robe|bracer|belt|girdle|cap|hat/.test(n)) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.05, 6), glowy(0xb9c4d0, 0.4)); s.rotation.x = Math.PI / 2; g.add(s);
+  } else {
+    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.17), glowy(0xff7ad8, 0.9)));
+  }
+  const light = new THREE.PointLight(0xfff0b0, 1.5, 4); g.add(light);
+  return g;
+}
+function endChestLoot() {
+  if (!loot) return;
+  const { fig, from, rot, props } = loot;
+  fig.position.copy(from); fig.rotation.copy(rot);
+  const { arms, legs } = fig.userData;
+  legs.forEach(l => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
+  arms.forEach(a => { a.shoulder.rotation.set(0, 0, 0); a.elbow.rotation.set(0, 0, 0); });
+  loot.touched.forEach(f => f.userData.arms.forEach(a => a.shoulder.rotation.set(0, 0, 0)));
+  scene.remove(props);
+  props.traverse(o => { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); });
+  loot = null;
+}
+function startChestLoot(msg) {
+  endChestLoot();
+  const fig = party?.figures[msg.opener];
+  if (!fig || !chestObj) return;
+  const c = chestObj.position;
+  let dx = fig.position.x - c.x, dz = fig.position.z - c.z;
+  const len = Math.hypot(dx, dz) || 1;
+  dx /= len; dz /= len;
+  const stand = new THREE.Vector3(c.x + dx * 1.25, 0, c.z + dz * 1.25);
+  stand.y = world.heightAt(stand.x, stand.z);
+  const props = new THREE.Group();
+  scene.add(props);
+  const coinGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10);
+  const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd34a, emissive: 0xc08a10, emissiveIntensity: 0.6, metalness: 0.8, roughness: 0.3 });
+  const pile = new THREE.Group();
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(coinGeo, coinMat);
+    const a = Math.random() * 6.28, r = Math.random() * 0.3;
+    m.position.set(Math.cos(a) * r, 0.62 + Math.random() * 0.06, Math.sin(a) * r * 0.6);
+    m.rotation.set(Math.random() * 0.6, Math.random() * 3, Math.random() * 0.6);
+    pile.add(m);
+  }
+  pile.position.copy(c); pile.rotation.y = chestObj.rotation.y; pile.visible = false;
+  props.add(pile);
+  const coins = (msg.coins || []).filter(s => party.figures[s.member]).map((s, k) => ({ ...s, k, flyers: [], texted: false }));
+  const items = (msg.items || []).filter(s => party.figures[s.member]).map((s, k) => ({ ...s, k, mesh: lootItemMesh(s.name), done: false }));
+  items.forEach(it => { it.mesh.visible = false; props.add(it.mesh); });
+  coins.forEach(s => {
+    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(coinGeo, coinMat); m.visible = false; props.add(m); s.flyers.push(m); }
+  });
+  const itemStart = LOOT_OPEN + (coins.length ? LOOT_COINS : 0);
+  loot = { fig, t: 0, from: fig.position.clone(), rot: fig.rotation.clone(), stand, face: Math.atan2(-dx, -dz), props, pile, coins, items, itemStart, total: msg.seconds - 0.3, touched: new Set(), labels: [] };
+}
+function lootLabelAt(pos, text, color) {
+  const sp = lootLabel(text, color);
+  sp.position.copy(pos);
+  loot.props.add(sp);
+  loot.labels.push({ sp, age: 0, y0: pos.y });
+}
+function tickChestLoot(dt) {
+  if (!loot) return;
+  const L = loot;
+  if (!chestObj) { endChestLoot(); return; }
+  L.t += dt;
+  const c = chestObj.position;
+  const WALK = 0.7, out = L.total - 0.8;
+  const k = Math.min(1, L.t / WALK), back = Math.min(1, Math.max(0, (L.t - out) / 0.5));
+  const e = k * k * (3 - 2 * k) * (1 - back * back * (3 - 2 * back));
+  L.fig.position.lerpVectors(L.from, L.stand, e);
+  L.fig.position.y -= 0.42 * e;
+  let diff = L.face - L.rot.y;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  L.fig.rotation.y = L.rot.y + diff * e;
+  L.fig.rotation.x = 0.3 * e;
+  const { arms, legs } = L.fig.userData;
+  legs.forEach((l, j) => { l.hip.rotation.x = (j === 0 ? -1.25 : 0.15) * e; l.knee.rotation.x = (j === 0 ? 1.3 : 1.6) * e; });
+  // The hands grip the lid while it swings up, then rest on the chest rim.
+  const open = Math.min(1, Math.max(0, (L.t - WALK) / 0.7)) * (1 - back * back * (3 - 2 * back));
+  const lift = Math.sin(open * Math.PI);
+  arms.forEach((a, j) => {
+    a.shoulder.rotation.x = (-1.05 - 0.35 * lift) * e;
+    a.shoulder.rotation.z = (j === 0 ? 0.15 : -0.15) * e;
+    a.elbow.rotation.x = (-0.4 - 0.4 * lift) * e;
+  });
+  const lid = chestObj.userData.lid;
+  if (lid) lid.rotation.x = -1.95 * open * open * (3 - 2 * open);
+  const glow = chestObj.userData.glow;
+  if (glow) glow.intensity = 1.2 + 5 * open * (0.8 + 0.2 * Math.sin(L.t * 18));
+  L.pile.visible = open > 0.3 && L.t < L.itemStart + 0.2 && L.coins.length > 0;
+  L.pile.position.y = c.y + 0.05 * Math.sin(L.t * 3);
+
+  // Gold: coins arc out of the chest to every member, who each get a label with their share.
+  L.coins.forEach(s => {
+    const t0 = LOOT_OPEN + s.k * 0.28;
+    const target = party.figures[s.member];
+    const to = target.getWorldPosition(new THREE.Vector3()); to.y += 1.1 * (target.scale?.y ?? 1);
+    s.flyers.forEach((m, i) => {
+      const f = (L.t - t0 - i * 0.07) / 0.8;
+      m.visible = f > 0 && f < 1;
+      if (!m.visible) return;
+      const from = new THREE.Vector3(c.x, c.y + 0.8, c.z);
+      m.position.lerpVectors(from, to, f);
+      m.position.y += Math.sin(f * Math.PI) * 1.6;
+      m.rotation.x += dt * 12; m.rotation.z += dt * 7;
+    });
+    if (!s.texted && L.t > t0 + 0.8 + 8 * 0.07) {
+      s.texted = true;
+      lootLabelAt(new THREE.Vector3(to.x, to.y + 0.9, to.z), '+' + s.text, '#ffe27a');
+      sparks3(to, 0xffd34a);
+    }
+  });
+
+  // Items: lifted out of the chest, shown for a moment, then carried over to the new owner who grabs it.
+  L.items.forEach(it => {
+    const t0 = L.itemStart + it.k * LOOT_ITEM;
+    const target = party.figures[it.member];
+    const to = target.getWorldPosition(new THREE.Vector3()); to.y += 1.2 * (target.scale?.y ?? 1);
+    const f = (L.t - t0) / LOOT_ITEM;
+    it.mesh.visible = f > 0 && f < 1;
+    if (!it.mesh.visible) {
+      if (f >= 1 && !it.done) {
+        it.done = true;
+        lootLabelAt(new THREE.Vector3(to.x, to.y + 0.9, to.z), it.name, '#9fe8ff');
+        sparks3(to, 0xfff0b0);
+        L.touched.add(target);
+      }
+      return;
+    }
+    const rise = Math.min(1, f / 0.4), fly = Math.min(1, Math.max(0, (f - 0.45) / 0.55));
+    const hover = new THREE.Vector3(c.x, c.y + 0.7 + rise * 1.1 + Math.sin(L.t * 6) * 0.04, c.z);
+    it.mesh.position.lerpVectors(hover, to, fly * fly * (3 - 2 * fly));
+    it.mesh.position.y += Math.sin(fly * Math.PI) * 0.5;
+    it.mesh.rotation.y += dt * 5;
+    const sc = 0.4 + 0.6 * rise;
+    it.mesh.scale.setScalar(sc * (1 - 0.3 * fly));
+    // The receiver reaches out for the item as it arrives.
+    if (fly > 0.5) target.userData.arms.forEach((a, j) => { a.shoulder.rotation.x = -1.5 * Math.sin((fly - 0.5) * Math.PI); });
+  });
+  L.touched.forEach(f => { if (f !== L.fig && L.items.every(it => it.done || f !== party.figures[it.member])) f.userData.arms.forEach(a => { a.shoulder.rotation.x = 0; }); });
+
+  for (let i = L.labels.length - 1; i >= 0; i--) {
+    const lb = L.labels[i];
+    lb.age += dt;
+    lb.sp.position.y = lb.y0 + lb.age * 0.5;
+    lb.sp.material.opacity = lb.age < 1.2 ? 1 : Math.max(0, 1 - (lb.age - 1.2) / 0.5);
+  }
+  if (L.t >= L.total) endChestLoot();
+}
+function sparks3(pos, hex) {
+  if (!loot) return;
+  const mat = new THREE.MeshBasicMaterial({ color: hex, transparent: true });
+  const geo = new THREE.SphereGeometry(0.05, 6, 6);
+  const grp = new THREE.Group();
+  const vel = [];
+  for (let i = 0; i < 10; i++) { grp.add(new THREE.Mesh(geo, mat)); vel.push(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2)); }
+  grp.position.copy(pos);
+  loot.props.add(grp);
+  let age = 0;
+  const step = () => {
+    age += 0.016;
+    grp.children.forEach((m, i) => m.position.set(vel[i].x * age, vel[i].y * age - 3 * age * age, vel[i].z * age));
+    mat.opacity = Math.max(0, 1 - age / 0.7);
+    if (age < 0.7 && loot) requestAnimationFrame(step);
+  };
+  step();
+}
 // Dead monsters lie where they fell until the party has walked a long way from the battlefield.
 const CORPSE_FAR = 45;
 const corpses = [];
@@ -290,20 +519,36 @@ function showMonsters(name, count) {
 
 function start(info) {
   if (world) {
+    restState = null;
+    restCamp?.stop();
+    restCamp = null;
+    campUi.endProgress();
     resetDungeons();
     scene.remove(world.group);
     if (entrance) scene.remove(entrance.group);
     scene.remove(party.group);
     if (city) scene.remove(city.group);
     if (stations) scene.remove(stations.group);
+    if (stables) scene.remove(stables.group);
+    if (wildlife) scene.remove(wildlife.group);
+    if (npcs) scene.remove(npcs.group);
   }
   hidePrompt();
   hideFly();
+  hideStable();
   flight = null;
+  flySeconds = info.flySeconds ?? 0;
+  alt = 0; vy = 0; falling = false;
 
   world = createWorld(THREE, scene, info.seed ?? 1, renderer);
+  timeScale = info.timeScale ?? 100;
+  world.setTimeOfDay(gameHour);
+  showClock();
   city = createCity(THREE, scene, world);
+  npcs = createNpcs(THREE, scene, city);
   stations = createStations(THREE, scene, world);
+  stables = createStables(THREE, scene, world);
+  wildlife = createWildlife(THREE, scene, world);
   entrance = createEntrance(THREE, scene, world, DUNGEON_ENTRANCE);
   worldSeed = info.seed ?? 1;
   members = info.members ?? [];
@@ -317,6 +562,7 @@ function start(info) {
   const from = info.start ?? { ...CITY_START, heading: Math.PI };
   party = createParty(THREE, world, info.members ?? [], { start: from, city });
   party.setDead((info.members ?? []).map(m => !!m.dead));
+  party.setMounted((info.members ?? []).map(m => !!m.horse));
   scene.add(party.group);
   fx = createCombatFx(THREE, scene, {
     party: i => party.figures[i] ?? null,
@@ -328,13 +574,29 @@ function start(info) {
   });
 
   refreshFxBar();
+  renderParty(info.rows, info.members);
+}
+
+// The party table as in the maze: #, name, class, level, AC, HP and status.
+function renderParty(rows, members) {
   const list = document.getElementById('party');
-  list.innerHTML = (info.members ?? []).map(m => `${m.dead ? '&#10013; ' : ''}${m.name} <span style="opacity:.7">${m.class ?? ''}</span>`).join('<br>');
+  if (!rows?.length) {
+    list.innerHTML = (members ?? []).map(m => `${m.dead ? '&#10013; ' : ''}${m.name} <span style="opacity:.7">${m.class ?? ''}</span>`).join('<br>');
+    return;
+  }
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const body = rows.map(r => {
+    const bad = r.status !== '-';
+    const hpColor = r.hp <= 0 ? '#ff8a7a' : r.hp < r.maxHp / 3 ? '#ffc070' : 'inherit';
+    return `<tr${bad ? ' style="color:#ffb0a0"' : ''}><td>${r.n}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${esc(r.level)}</td>`
+      + `<td>${r.ac}</td><td style="color:${hpColor}">${r.hp}/${r.maxHp}</td><td>${esc(r.status)}</td></tr>`;
+  }).join('');
+  list.innerHTML = `<table class="ptable"><thead><tr><th>#</th><th>Name</th><th>Class</th><th>Lv</th><th>AC</th><th>HP</th><th>Status</th></tr></thead><tbody>${body}</tbody></table>`;
 }
 
 bridge.onMessage(msg => {
   if (msg.type === 'party') start(msg);
-  else if (msg.type === 'status') { party?.setDead(msg.dead ?? []); fx?.setPoisoned(msg.poisoned ?? []); }
+  else if (msg.type === 'status') { party?.setDead(msg.dead ?? []); fx?.setPoisoned(msg.poisoned ?? []); if (msg.rows) renderParty(msg.rows); }
   else if (msg.type === 'trap') {
     const base = chestObj ? chestObj.position : party?.leader.position;
     if (base) fx?.trapFx(msg.kind, msg.targets ?? [], { x: base.x, y: base.y + 0.7, z: base.z });
@@ -347,11 +609,56 @@ bridge.onMessage(msg => {
   else if (msg.type === 'linger') fx?.setLingering(msg.list, msg.party || [], msg.marks || []);
   else if (msg.type === 'flyApproved') { addLog(msg.text); beginFlight(msg.from, msg.to); }
   else if (msg.type === 'flyDenied') { addLog(msg.text); cancelFly(); }
+  else if (msg.type === 'horses') { applyHorses(msg.mounted ?? [], msg.text); }
+  else if (msg.type === 'flyspell') { flySeconds = msg.seconds ?? 0; flyReport = 0; if (msg.text) addLog(msg.text); }
   else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count); }
-  else if (msg.type === 'chest') { if (msg.show) showChest(); else { endChestWork(); hideChest(); } }
+  else if (msg.type === 'chest') { if (msg.show) showChest(); else { endChestWork(); endChestLoot(); hideChest(); } }
   else if (msg.type === 'chestwork') startChestWork(msg);
-  else if (msg.type === 'resume') { endChestWork(); hideChest(); fx?.reset(); fx?.clearLingering(); clearMonsters(); paused = false; keys.clear(); }
+  else if (msg.type === 'chestloot') startChestLoot(msg);
+  else if (msg.type === 'campmenu') { paused = true; keys.clear(); autoWalk = false; campUi.show(msg.rows); }
+  else if (msg.type === 'rest') beginRest(msg);
+  else if (msg.type === 'resume') { endChestWork(); endChestLoot(); hideChest(); fx?.reset(); fx?.clearLingering(); clearMonsters(); paused = false; keys.clear(); }
 });
+
+// Resting at camp: the party gets off its horses and sits or lies by a small fire while the clock runs on; the host
+// has already healed them (1 HP per hour) and sends the new party table.
+let restState = null;
+function beginRest(msg) {
+  if (!party || !world) return;
+  campUi.hide();
+  const p = party.leader.position;
+  restCamp ??= createRestCamp(THREE, scene, world);
+  restCamp.start(p.x, p.z);
+  party.setRest({ x: p.x, z: p.z });
+  paused = true;
+  keys.clear();
+  const hours = msg.hours ?? 1;
+  advanceClock(hours);
+  restState = { hours, elapsed: 0, seconds: 3, msg };
+}
+function tickRest(dt, t) {
+  if (!restState) return;
+  const r = restState;
+  r.elapsed += dt;
+  party.restTick();
+  restCamp.tick(t, party.sleepers);
+  campUi.progress(`Resting by the fire... ${r.hours} hour${r.hours === 1 ? '' : 's'}`, Math.min(1, r.elapsed / r.seconds), endRest);
+  if (r.elapsed >= r.seconds) endRest();
+}
+function endRest() {
+  const r = restState;
+  if (!r) return;
+  restState = null;
+  campUi.endProgress();
+  restCamp?.stop();
+  party.setRest(null);
+  renderParty(r.msg.rows ?? []);
+  const healed = r.msg.healed ?? [];
+  addLog(`The party rests for ${r.hours} hour${r.hours === 1 ? '' : 's'}.`);
+  if (healed.length) addLog(healed.map(h => `${h.name} recovers ${h.amount} HP`).join(', ') + '.');
+  else addLog('Nobody needed healing.');
+  bridge.post({ type: 'campAction', action: 'menu' });
+}
 
 // Held keys are remembered with the time of their last keydown. Auto-repeat refreshes it, so a key whose
 // release was never delivered (focus changes inside WebView2) stops counting after a short while.
@@ -417,9 +724,22 @@ function leavePrompt(id) {
 function setOutdoorVisible(on) {
   if (city) city.group.visible = on;
   if (stations) stations.group.visible = on;
+  if (stables) stables.setVisible(on);
   if (entrance) entrance.group.visible = on;
+  if (wildlife) wildlife.setVisible(on);
+  if (npcs) npcs.setVisible(on);
+}
+let rideWanted = true;
+function toggleMount() {
+  if (dungeon || monsterGroup || chestObj || flight) { addLog('You cannot mount or dismount here.'); return; }
+  if (!party.hasHorses()) { addLog('Nobody in the party has a horse.'); return; }
+  if (rideWanted) { rideWanted = false; addLog('The party dismounts. The horses wait here.'); return; }
+  if (!party.horsesNear(8)) { addLog('The horses are too far away.'); return; }
+  rideWanted = true;
+  addLog('The party mounts up.');
 }
 function enterDungeon(levelNo) {
+  party.parkAt(DUNGEON_ENTRANCE.x, DUNGEON_ENTRANCE.z - 4);
   if (!dungeons.has(levelNo)) dungeons.set(levelNo, createDungeon(THREE, scene, levelNo, worldSeed));
   dungeon = dungeons.get(levelNo);
   clearCorpses();
@@ -490,7 +810,7 @@ function searchDungeon() {
   addLog([hits.length ? 'You find a secret door!' : '', ...trapHits.map(t => `You spot a ${trapName(t.kind)} and mark it.`)].filter(Boolean).join(' ')
     || 'You search the walls and floor but find nothing.');
 }
-function trapName(kind) { return { pit: 'pit trap', dart: 'poison dart trap', fire: 'flame jet trap', gas: 'poison gas trap' }[kind]; }
+function trapName(kind) { return { pit: 'pit trap', spikes: 'spiked pit trap', block: 'falling stone block trap', dart: 'poison dart trap', fire: 'flame jet trap', gas: 'poison gas trap' }[kind]; }
 
 // ---- Dragonfly stations -------------------------------------------------------------------------------------
 let stations = null;
@@ -538,6 +858,73 @@ function chooseFly(dest) {
   else beginFlight(from.id, dest.id);
 }
 document.getElementById('flyNo')?.addEventListener('click', cancelFly);
+
+// ---- Stables ------------------------------------------------------------------------------------------------
+let stables = null;
+let ignoreStable = null;
+let stableAt = null;
+const stableBox = document.getElementById('stableBox');
+function renderStable() {
+  const bank = party ? members.map((m, i) => ({ m, i })) : [];
+  const need = bank.filter(x => !x.m.horse && !x.m.dead);
+  document.getElementById('stableTitle').textContent = stableAt.name;
+  document.getElementById('stableInfo').textContent =
+    `A horse costs ${HORSE_COST_GP} gp. The party pays; a horse lets its owner ride.`;
+  const list = document.getElementById('stableList');
+  list.innerHTML = '';
+  bank.forEach(({ m, i }) => {
+    const b = document.createElement('button');
+    b.textContent = m.horse ? `${m.name} has a horse` : `${i + 1}) Buy a horse for ${m.name} (${HORSE_COST_GP} gp)`;
+    b.disabled = !!m.horse || !!m.dead;
+    b.onclick = () => buyHorse(i);
+    list.appendChild(b);
+  });
+  if (need.length > 1) {
+    const all = document.createElement('button');
+    all.textContent = `A) Buy horses for everyone without one (${need.length} x ${HORSE_COST_GP} = ${need.length * HORSE_COST_GP} gp)`;
+    all.onclick = () => buyHorse(-1);
+    list.appendChild(all);
+  }
+}
+function showStable(st) {
+  stableAt = st;
+  paused = true;
+  keys.clear();
+  autoWalk = false;
+  renderStable();
+  stableBox.style.display = 'block';
+}
+function hideStable() {
+  stableAt = null;
+  if (stableBox) stableBox.style.display = 'none';
+}
+function leaveStable() {
+  if (stableAt) ignoreStable = stableAt.id;
+  hideStable();
+  paused = false;
+  keys.clear();
+}
+function buyHorse(index) {
+  if (bridge.attached) { bridge.post({ type: 'buyHorse', index }); return; }
+  // Standalone preview: everything is free.
+  applyHorses(members.map((m, i) => !!m.horse || index < 0 || i === index), `Bought ${HORSE_COST_GP} gp horse(s) (demo).`);
+}
+function applyHorses(flags, text) {
+  members.forEach((m, i) => { m.horse = !!flags[i]; });
+  party?.setMounted(members.map(m => !!m.horse));
+  if (text) addLog(text);
+  if (stableAt) renderStable();
+}
+document.getElementById('stableNo')?.addEventListener('click', leaveStable);
+window.addEventListener('keydown', e => {
+  if (!stableBox || stableBox.style.display !== 'block') return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const n = Number(e.key);
+  if (n >= 1 && n <= members.length) { if (!members[n - 1].horse && !members[n - 1].dead) buyHorse(n - 1); }
+  else if (e.code === 'KeyA') buyHorse(-1);
+  else if (e.code === 'KeyN' || e.code === 'Escape') leaveStable();
+}, true);
 
 window.addEventListener('keydown', e => {
   if (!flyBox || flyBox.style.display !== 'block') return;
@@ -659,6 +1046,11 @@ window.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape' && dmap?.bigOpen) { dmap.toggleBig(false); e.preventDefault(); return; }
   if (e.key === 'Escape' && minimap?.worldOpen) { minimap.toggleWorld(false); e.preventDefault(); return; }
+  if (e.code === 'KeyH' && !paused && !prompted && party) {
+    e.preventDefault();
+    if (!e.repeat) toggleMount();
+    return;
+  }
   if (e.code === 'KeyC' && !paused && !prompted) {
     e.preventDefault();
     if (!e.repeat) { keys.clear(); autoWalk = false; bridge.post({ type: 'camp' }); }
@@ -684,15 +1076,16 @@ renderer.domElement.addEventListener('pointerdown', e => { dragging = true; down
 renderer.domElement.addEventListener('pointerup', e => {
   dragging = false;
   // A click (not a drag) on a house, the dungeon entrance or a dragonfly roost asks whether to go in.
-  if (!downAt || !city || dungeon || flight || paused || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) return;
+  if (!downAt || !city || dungeon || flight || paused || alt > 0.5 || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) return;
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   const ray = new THREE.Raycaster();
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects([city.group, stations?.group, entrance?.group].filter(Boolean), true)[0];
+  const hit = ray.intersectObjects([city.group, stations?.group, stables?.group, entrance?.group].filter(Boolean), true)[0];
   for (let o = hit?.object; o; o = o.parent) {
     const place = o.userData?.placeId && city.places.find(p => p.id === o.userData.placeId);
     if (place) { showPrompt(place); break; }
     if (o.userData?.stationId) { showFly(stations.stations.find(s => s.id === o.userData.stationId)); break; }
+    if (o.userData?.stableId) { showStable(stables.stables.find(s => s.id === o.userData.stableId)); break; }
     if (o === entrance?.group) { showPrompt(dungeonPlace); break; }
   }
 });
@@ -726,10 +1119,49 @@ function addLog(text) {
 }
 const posLabel = document.getElementById('pos');
 
+// ---- Fly spell: the whole party flies for a while; when it ends in mid-air the party falls --------------------
+let flySeconds = 0;            // time the spell has left (the game keeps the figure between visits)
+let alt = 0, vy = 0;           // height above the ground and vertical speed
+let falling = false, fallFrom = 0, flyReport = 0;
+const FLY_SPEED_SPELL = 12;    // 12" movement: faster than running
+const FLY_MAX_ALT = 60;
+function tickSpellFlight(dt) {
+  const active = flySeconds > 0;
+  if (active) {
+    flySeconds = Math.max(0, flySeconds - dt);
+    flyReport += dt;
+    if (flySeconds === 0) {
+      flyReport = 0;
+      bridge.post({ type: 'flyTime', seconds: 0 });
+      addLog(alt > 0.05 ? 'The Fly spell ends!' : 'The Fly spell ends.');
+    } else if (flyReport > 2) { flyReport = 0; bridge.post({ type: 'flyTime', seconds: flySeconds }); }
+  }
+  const up = active && isHeld('space');
+  const down = isHeld('x') || isHeld('controlleft');
+  if (!active && alt > 0.05 && !falling) { falling = true; vy = 0; fallFrom = alt; addLog('The party plummets to the ground!'); }
+  if (falling) {
+    vy = Math.min(40, vy + 22 * dt);
+    alt -= vy * dt;
+    if (alt <= 0) {
+      alt = 0; vy = 0; falling = false;
+      const meters = Math.round(fallFrom);
+      addLog(`The party crashes down after falling ${meters} m.`);
+      if (meters >= 3 && bridge.attached) { paused = true; keys.clear(); bridge.post({ type: 'fall', meters }); }
+    }
+  } else if (alt > 0 || up) {
+    const goal = up ? 6 : down ? -9 : 0;
+    vy += (goal - vy) * Math.min(1, dt * 4);
+    alt = Math.min(FLY_MAX_ALT, Math.max(0, alt + vy * dt));
+    if (alt === 0) vy = 0;
+  }
+  party.setAltitude(alt, !falling && down && alt > 0.5 ? 1 : 0);
+}
+
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
-
+  if (world && party) tickClock(dt);
   if (world && party && !paused) {
+    if (!dungeon && !flight) tickSpellFlight(dt);
     // Movement is relative to the camera heading.
     if (autoWalk && performance.now() - autoWalkSince > AUTOWALK_MS) autoWalk = false;
     let forward = autoWalk ? 1 : 0;
@@ -738,9 +1170,16 @@ function frame() {
     if (isHeld('s') || isHeld('arrowdown')) forward -= 1;
     if (isHeld('d') || isHeld('arrowright')) strafe += 1;
     if (isHeld('a') || isHeld('arrowleft')) strafe -= 1;
+    if (falling) { forward = 0; strafe = 0; }
 
     if (forward !== 0 || strafe !== 0) {
-      const speed = (isHeld('shiftleft') || isHeld('shiftright')) ? 9 : 4.5;
+      const riders = party.riders();
+      const living = riders.length ? party.dead.map((d, i) => !d) : [];
+      const allMounted = living.some(Boolean) && living.every((l, i) => !l || riders[i]);
+      const running = isHeld('shiftleft') || isHeld('shiftright');
+      let speed = (running ? 9 : 4.5) * (allMounted ? (running ? 2 : 1.6) : 1);
+      // Climbing costs speed, diving adds it.
+      if (alt > 0.05) speed = FLY_SPEED_SPELL * (vy > 1 ? 0.65 : vy < -1 ? 1.35 : 1);
       const length = Math.hypot(forward, strafe);
       const sin = Math.sin(view.yaw);
       const cos = Math.cos(view.yaw);
@@ -749,6 +1188,7 @@ function frame() {
       const before = party.leader.position.clone();
       party.move(dx * speed * dt, dz * speed * dt, dt);
       walked += before.distanceTo(party.leader.position);
+      if (alt >= 2) walked = 0;
       if (walked >= CHECK_DISTANCE) {
         walked = 0;
         const p = party.leader.position;
@@ -793,7 +1233,7 @@ function frame() {
       if (st) { if (ignoreStair !== st) { ignoreStair = st; showPrompt(stairPlace(st)); } }
       else if (!paused) ignoreStair = null;
     }
-    if (city && !dungeon && !paused) {
+    if (city && !dungeon && !paused && alt < 1) {
       const p = party.leader.position;
       let near = null;
       for (const pl of [...city.places, dungeonPlace]) {
@@ -803,12 +1243,20 @@ function frame() {
       }
       if (near && near.id !== ignorePlace) showPrompt(near);
     }
-    if (stations && !dungeon && !paused) {
+    if (stations && !dungeon && !paused && alt < 1) {
       const p = party.leader.position;
       for (const st of stations.stations) {
         const d = Math.hypot(p.x - st.x, p.z - st.z);
         if (d < st.r) { if (ignoreStation !== st.id) { showFly(st); break; } }
         else if (ignoreStation === st.id && d > st.r + 3) ignoreStation = null;
+      }
+    }
+    if (stables && !dungeon && !paused && alt < 1) {
+      const p = party.leader.position;
+      for (const st of stables.stables) {
+        const d = Math.hypot(p.x - st.x, p.z - st.z);
+        if (d < st.r) { if (ignoreStable !== st.id) { showStable(st); break; } }
+        else if (ignoreStable === st.id && d > st.r + 3) ignoreStable = null;
       }
     }
     if (monsterGroup) for (const m of monsterGroup.children) if (!m.userData.fxDead) m.userData.tick?.(performance.now() / 1000 + m.userData.phase);
@@ -830,13 +1278,23 @@ function frame() {
   }
 
   if (dungeon && party) {
+    dungeon.setBattle(!!monsterGroup);
     dungeon.update(dt, party.leader.position);
     dmap?.draw(party.leader.position, view.yaw);
   }
   if (world && party && flight) tickFlight(dt);
   stations?.tick(performance.now() / 1000);
+  if (stables && !dungeon) stables.tick(performance.now() / 1000);
+  if (party) {
+    party.setParkedShown(!dungeon);
+    party.setRiding(rideWanted && !dungeon && !monsterGroup && !chestObj && !flight && alt === 0, !monsterGroup && !chestObj && !flight && alt === 0);
+  }
+  if (wildlife && party && !dungeon) wildlife.update(dt, party.leader.position, performance.now() / 1000);
+  if (restState) tickRest(dt, performance.now() / 1000);
+  if (npcs && party && !dungeon) npcs.update(dt, party.leader.position, performance.now() / 1000);
   fx?.tick(dt);
   tickChestWork(dt);
+  tickChestLoot(dt);
   if (minimap && party && !dungeon) minimap.draw(party.leader.position, view.yaw);
   fxBar.classList.toggle('idle', !(fx && fx.busy));
   // The camera works during battle too, so the fight can be spun around with the mouse or Q / E.
@@ -866,6 +1324,6 @@ function frame() {
 bridge.post({ type: 'ready' });
 // Opened in a plain browser (no game attached): a demo party so the world can still be looked at.
 if (!bridge.attached) {
-  start({ seed: 1, minimap: true, members: [{ name: 'Aragorn', class: 'Ranger' }, { name: 'Gandalf', class: 'Magic-User' }, { name: 'Gimli', class: 'Fighter' }] });
+  start({ seed: 1, minimap: true, flySeconds: 90, members: [{ name: 'Aragorn', class: 'Ranger' }, { name: 'Gandalf', class: 'Magic-User' }, { name: 'Gimli', class: 'Fighter' }] });
 }
 requestAnimationFrame(frame);

@@ -150,6 +150,12 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
   const found = new Set();               // secret doors discovered
   const explored = new Set();            // blocks drawn on the dungeon map
   const doorObjects = [];
+  let battle = false;
+  // During a fight the stones above the doors are hidden so they do not block the view of the battle.
+  function setBattle(on) {
+    battle = on;
+    for (const d of doorObjects) d.lintel.visible = !on;
+  }
   const secretMeshes = new Map();
   const torches = [];
 
@@ -248,7 +254,8 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
       }
     }
     group.add(g);
-    const obj = { key, kind, x: c.x, z: c.z, leaves, open: 0 };
+    const obj = { key, kind, x: c.x, z: c.z, leaves, open: 0, lintel };
+    lintel.visible = !battle;
     doorObjects.push(obj);
     return obj;
   }
@@ -484,8 +491,8 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
 
   // ---- traps -----------------------------------------------------------------------------------------------------
   // Hidden until the party searches (F) or springs them. A spotted trap is stepped around.
-  const TRAP_KINDS = ['pit', 'dart', 'fire', 'gas'];
-  const TRAP_COLOR = { pit: 0x050505, dart: 0x6a6a72, fire: 0x8a2a14, gas: 0x3a6a2a };
+  const TRAP_KINDS = ['pit', 'spikes', 'block', 'dart', 'fire', 'gas'];
+  const TRAP_COLOR = { pit: 0x050505, spikes: 0x050505, block: 0x6a6560, dart: 0x6a6a72, fire: 0x8a2a14, gas: 0x3a6a2a };
   const traps = [];
   const stairSpots = [L.stairs.up, L.stairs.down].filter(Boolean);
   const trapRnd = mulberry(seed * 7919 + levelNo * 104729);
@@ -495,22 +502,39 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
     if (stairSpots.some(s => Math.hypot(x - s.x, z - s.z) < BLOCK * 2.5)) return;
     const room = o >= 0 ? L.roomAt(bx, bz) : null;
     if (room?.lair) return;
-    if (trapRnd() < (o === -2 ? 0.08 : 0.025)) {
+    if (trapRnd() < (o === -2 ? 0.1 : 0.04)) {
       traps.push({ bx, bz, x, z, kind: TRAP_KINDS[Math.floor(trapRnd() * TRAP_KINDS.length)], state: 'hidden', mesh: null });
     }
   }));
   function showTrapMark(t) {
     if (t.mesh) group.remove(t.mesh);
     const g = new T.Group();
-    const sprungPit = t.kind === 'pit' && t.state === 'sprung';
-    const disc = new T.Mesh(new T.CircleGeometry(t.kind === 'pit' ? 1.3 : 1.0, 24).rotateX(-Math.PI / 2),
+    const isPit = t.kind === 'pit' || t.kind === 'spikes';
+    const sprungPit = isPit && t.state === 'sprung';
+    const disc = new T.Mesh(new T.CircleGeometry(isPit ? 1.3 : 1.0, 24).rotateX(-Math.PI / 2),
       new T.MeshStandardMaterial({ color: TRAP_COLOR[t.kind], roughness: 0.9, emissive: t.kind === 'fire' ? 0x3a0a00 : 0x000000 }));
     disc.position.y = 0.02;
     g.add(disc);
-    if (t.kind === 'pit') {
+    if (isPit) {
+      if (t.kind === 'spikes' && sprungPit) {
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4, r = 0.15 + (i % 3) * 0.35;
+          const sp = new T.Mesh(new T.ConeGeometry(0.07, 0.7, 6), new T.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.7, roughness: 0.4 }));
+          sp.position.set(Math.cos(a) * r, 0.35, Math.sin(a) * r);
+          g.add(sp);
+        }
+      }
       const rim = new T.Mesh(new T.RingGeometry(1.3, 1.5, 24).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: sprungPit ? 0x3a3028 : 0x8a8a8a, roughness: 1 }));
       rim.position.y = 0.025;
       g.add(rim);
+    } else if (t.kind === 'block' && t.state === 'sprung') {
+      for (let i = 0; i < 5; i++) {
+        const s = 0.3 + (i % 3) * 0.2;
+        const rock = new T.Mesh(new T.BoxGeometry(s, s * 0.7, s), new T.MeshStandardMaterial({ color: 0x6a6560, roughness: 1 }));
+        rock.position.set(Math.cos(i * 1.7) * 0.5, s * 0.35, Math.sin(i * 1.7) * 0.5);
+        rock.rotation.y = i;
+        g.add(rock);
+      }
     } else {
       const plate = new T.Mesh(new T.BoxGeometry(1.3, 0.05, 1.3), new T.MeshStandardMaterial({ color: 0x9a9aa2, roughness: 0.6 }));
       plate.position.y = 0.04;
@@ -537,7 +561,7 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
     group.traverse(o => { if (o.geometry && o.geometry !== boxGeo) o.geometry.dispose?.(); });
   }
 
-  return { group, level: L, explored, found, update, resolve, roomAt, stairNear, reveal, search, searchTraps, trapAt, trapNear, markTrap, traps, secretsLeft, dispose };
+  return { group, level: L, explored, found, update, resolve, roomAt, setBattle, stairNear, reveal, search, searchTraps, trapAt, trapNear, markTrap, traps, secretsLeft, dispose };
 }
 
 // The stone doorway outside the city gate, with torches and a sign. The opening faces the city (north, -z).

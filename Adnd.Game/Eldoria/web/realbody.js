@@ -294,6 +294,7 @@ function build(T, src, rig) {
   for (const key of Object.keys(seg)) {
     const base = key === 'torso' ? DEBUG.torso : DEBUG[key[0]];
     if (!rig.debug && (key[0] === 'u' || key[0] === 'f')) { /* sleeves cover the arms completely */ }
+    else if (key[0] === 'h' && parent(key).userData.fist) { /* a gripping hand is built round the weapon handle instead */ }
     else {
     const body = new T.Mesh(makeGeo(seg[key], key, 0), rig.debug ? new T.MeshStandardMaterial({ color: base }) : key === 'torso' ? torsoSkin() : wristClip(key, skinMat));
     body.name = 'realBody';

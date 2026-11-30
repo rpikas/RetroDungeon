@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -25,7 +25,7 @@ public sealed class EldoriaForm : Form
 {
     private const string Host = "eldoria.local";
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
-    private readonly IReadOnlyList<Character> _members;
+    private readonly List<Character> _members;
     private readonly int _seed;
     private readonly Random _random = new();
     private readonly CharacterRepository _characterRepository = new("Data/Characters");
@@ -42,7 +42,7 @@ public sealed class EldoriaForm : Form
     private const int MaxRerolls = 20;
     public EldoriaForm(IReadOnlyList<Character> members, int seed = 1, System.Drawing.PointF? startAt = null, string? ignorePlace = null)
     {
-        _members = members;
+        _members = members.ToList();
         _seed = seed;
         _startAt = startAt;
         _ignorePlace = ignorePlace;
@@ -58,7 +58,7 @@ public sealed class EldoriaForm : Form
     // Set when the party chose to walk into a building (a TownWalk place id) instead of leaving Eldoria.
     public string? PlaceId { get; private set; }
     public System.Drawing.PointF PlaceAt { get; private set; }
-    private readonly System.Drawing.PointF? _startAt;
+    private System.Drawing.PointF? _startAt;
     private readonly string? _ignorePlace;
     private const double _startHeading = Math.PI;
 
@@ -124,11 +124,32 @@ public sealed class EldoriaForm : Form
                 if (_encounterOpen) break;
                 BeginInvoke(OpenCamp);
                 break;
+            case "campAction":
+                var campAct = root.GetProperty("action").GetString() ?? "leave";
+                var campWho = root.TryGetProperty("who", out var cw) && cw.ValueKind == JsonValueKind.Number ? cw.GetInt32() : -1;
+                var campHours = root.TryGetProperty("hours", out var ch) && ch.ValueKind == JsonValueKind.Number ? ch.GetInt32() : 1;
+                var campOrder = root.TryGetProperty("order", out var co) && co.ValueKind == JsonValueKind.Array
+                    ? co.EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
+                BeginInvoke(() => HandleCampAction(campAct, campWho, campHours, campOrder));
+                break;
             case "fly":
                 if (_encounterOpen) break;
                 var flyFrom = root.GetProperty("from").GetString() ?? "";
                 var flyTo = root.GetProperty("to").GetString() ?? "";
                 BeginInvoke(() => HandleFly(flyFrom, flyTo));
+                break;
+            case "flyTime":
+                var flyLeft = root.TryGetProperty("seconds", out var fs) && fs.ValueKind == JsonValueKind.Number ? fs.GetDouble() : 0;
+                BeginInvoke(() => SaveFlySeconds(flyLeft));
+                break;
+            case "fall":
+                var meters = root.TryGetProperty("meters", out var fm) && fm.ValueKind == JsonValueKind.Number ? fm.GetDouble() : 0;
+                BeginInvoke(() => HandleFall(meters));
+                break;
+            case "buyHorse":
+                if (_encounterOpen) break;
+                var horseIndex = root.TryGetProperty("index", out var hi) && hi.ValueKind == JsonValueKind.Number ? hi.GetInt32() : -1;
+                BeginInvoke(() => HandleBuyHorse(horseIndex));
                 break;
             case "exit":
                 if (_encounterOpen) break;
@@ -161,38 +182,123 @@ public sealed class EldoriaForm : Form
     }
 
     private const int FlyCostPerTraveler = 10;
+    private const int HorseCost = 10;
 
-    // Dragonfly stations: 10 gp per traveler. Each member pays their own share, the richest cover anyone short.
-    private void HandleFly(string from, string to)
+    // Takes `total` gp from the party, split evenly; whoever is short is covered by the richest. False if the party lacks the gold.
+    private bool TryPay(int total)
     {
-        int cost = FlyCostPerTraveler * _members.Count;
-        if (_members.Sum(m => m.GoldPieces) < cost)
-        {
-            Post(new { type = "flyDenied", text = $"The dragonfly keeper wants {cost} gp ({FlyCostPerTraveler} per traveler), but the party cannot afford it." });
-            return;
-        }
+        var payers = _members;
+        if (payers.Count == 0 || payers.Sum(m => m.GoldPieces) < total)
+            return false;
 
-        var owed = _members.ToDictionary(m => m, _ => 0);
-        int shortfall = 0;
-        foreach (var m in _members)
+        var owed = payers.ToDictionary(m => m, _ => 0);
+        var share = total / payers.Count;
+        var left = total;
+        foreach (var m in payers)
         {
-            int pay = Math.Min(FlyCostPerTraveler, m.GoldPieces);
+            var pay = Math.Min(share, m.GoldPieces);
             owed[m] = pay;
-            shortfall += FlyCostPerTraveler - pay;
+            left -= pay;
         }
-        while (shortfall > 0)
+        while (left > 0)
         {
-            var richest = _members.OrderByDescending(m => m.GoldPieces - owed[m]).First();
+            var richest = payers.OrderByDescending(m => m.GoldPieces - owed[m]).First();
             owed[richest]++;
-            shortfall--;
+            left--;
         }
-        foreach (var m in _members)
+        foreach (var m in payers)
         {
             if (owed[m] == 0) continue;
             m.GoldPieces -= owed[m];
             _characterRepository.Save(m);
         }
+        return true;
+    }
+
+    // Dragonfly stations: 10 gp per traveler. Each member pays their own share, the richest cover anyone short.
+    private void HandleFly(string from, string to)
+    {
+        int cost = FlyCostPerTraveler * _members.Count;
+        if (!TryPay(cost))
+        {
+            Post(new { type = "flyDenied", text = $"The dragonfly keeper wants {cost} gp ({FlyCostPerTraveler} per traveler), but the party cannot afford it." });
+            return;
+        }
         Post(new { type = "flyApproved", from, to, text = $"The party pays {cost} gp ({FlyCostPerTraveler} per traveler) and climbs aboard." });
+    }
+
+    // Stables: a horse costs 10 gp. index -1 buys one for everybody who has none; the party's gold pays for it.
+    private void HandleBuyHorse(int index)
+    {
+        var buyers = index < 0
+            ? _members.Where(m => !m.HasHorse).ToList()
+            : _members.Where((m, i) => i == index && !m.HasHorse).ToList();
+        object Reply(string text) => new { type = "horses", mounted = _members.Select(m => m.HasHorse).ToArray(), text };
+        if (buyers.Count == 0)
+        {
+            Post(Reply("There is nothing to buy: everyone already has a horse."));
+            return;
+        }
+
+        var cost = HorseCost * buyers.Count;
+        var plural = buyers.Count == 1 ? "" : "s";
+        if (!TryPay(cost))
+        {
+            Post(Reply($"The stable master wants {cost} gp for {buyers.Count} horse{plural}, but the party only has {_members.Sum(m => m.GoldPieces)} gp."));
+            return;
+        }
+
+        foreach (var m in buyers)
+        {
+            m.HasHorse = true;
+            _characterRepository.Save(m);
+        }
+        Post(Reply($"The party pays {cost} gp for {buyers.Count} horse{plural} ({HorseCost} gp each)."));
+    }
+
+    private readonly Adnd.Data.Party.PartyRepository _partyRepository = new("Data/Party");
+
+    private void SaveFlySeconds(double seconds)
+    {
+        var party = _partyRepository.Load();
+        party.FlySecondsRemaining = Math.Max(0, seconds);
+        _partyRepository.Save(party);
+    }
+
+    // The Fly spell ran out in mid-air: everyone falls and takes 1d6 per 3 meters (max 20d6).
+    private void HandleFall(double meters)
+    {
+        try
+        {
+            var dice = Adnd.Core.Spells.Casting.Handlers.FlyHandler.FallDice(meters);
+            Log($"[Fall] The party falls {meters:0} m ({dice}d6 damage each).");
+            foreach (var c in _members.Where(m => !IsDown(m)))
+            {
+                var damage = Enumerable.Range(0, dice).Sum(_ => _random.Next(1, 7));
+                c.CurrentHitPoints = Math.Max(0, c.CurrentHitPoints - damage);
+                Log($"  {c.Name} takes {damage} damage.");
+                if (c.CurrentHitPoints <= 0)
+                {
+                    c.AddStatus(CharacterStatus.Dead);
+                    Log($"  {c.Name} dies!");
+                }
+                _characterRepository.Save(c);
+            }
+
+            SendStatus();
+            if (_members.All(IsDown))
+            {
+                MessageBox.Show(this, "The party has fallen in Eldoria.", "Eldoria", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Close();
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("Fall error: " + ex.Message);
+        }
+
+        Resume();
     }
 
     private void Post(object message) =>
@@ -200,63 +306,103 @@ public sealed class EldoriaForm : Form
 
     private bool _inCamp;
 
-    // C in Eldoria: pick a party member and open the camp screen (equip, spells, looks...) for them.
+    // C in Eldoria: the page shows its own camp screen; this sends it the party table.
     private void OpenCamp()
     {
-        if (_inCamp)
-            return;
-
         _inCamp = true;
-        try
-        {
-            var names = _members.Select(m => m.Name).ToList();
-            while (true)
-            {
-                var pick = PickMember(names);
-                if (pick == null)
-                    break;
-                using var inspect = new CampCharacterInspectForm(pick, names);
-                inspect.ShowDialog(this);
-            }
-        }
-        finally
-        {
-            _inCamp = false;
-            SendStatus();
-            _web.Focus();
-        }
+        Post(new { type = "campmenu", rows = PartyRows() });
     }
 
-    private string? PickMember(List<string> names)
+    private void LeaveCamp()
     {
-        using var dlg = new Form
+        _inCamp = false;
+        SendStatus();
+        var left = _partyRepository.Load().FlySecondsRemaining;
+        Post(new { type = "flyspell", seconds = left, text = left > 0 ? $"The party can fly for {left:0} more seconds (Space climbs, X descends)." : (string?)null });
+        _web.Focus();
+    }
+
+    // The camp screen's buttons: inspect or equip one member (or all), reorder the line-up, rest, leave.
+    private void HandleCampAction(string action, int who, int hours, List<int> order)
+    {
+        if (!_inCamp)
+            return;
+
+        var names = _members.Select(m => m.Name).ToList();
+        switch (action)
         {
-            Text = "Camp",
-            StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false,
-            MinimizeBox = false,
-            KeyPreview = true,
-            BackColor = System.Drawing.Color.FromArgb(34, 26, 14),
-            ClientSize = new System.Drawing.Size(320, 60 + names.Count * 36)
-        };
-        dlg.Controls.Add(new Label { Text = "Camp -- who?", ForeColor = System.Drawing.Color.FromArgb(240, 224, 176), Left = 12, Top = 14, AutoSize = true });
-        string? chosen = null;
-        for (int i = 0; i < names.Count; i++)
-        {
-            var name = names[i];
-            var b = new Button { Text = $"{i + 1}) {name}", Left = 12, Top = 44 + i * 36, Width = 296, Height = 30 };
-            b.Click += (_, _) => { chosen = name; dlg.DialogResult = DialogResult.OK; };
-            dlg.Controls.Add(b);
+            case "leave":
+                LeaveCamp();
+                return;
+            case "inspect":
+            case "equip":
+                if (who >= 0 && who < names.Count)
+                {
+                    using var inspect = new CampCharacterInspectForm(names[who], names) { StartWithEquip = action == "equip" };
+                    inspect.ShowDialog(this);
+                }
+                break;
+            case "equipAll":
+                foreach (var name in names)
+                {
+                    using var all = new CampCharacterInspectForm(name, names) { StartEquipSlots = true };
+                    all.ShowDialog(this);
+                    if (all.EquipSlotsAborted)
+                        break;
+                }
+                break;
+            case "reorder":
+                if (ApplyOrder(order))
+                    return;
+                break;
+            case "rest":
+                Rest(Math.Clamp(hours, 1, 72));
+                return;
         }
 
-        dlg.KeyDown += (_, e) =>
+        Post(new { type = "campmenu", rows = PartyRows() });
+        _web.Focus();
+    }
+
+    // Resting: every living member heals 1 HP per hour (up to their maximum); the page moves the clock and plays the camp.
+    private void Rest(int hours)
+    {
+        var healed = new List<object>();
+        foreach (var m in _members)
         {
-            var idx = e.KeyCode - Keys.D1;
-            if (idx >= 0 && idx < names.Count) { chosen = names[idx]; dlg.DialogResult = DialogResult.OK; }
-            else if (e.KeyCode == Keys.Escape) dlg.DialogResult = DialogResult.Cancel;
-        };
-        return dlg.ShowDialog(this) == DialogResult.OK ? chosen : null;
+            if (IsDown(m))
+                continue;
+            var gain = Math.Max(0, Math.Min(hours, m.MaxHitPoints - m.CurrentHitPoints));
+            if (gain <= 0)
+                continue;
+            m.CurrentHitPoints += gain;
+            _characterRepository.Save(m);
+            healed.Add(new { name = m.Name, amount = gain });
+        }
+
+        Post(new { type = "rest", hours, healed, rows = PartyRows() });
+    }
+
+    // Moves members to the order picked on the page (indexes into the current line-up).
+    private bool ApplyOrder(List<int> order)
+    {
+        var list = (List<Character>)_members;
+        if (order.Count != list.Count || order.Distinct().Count() != list.Count || order.Any(i => i < 0 || i >= list.Count))
+            return false;
+        var picked = order.Select(i => list[i]).ToList();
+        if (picked.SequenceEqual(list))
+            return false;
+
+        list.Clear();
+        list.AddRange(picked);
+        var party = _partyRepository.Load();
+        party.Members = list.Select(m => m.Name).ToList();
+        _partyRepository.Save(party);
+        _startAt = LastPosition;
+        SendParty();
+        Log("The party order is updated.");
+        Post(new { type = "campmenu", rows = PartyRows() });
+        return true;
     }
 
     private bool _roundDone;
@@ -491,13 +637,21 @@ public sealed class EldoriaForm : Form
     private readonly CharacterSavingThrowService _saves = new();
 
     // Dungeon traps: the page springs them and the rules (saves, damage, poison) are resolved here.
-    private void HandleTrap(string kind, int level)
+    private async void HandleTrap(string kind, int level)
     {
         try
         {
             var alive = _members.Where(m => !IsDown(m)).ToList();
             if (alive.Count == 0) { Resume(); return; }
             var mult = Math.Max(1, level);
+
+            void Fx(string fxKind, IEnumerable<Character> who)
+            {
+                var targets = new List<int>();
+                for (var i = 0; i < _members.Count; i++)
+                    if (who.Any(w => ReferenceEquals(w, _members[i]))) targets.Add(i);
+                Post(new { type = "trap", kind = fxKind, targets });
+            }
 
             bool Saves(Character c, SaveThrowType type, string label)
             {
@@ -525,12 +679,30 @@ public sealed class EldoriaForm : Form
                 {
                     var victim = alive[_random.Next(alive.Count)];
                     Log($"[Trap] The floor gives way! {victim.Name} falls into a pit.");
-                    Hurt(victim, _random.Next(1, 7) + (mult - 1));
+                                        Fx("pit", new[] { victim });                    Hurt(victim, _random.Next(1, 7) + (mult - 1));
+                    break;
+                }
+                case "spikes":
+                {
+                    var victim = alive[_random.Next(alive.Count)];
+                    Log($"[Trap] The floor gives way! {victim.Name} falls into a pit lined with spikes.");
+                    Fx("spikes", new[] { victim });
+                    Hurt(victim, _random.Next(1, 7) + _random.Next(1, 7) + (mult - 1));
+                    break;
+                }
+                case "block":
+                {
+                    var victim = alive[_random.Next(alive.Count)];
+                    var dmg = _random.Next(1, 7) + _random.Next(1, 7) + (mult - 1);
+                    Log($"[Trap] A huge stone block drops from the ceiling onto {victim.Name}! ({dmg} damage, half on a save)");
+                    Fx("block", new[] { victim });
+                    Hurt(victim, Saves(victim, SaveThrowType.BreathWeapon, "dodging") ? Math.Max(1, dmg / 2) : dmg);
                     break;
                 }
                 case "dart":
                 {
                     var victim = alive[_random.Next(alive.Count)];
+                    Fx("dart", new[] { victim });
                     Log($"[Trap] A hidden dart shoots from the wall and hits {victim.Name}.");
                     Hurt(victim, _random.Next(1, 4));
                     if (!IsDown(victim) && !Saves(victim, SaveThrowType.ParalyzationPoisonDeath, "poison"))
@@ -544,6 +716,7 @@ public sealed class EldoriaForm : Form
                 {
                     var dmg = _random.Next(1, 7) + mult;
                     Log($"[Trap] A jet of flame roars across the corridor! ({dmg} damage, half on a save)");
+                                        Fx("flame", alive);
                     foreach (var c in alive)
                         Hurt(c, Saves(c, SaveThrowType.BreathWeapon, "breath weapon") ? Math.Max(1, dmg / 2) : dmg);
                     break;
@@ -551,7 +724,7 @@ public sealed class EldoriaForm : Form
                 default:
                 {
                     Log("[Trap] A cloud of poison gas fills the air!");
-                    foreach (var c in alive)
+                                        Fx("gas", alive);                    foreach (var c in alive)
                     {
                         if (Saves(c, SaveThrowType.ParalyzationPoisonDeath, "poison")) continue;
                         c.AddStatus(CharacterStatus.Poisoned);
@@ -561,6 +734,7 @@ public sealed class EldoriaForm : Form
                 }
             }
 
+            await Task.Delay(2800);
             SendStatus();
             if (_members.All(IsDown))
             {
@@ -670,7 +844,28 @@ public sealed class EldoriaForm : Form
                     if (who.Any(w => ReferenceEquals(w, _members[i]) || w.Name == _members[i].Name)) targets.Add(i);
                 Post(new { type = "trap", kind, targets });
             };
+            Action<Character?, IReadOnlyList<CombatCoordinator.ChestLootShare>, IReadOnlyList<CombatCoordinator.ChestLootItem>, double> onLoot = (opener, shares, items, seconds) =>
+            {
+                int Idx(Character? c)
+                {
+                    if (c == null) return -1;
+                    for (var i = 0; i < _members.Count; i++)
+                        if (ReferenceEquals(_members[i], c) || _members[i].Name == c.Name) return i;
+                    return -1;
+                }
+                Post(new
+                {
+                    type = "chestloot",
+                    opener = Idx(opener),
+                    coins = shares.Select(s => new { member = Idx(s.Who), text = s.Coins }).ToList(),
+                    items = items.Select(s => new { member = Idx(s.Who), name = s.Item }).ToList(),
+                    seconds
+                });
+            };
+            Action<string, int> onAppeared = (name, n) => Post(new { type = "monsters", name, count = n });
+            _combat.MonstersAppeared += onAppeared;
             _combat.ChestPresenceChanged += onChest;
+            _combat.ChestLoot += onLoot;
             _combat.ChestWork += onWork;
             _combat.ChestTrapFx += onTrap;
             BeginEncounterView();
@@ -681,7 +876,9 @@ public sealed class EldoriaForm : Form
             finally
             {
                 EndEncounterView();
+                _combat.MonstersAppeared -= onAppeared;
                 _combat.ChestPresenceChanged -= onChest;
+                _combat.ChestLoot -= onLoot;
                 _combat.ChestWork -= onWork;
                 _combat.ChestTrapFx -= onTrap;
                 Post(new { type = "chest", show = false });
@@ -810,8 +1007,35 @@ public sealed class EldoriaForm : Form
         {
             type = "status",
             dead = _members.Select(IsDown).ToList(),
-            poisoned = _members.Select(m => !IsDown(m) && m.HasStatus(CharacterStatus.Poisoned)).ToList()
+            poisoned = _members.Select(m => !IsDown(m) && m.HasStatus(CharacterStatus.Poisoned)).ToList(),
+            rows = PartyRows()
         }));
+
+    // The party table of the maze: number, name, class, level, AC, HP and status.
+    private List<object> PartyRows() => _members.Select((m, i) =>
+    {
+        m.EnsureClassProgressions();
+        var statuses = new List<string>();
+        foreach (var (flag, text) in new[]
+                 {
+                     (CharacterStatus.Dead, "Dead"), (CharacterStatus.Poisoned, "Poisoned"), (CharacterStatus.Diseased, "Diseased"),
+                     (CharacterStatus.Paralyzed, "Paralyzed"), (CharacterStatus.Petrified, "Petrified"), (CharacterStatus.Asleep, "Asleep"),
+                     (CharacterStatus.Ashes, "Ashes"), (CharacterStatus.Lost, "Lost"), (CharacterStatus.Out, "Out"), (CharacterStatus.Invisible, "Invisible")
+                 })
+            if (m.HasStatus(flag)) statuses.Add(text);
+        if (statuses.Count == 0 && m.CurrentHitPoints <= 0) statuses.Add("Down");
+        return (object)new
+        {
+            n = i + 1,
+            name = m.Name,
+            cls = EncounterForm.GetClassCode(m),
+            level = m.Classes.Count <= 1 ? m.Level.ToString() : string.Join("/", m.Classes.Select(m.GetClassLevel)),
+            ac = m.ArmorClass,
+            hp = m.CurrentHitPoints,
+            maxHp = m.MaxHitPoints,
+            status = statuses.Count == 0 ? "-" : string.Join(", ", statuses)
+        };
+    }).ToList();
 
     /// <summary>What the page needs to draw one character; also used by the looks viewer.</summary>
     internal static object MemberInfo(Character m)
@@ -828,6 +1052,7 @@ public sealed class EldoriaForm : Form
             race = m.Race.ToString(),
             gender = m.Gender.ToString(),
             dead = IsDown(m),
+            horse = m.HasHorse,
             heightScale = AppearanceOptions.HeightScale(m),
             widthScale = AppearanceOptions.WidthScale(m),
             appearance = new
@@ -865,8 +1090,11 @@ public sealed class EldoriaForm : Form
             type = "party",
             seed = _seed,
             minimap = GameRulesProvider.Current.AdndMinimap,
+            timeScale = GameRulesProvider.Current.EldoriaTimeScale,
             start = _startAt is { } s ? new { x = s.X, z = s.Y, heading = _startHeading } : null,
             ignore = _ignorePlace,
+            flySeconds = _partyRepository.Load().FlySecondsRemaining,
+            rows = PartyRows(),
             members
         }));
     }

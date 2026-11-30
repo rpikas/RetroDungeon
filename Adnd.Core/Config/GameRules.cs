@@ -130,6 +130,9 @@ public class GameRules
     public bool ShowPositionInDungeonWizardry { get; set; } = true;
     // AD&D Maze only: draw a minimap of the whole floor (with traps, secret and one-way doors) beside the party list.
     public bool AdndMinimap { get; set; } = true;
+
+    // Eldoria: how many times faster game time runs than real time (100 = one real second is 100 game seconds).
+    public int EldoriaTimeScale { get; set; } = 100;
     // AD&D only: allow tattoos and piercings in the looks editor and show them on characters (under development).
     public bool TattooAndPiercings { get; set; } = false;
     // Wizardry only: age at which attribute gains on level-up stop being likely (random roll is 0 to twice this).

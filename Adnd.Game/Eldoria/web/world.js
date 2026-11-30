@@ -171,6 +171,54 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   const hemi = new THREE.HemisphereLight(0xbcd6ff, 0x4a5a2a, 0.9);
   scene.add(hemi);
 
+  // ---- time of day: the sun crosses the sky between 06:00 and 18:00, the moon and stars take over at night ----------
+  const SKY_DIST = 1000;
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(45, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff1d0, fog: false }));
+  const moonDisc = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 12), new THREE.MeshBasicMaterial({ color: 0xdfe6ff, fog: false }));
+  const moonLight = new THREE.DirectionalLight(0x7f9fff, 0);
+  const starPos = new Float32Array(500 * 3);
+  const starRnd = mulberry(seed + 99);
+  for (let i = 0; i < 500; i++) {
+    const th = starRnd() * Math.PI * 2, ph = Math.acos(starRnd() * 0.95 + 0.05);
+    starPos.set([Math.sin(ph) * Math.cos(th) * 1500, Math.cos(ph) * 1500, Math.sin(ph) * Math.sin(th) * 1500], i * 3);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.5, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  stars.frustumCulled = false;
+  scene.add(sunDisc, moonDisc, stars, moonLight, moonLight.target);
+  const sunDir = new THREE.Vector3(0.6, 0.8, 0.35).normalize();
+  const skyNight = new THREE.Color(0x04060e), skyDay = new THREE.Color(0x9ec3e6), skyDusk = new THREE.Color(0xf0804a), sky = new THREE.Color();
+  const sunWhite = new THREE.Color(0xfff1d0), sunOrange = new THREE.Color(0xff8a40);
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let hour = 9;
+  let indoors = false;
+
+  function applyTime() {
+    const a = (hour - 6) / 12 * Math.PI;
+    sunDir.set(-Math.cos(a), Math.sin(a), 0.35).normalize();
+    if (indoors) return;
+    const el = sunDir.y;
+    const day = smooth(-0.08, 0.3, el);
+    const dusk = Math.exp(-Math.pow((el - 0.02) / 0.16, 2));
+    sky.copy(skyNight).lerp(skyDay, day).lerp(skyDusk, dusk * 0.55);
+    sun.color.copy(sunWhite).lerp(sunOrange, dusk);
+    sun.intensity = 2.4 * Math.min(1, Math.max(0, (el + 0.02) * 4));
+    sunDisc.material.color.copy(sunWhite).lerp(sunOrange, dusk);
+    sunDisc.visible = el > -0.12;
+    moonDisc.visible = el < 0.12;
+    moonLight.intensity = 0.4 * (1 - day);
+    hemi.intensity = 0.14 + 0.76 * day;
+    hemi.color.set(0x4a5a9a).lerp(new THREE.Color(0xbcd6ff), day);
+    scene.environmentIntensity = 0.08 + 0.67 * day;
+    stars.material.opacity = (1 - day) * (1 - day);
+    stars.visible = stars.material.opacity > 0.02;
+    if (scene.background?.isColor) scene.background.copy(sky);
+    if (scene.fog) scene.fog.color.copy(sky);
+  }
+  function setTimeOfDay(h) { hour = ((h % 24) + 24) % 24; applyTime(); }
+  applyTime();
+
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x2a6f9e, transparent: true, opacity: 0.82, roughness: 0.15, metalness: 0.2 }));
@@ -247,8 +295,13 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK);
     water.position.x = p.x;
     water.position.z = p.z;
-    sun.position.set(p.x + 120, 180, p.z + 80);
+    sun.position.set(p.x + sunDir.x * 220, sunDir.y * 220, p.z + sunDir.z * 220);
     sun.target.position.set(p.x, 0, p.z);
+    sunDisc.position.set(p.x + sunDir.x * SKY_DIST, sunDir.y * SKY_DIST, p.z + sunDir.z * SKY_DIST);
+    moonDisc.position.set(p.x - sunDir.x * SKY_DIST, -sunDir.y * SKY_DIST, p.z - sunDir.z * SKY_DIST);
+    moonLight.position.set(p.x - sunDir.x * 100, -sunDir.y * 100 + 20, p.z - sunDir.z * 100);
+    moonLight.target.position.set(p.x, 0, p.z);
+    stars.position.set(p.x, 0, p.z);
     if (cx === lastCx && cz === lastCz) return;
     lastCx = cx; lastCz = cz;
 
@@ -274,13 +327,18 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   // Underground: the sky, sun, sea and terrain are switched off, the ground becomes level and the air dark.
   function setIndoors(on) {
     flat = on ? 0 : null;
+    indoors = on;
     group.visible = !on;
     water.visible = !on;
     sun.visible = !on;
+    for (const o of [sunDisc, moonDisc, stars]) o.visible = !on && o.visible;
+    moonLight.visible = !on;
     hemi.intensity = on ? 0.7 : 0.9;
+    hemi.color.set(0xbcd6ff);
     scene.background = new THREE.Color(on ? 0x050407 : 0x9ec3e6);
     scene.fog = on ? new THREE.Fog(0x050407, 18, 80) : new THREE.Fog(0xb8d2ea, 150, 520);
+    if (!on) { sunDisc.visible = moonDisc.visible = stars.visible = true; applyTime(); }
   }
 
-  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, waterLevel: WATER_LEVEL, seed };
+  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, waterLevel: WATER_LEVEL, seed };
 }

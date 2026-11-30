@@ -61,7 +61,7 @@ export function makeDragonfly(T, scale = 1) {
   return g;
 }
 
-function nameBoard(T, text) {
+export function nameBoard(T, text) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;
   const g = c.getContext('2d');

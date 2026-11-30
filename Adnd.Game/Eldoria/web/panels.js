@@ -79,3 +79,148 @@ function update() {
 
 setInterval(update, 150);
 update();
+
+// ---- resizing: a grip on the corner away from the anchored edges of the text areas ------------------------------
+const gripCss = document.createElement('style');
+gripCss.textContent = `
+  .pgrip { position: fixed; z-index: 30; width: 14px; height: 14px; opacity: 0.55; display: none; touch-action: none; }
+  .pgrip:hover { opacity: 1; }
+  .pgrip.br { cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, #c9a24a 50%, #c9a24a 60%, transparent 60%, transparent 72%, #c9a24a 72%, #c9a24a 82%, transparent 82%); }
+  .pgrip.tr { cursor: nesw-resize; background: linear-gradient(45deg, transparent 18%, #c9a24a 18%, #c9a24a 28%, transparent 28%, transparent 40%, #c9a24a 40%, #c9a24a 50%, transparent 50%); transform: scaleY(-1); }
+  .pgrip.tl { cursor: nwse-resize; background: linear-gradient(135deg, #c9a24a 18%, transparent 18%, transparent 28%, #c9a24a 28%, #c9a24a 38%, transparent 38%); }
+`;
+document.head.appendChild(gripCss);
+
+// corner: where the grip sits; the opposite corner stays put while the area grows.
+const resizables = [
+  { key: 'hud', corner: 'br', min: [160, 60] },
+  { key: 'log', corner: 'tr', min: [160, 50] },
+  { key: 'help', corner: 'tl', min: [160, 40] },
+  { key: 'map', corner: 'tl', min: [140, 140], square: true, el: mapEl },
+];
+const sizeKey = k => 'eldoria.size.' + k;
+// Positions: any view can be moved with its ✥ handle; the place is remembered and is kept inside the window.
+const posKey = k => 'eldoria.pos.' + k;
+function setPos(el, left, top) {
+  const b = el.getBoundingClientRect();
+  left = Math.min(Math.max(0, left), Math.max(0, window.innerWidth - b.width));
+  top = Math.min(Math.max(0, top), Math.max(0, window.innerHeight - b.height));
+  el.style.left = left + 'px'; el.style.top = top + 'px';
+  el.style.setProperty('right', 'auto', 'important'); el.style.setProperty('bottom', 'auto', 'important');
+}
+function savePos(key, left, top) {
+  try { localStorage.setItem(posKey(key), JSON.stringify([left, top])); } catch { /* storage unavailable */ }
+}
+const moveCss = document.createElement('style');
+moveCss.textContent = `.pmove { position: fixed; z-index: 30; width: 20px; height: 20px; box-sizing: border-box; padding: 0; cursor: move; color: #f0e6c8;
+  background: rgba(40, 28, 10, 0.9); border: 1px solid #8a7340; border-radius: 4px; font: 14px/16px Georgia, serif; display: none; touch-action: none; }
+  .pmove:hover { background: #6a4a20; }`;
+document.head.appendChild(moveCss);
+for (const p of panels) {
+  p.mover = document.createElement('button');
+  p.mover.className = 'pmove';
+  p.mover.textContent = '\u2725';
+  p.mover.title = 'Drag to move';
+  document.body.appendChild(p.mover);
+  p.mover.addEventListener('mousedown', e => e.stopPropagation());
+  p.mover.addEventListener('pointerdown', e => {
+    const el = p.el();
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    p.mover.setPointerCapture(e.pointerId);
+    const start = el.getBoundingClientRect();
+    const x0 = e.clientX, y0 = e.clientY;
+    const move = m => setPos(el, start.left + m.clientX - x0, start.top + m.clientY - y0);
+    const up = () => {
+      p.mover.removeEventListener('pointermove', move);
+      p.mover.removeEventListener('pointerup', up);
+      const b = el.getBoundingClientRect();
+      savePos(p.key, b.left, b.top);
+    };
+    p.mover.addEventListener('pointermove', move);
+    p.mover.addEventListener('pointerup', up);
+  });
+}
+function restorePositions() {
+  for (const p of panels) {
+    const el = p.el();
+    if (!el || p.positioned === el) continue;
+    p.positioned = el;
+    try { const s = JSON.parse(localStorage.getItem(posKey(p.key)) ?? 'null'); if (s) setPos(el, s[0], s[1]); } catch { /* ignore */ }
+  }
+}
+function placeMovers() {
+  for (const p of panels) {
+    const el = p.el();
+    if (!el || p.collapsed || getComputedStyle(el).display === 'none') { p.mover.style.display = 'none'; continue; }
+    const b = el.getBoundingClientRect();
+    p.mover.style.display = 'block';
+    p.mover.style.left = (b.right - 46) + 'px';
+    p.mover.style.top = (b.top + 3) + 'px';
+  }
+}
+for (const r of resizables) {
+  r.el ??= () => document.getElementById(r.key);
+  const apply = (w, h) => {
+    const el = r.el();
+    if (!el) return;
+    el.style.boxSizing = 'border-box';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.style.maxHeight = 'none';
+    el.style.maxWidth = 'none';
+    el.style.overflow = 'auto';
+  };
+  try { const s = JSON.parse(localStorage.getItem(sizeKey(r.key)) ?? 'null'); if (s) r.saved = s; } catch { /* ignore */ }
+  r.grip = document.createElement('div');
+  r.grip.className = 'pgrip ' + r.corner;
+  r.grip.title = 'Drag to resize';
+  document.body.appendChild(r.grip);
+  r.grip.addEventListener('mousedown', e => e.stopPropagation());
+  r.grip.addEventListener('pointerdown', e => {
+    const el = r.el();
+    if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    r.grip.setPointerCapture(e.pointerId);
+    const start = el.getBoundingClientRect();
+    const x0 = e.clientX, y0 = e.clientY;
+    const dirX = r.corner === 'tl' ? -1 : 1, dirY = r.corner === 'br' ? 1 : -1;
+    const move = m => {
+      let w = Math.min(window.innerWidth - 24, Math.max(r.min[0], start.width + (m.clientX - x0) * dirX));
+      let h = Math.min(window.innerHeight - 24, Math.max(r.min[1], start.height + (m.clientY - y0) * dirY));
+      if (r.square) { w = h = Math.min(w, h); }
+      apply(w, h);
+      // keep the corner opposite the grip where it was, whatever edges the area was anchored to
+      setPos(el, r.corner === 'tl' ? start.right - w : start.left, r.corner === 'br' ? start.top : start.bottom - h);
+    };
+    const up = () => {
+      r.grip.removeEventListener('pointermove', move);
+      r.grip.removeEventListener('pointerup', up);
+      const b = el.getBoundingClientRect();
+      r.saved = [b.width, b.height];
+      try { localStorage.setItem(sizeKey(r.key), JSON.stringify(r.saved)); } catch { /* storage unavailable */ }
+      savePos(r.key, b.left, b.top);
+    };
+    r.grip.addEventListener('pointermove', move);
+    r.grip.addEventListener('pointerup', up);
+  });
+  r.restore = () => { const e = r.el(); if (r.saved && e && r.restored !== e) { apply(r.saved[0], r.saved[1]); r.restored = e; } };
+}
+
+function placeGrips() {
+  for (const r of resizables) r.restore();
+  restorePositions();
+  placeMovers();
+  for (const r of resizables) {
+    r.restore();
+    const el = r.el();
+    const panel = panels.find(p => p.key === r.key);
+    if (!el || panel.collapsed || getComputedStyle(el).display === 'none') { r.grip.style.display = 'none'; continue; }
+    const b = el.getBoundingClientRect();
+    r.grip.style.display = 'block';
+    r.grip.style.left = (r.corner === 'tl' ? b.left + 1 : b.right - 15) + 'px';
+    r.grip.style.top = (r.corner === 'br' ? b.bottom - 15 : r.corner === 'tr' ? b.top + 26 : b.top + 1) + 'px';
+  }
+}
+setInterval(placeGrips, 150);
+placeGrips();

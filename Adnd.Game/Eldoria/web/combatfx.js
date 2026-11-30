@@ -285,6 +285,156 @@ export function createCombatFx(THREE, scene, lookup) {
       });
     },
 
+    // Fireball: a blazing ball with a flaming tail flies from the caster to the target group and explodes there.
+    fireball(info) {
+      const k = info.k ?? 1;
+      const from = (info.from ?? info.center.clone().add(new THREE.Vector3(0, 0, -6))).clone();
+      from.y += 1.6;
+      const to = info.center.clone(); to.y += 1.2;
+      const FLIGHT = 0.9, TRAIL = 14, r = 0.45 + 0.1 * k;
+      const g = new THREE.Group();
+      const head = new THREE.Group();
+      const outer = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), flameMat(0xff6a1a));
+      const core = new THREE.Mesh(new THREE.SphereGeometry(r * 0.6, 14, 10), flameMat(0xfff2a0));
+      const light = new THREE.PointLight(0xff7a2a, 6, 14);
+      head.add(outer, core, light);
+      g.add(head);
+      const trail = [];
+      for (let j = 0; j < TRAIL; j++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r * 0.8, 8, 6), flameMat(j < 5 ? 0xff9a2a : 0xe0501a));
+        g.add(m); trail.push(m);
+      }
+      const posAt = f => new THREE.Vector3().lerpVectors(from, to, f).add(new THREE.Vector3(0, Math.sin(f * Math.PI) * 0.9, 0));
+      let boom = false;
+      add(g, FLIGHT + 0.1, p => {
+        const t = p * (FLIGHT + 0.1);
+        const f = clamp01(t / FLIGHT);
+        const flying = t < FLIGHT;
+        head.visible = flying;
+        if (flying) {
+          head.position.copy(posAt(f));
+          const flick = 1 + Math.sin(t * 50) * 0.12;
+          outer.scale.setScalar(flick); core.scale.setScalar(2 - flick);
+          if (Math.random() < 0.6) sparks(head.position, 0xffa030, 2);
+        }
+        trail.forEach((m, j) => {
+          const tf = clamp01((t - (j + 1) * 0.035) / FLIGHT);
+          m.visible = flying && t - (j + 1) * 0.035 > 0;
+          if (m.visible) { m.position.copy(posAt(tf)); m.scale.setScalar(1 - j / TRAIL); m.material.opacity = 0.8 * (1 - j / TRAIL); }
+        });
+        if (t >= FLIGHT && !boom) { boom = true; spellFx.burst(info, 0xff6a1a); }
+      });
+    },
+
+    // Illusions (Permanent/Spectral/Phantasmal Force): a shimmering phantom dragon swoops in, breathes fire on the
+    // enemy group and flies off again.
+    dragon(info) {
+      const k = info.k ?? 1;
+      const LIFE = 3.9;
+      const root = new THREE.Group();
+      const bodyMat = new THREE.MeshBasicMaterial({ color: 0x8f6cff, transparent: true, opacity: 0.6, depthWrite: false });
+      const wingMat = new THREE.MeshBasicMaterial({ color: 0xb59cff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+      const mats = [bodyMat, wingMat];
+      const dragon = new THREE.Group();
+      const part = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+        const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); dragon.add(m); return m;
+      };
+      const sph = new THREE.SphereGeometry(1, 14, 10);
+      part(sph, bodyMat, 0, 0, 0, 0.9, 0.8, 2.2);
+      part(sph, bodyMat, 0, 0.45, 2.0, 0.45, 0.45, 0.9);
+      part(sph, bodyMat, 0, 0.9, 2.8, 0.4, 0.4, 0.7);
+      const head = new THREE.Group();
+      head.position.set(0, 1.15, 3.5);
+      dragon.add(head);
+      const skull = new THREE.Mesh(sph, bodyMat); skull.scale.set(0.45, 0.4, 0.75); head.add(skull);
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 8), bodyMat); snout.rotation.x = Math.PI / 2; snout.position.z = 0.8; head.add(snout);
+      for (const s of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.7, 6), wingMat);
+        horn.position.set(s * 0.25, 0.4, -0.3); horn.rotation.x = -1.1; head.add(horn);
+        for (const z of [-0.9, 0.9]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 0.9, 6), bodyMat);
+          leg.position.set(s * 0.65, -0.8, z); leg.rotation.x = 0.4; dragon.add(leg);
+        }
+      }
+      const tail = [];
+      for (let j = 0; j < 9; j++) {
+        const m = new THREE.Mesh(sph, bodyMat);
+        m.scale.setScalar(0.62 - j * 0.055);
+        dragon.add(m); tail.push(m);
+      }
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0.6); wingShape.lineTo(1.6, 0.9); wingShape.lineTo(3.6, 0.5); wingShape.lineTo(3.0, -0.2);
+      wingShape.lineTo(2.6, -0.9); wingShape.lineTo(1.6, -0.3); wingShape.lineTo(1.0, -1.3); wingShape.lineTo(0, -0.9);
+      const wingGeo = new THREE.ShapeGeometry(wingShape).rotateX(-Math.PI / 2);
+      const wings = [-1, 1].map(s => {
+        const pivot = new THREE.Group();
+        pivot.position.set(s * 0.5, 0.7, 0.4);
+        const w = new THREE.Mesh(wingGeo, wingMat); w.scale.x = s * 1.3; w.scale.z = 1.3; pivot.add(w);
+        dragon.add(pivot);
+        return { pivot, s };
+      });
+      const dlight = new THREE.PointLight(0xa080ff, 3, 12); dragon.add(dlight);
+      dragon.scale.setScalar(0.9 + 0.15 * k);
+      root.add(dragon);
+
+      const center = info.center.clone();
+      const toward = info.toward.clone();
+      const tgt = center.clone().add(new THREE.Vector3(0, 0.8, 0));
+      const hover = center.clone().addScaledVector(toward, 5.5).add(new THREE.Vector3(0, 4.2, 0));
+      const start = hover.clone().addScaledVector(toward, 18).add(new THREE.Vector3(0, 4, 0));
+      const end = center.clone().addScaledVector(toward, -16).add(new THREE.Vector3(0, 10, 0));
+      const flatDir = toward.clone().negate(); flatDir.y = 0.05; flatDir.normalize();
+
+      const N = 32;
+      const flames = [];
+      for (let i = 0; i < N; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), flameMat(i % 3 ? 0xff7a1a : 0xffd060));
+        m.visible = false;
+        m.userData.off = new THREE.Vector3((Math.random() - 0.5) * 2.2, (Math.random() - 0.3) * 1.6, (Math.random() - 0.5) * 2.2);
+        root.add(m); flames.push(m);
+      }
+      const fireLight = new THREE.PointLight(0xff7a2a, 0, 16);
+      fireLight.position.copy(tgt).add(new THREE.Vector3(0, 1.5, 0));
+      root.add(fireLight);
+
+      const ease = x => x * x * (3 - 2 * x);
+      let burned = false;
+      add(root, 3.0, p => {
+        const t = p * LIFE;
+        const fly = ease(clamp01(t / 1.2));
+        const out = ease(clamp01((t - 2.7) / 1.2));
+        const w = ease(clamp01((t - 1.0) / 0.4)) * (1 - ease(clamp01((t - 2.6) / 0.3)));
+        const pos = t < 2.7 ? start.clone().lerp(hover, fly) : hover.clone().lerp(end, out * out);
+        if (t >= 1.2 && t < 2.7) pos.y += Math.sin(t * 3) * 0.2;
+        dragon.position.copy(pos);
+        const dir = flatDir.clone().lerp(tgt.clone().sub(pos).normalize(), w);
+        if (t >= 2.7) dir.lerp(end.clone().sub(hover).normalize(), out);
+        dragon.lookAt(pos.clone().add(dir));
+        const flap = Math.sin(t * (t < 1.2 || t > 2.7 ? 9 : 5));
+        wings.forEach(({ pivot, s }) => { pivot.rotation.z = -s * flap * 0.55; });
+        tail.forEach((m, j) => m.position.set(Math.sin(t * 4 - j * 0.7) * 0.08 * j, -0.1 - j * 0.03, -2.0 - j * 0.62));
+        head.rotation.x = w * 0.25;
+        const fade = clamp01(t / 0.4) * (1 - clamp01((t - 3.5) / 0.4));
+        const shimmer = 0.9 + Math.sin(t * 30) * 0.1;
+        bodyMat.opacity = 0.6 * fade * shimmer; wingMat.opacity = 0.5 * fade * shimmer;
+        dlight.intensity = 3 * fade;
+        if (Math.random() < 0.5) sparks(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5), (Math.random() - 0.5) * 3)), 0xc0a8ff, 1);
+
+        const mouth = head.getWorldPosition(new THREE.Vector3());
+        const breathing = t > 1.2 && t < 2.6;
+        flames.forEach((m, i) => {
+          const u = ((t - 1.2) * 1.8 + i / N) % 1;
+          m.visible = breathing;
+          if (!breathing) return;
+          m.position.lerpVectors(mouth, tgt, u).addScaledVector(m.userData.off, u);
+          m.scale.setScalar(0.3 + u * 2.6 * (0.8 + 0.2 * k));
+          m.material.opacity = 0.9 * (1 - u * 0.7) * w;
+        });
+        fireLight.intensity = breathing ? 6 * k * w * (0.8 + 0.2 * Math.sin(t * 40)) : 0;
+        if (t > 1.5 && !burned) { burned = true; spellFx.burst({ center, width: info.width, k: 0.9 * k }, 0xff6a1a); }
+      });
+    },
+
     burst(info, hex) {
       const k = info.k ?? 1;
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), flameMat(hex));
@@ -470,6 +620,255 @@ export function createCombatFx(THREE, scene, lookup) {
       }
     },
 
+    // Fire Storm / Ice Storm: a boiling cloud rolls in over the whole group and rains flames or ice and hail on it.
+    storm(info, ice) {
+      const k = info.k ?? 1;
+      const LIFE = 3.4, R = info.width * 0.7 + 3;
+      const cloudHex = ice ? 0x8fa8c0 : 0x5a2010, rainHex = ice ? 0xcdf2ff : 0xff6a1a, coreHex = ice ? 0xffffff : 0xffd060;
+      const g = new THREE.Group();
+      g.position.copy(info.center);
+      const cloudMat = new THREE.MeshBasicMaterial({ color: cloudHex, transparent: true, opacity: 0.0, depthWrite: false });
+      const puffs = [];
+      for (let i = 0; i < 16; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), cloudMat);
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R;
+        m.position.set(Math.cos(a) * r, 11 + Math.random() * 2, Math.sin(a) * r);
+        m.userData = { s: 2.6 + Math.random() * 2.2, seed: Math.random() * 6 };
+        g.add(m); puffs.push(m);
+      }
+      const glowMat = flameMat(rainHex);
+      const underglow = new THREE.Mesh(new THREE.CircleGeometry(R * 1.1, 24), glowMat);
+      underglow.rotation.x = -Math.PI / 2; underglow.position.y = 0.08;
+      g.add(underglow);
+      const light = new THREE.PointLight(rainHex, 0, R * 3);
+      light.position.y = 6; g.add(light);
+      const flameGeo = () => {
+        const pts = [[0.001, -0.5], [0.26, -0.38], [0.34, -0.1], [0.24, 0.3], [0.12, 0.7], [0.001, 1.25]].map(([r, y]) => new THREE.Vector2(r, y));
+        return new THREE.LatheGeometry(pts, 8);
+      };
+      const rainGeo = ice ? new THREE.ConeGeometry(0.16, 0.9, 5) : flameGeo();
+      const rainMat = ice ? new THREE.MeshBasicMaterial({ color: rainHex }) : flameMat(rainHex);
+      const coreMat = flameMat(coreHex);
+      const drops = [];
+      const n = Math.round(70 + 50 * k);
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(rainGeo, i % 4 === 0 && !ice ? coreMat : rainMat);
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R;
+        m.userData = { x: Math.cos(a) * r, z: Math.sin(a) * r, off: Math.random(), speed: 1.4 + Math.random() * 1.2, spin: Math.random() * 6 };
+        g.add(m); drops.push(m);
+      }
+      // flame tongues licking up from the ground
+      const tongues = [];
+      if (!ice) for (let i = 0; i < 34; i++) {
+        const t = new THREE.Mesh(flameGeo(), flameMat(i % 3 === 0 ? 0xffd060 : i % 3 === 1 ? 0xff7a1a : 0xff4a08));
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R * 0.95;
+        t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        t.userData = { s: 0.9 + Math.random() * 1.1, seed: Math.random() * 6, sp: 5 + Math.random() * 5 };
+        g.add(t); tongues.push(t);
+      }
+      let lastSplash = 0;
+      add(g, LIFE, p => {
+        const fade = clamp01(p / 0.15) * (p > 0.85 ? (1 - p) / 0.15 : 1);
+        const now = performance.now() / 1000;
+        cloudMat.opacity = 0.75 * fade;
+        puffs.forEach(m => {
+          const sc = m.userData.s * (1 + 0.12 * Math.sin(now * 2 + m.userData.seed));
+          m.scale.set(sc * 1.5, sc * 0.7, sc * 1.5);
+        });
+        glowMat.opacity = 0.35 * fade * (0.7 + 0.3 * Math.sin(now * 14));
+        light.intensity = (ice ? 3 : 6) * k * fade * (0.8 + 0.2 * Math.sin(now * 17));
+        drops.forEach(m => {
+          const d = m.userData;
+          const f = (p * d.speed * 3 + d.off) % 1;
+          m.visible = fade > 0.05;
+          m.position.set(d.x + (1 - f) * 3, 0.2 + (1 - f) * 11, d.z);
+          if (ice) { m.rotation.set(0, 0, 2.6); m.rotation.y = d.spin + now * 4; }
+          else m.scale.set(1 + 0.25 * Math.sin(now * 20 + d.spin), 1 + (1 - f) * 1.2, 1 + 0.25 * Math.cos(now * 18 + d.spin));
+        });
+        tongues.forEach(t => {
+          const d = t.userData, w = Math.sin(now * d.sp + d.seed);
+          const h = d.s * (1.3 + 0.7 * w) * k ** 0.3;
+          t.visible = fade > 0.05;
+          t.scale.set(d.s * (1 + 0.3 * Math.cos(now * d.sp * 0.8 + d.seed)), h * fade, d.s);
+          t.rotation.z = 0.25 * Math.sin(now * d.sp * 0.6 + d.seed);
+          t.position.y = 0.5 * h * fade;
+        });
+        if (fade > 0.5 && now - lastSplash > 0.12) {
+          lastSplash = now;
+          const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R * 0.9;
+          sparks(info.center.clone().add(new THREE.Vector3(Math.cos(a) * r, 0.3, Math.sin(a) * r)), rainHex, 6);
+        }
+      });
+    },
+
+    // Finger of Death: the caster points a straight arm at one foe; a dark beam stabs from the fingertip to its heart,
+    // which pulses, flashes and goes still.
+    finger(info) {
+      const k = info.k ?? 1;
+      const a = info.fingertip, b = info.heart;
+      const dir = b.clone().sub(a), len = dir.length();
+      dir.normalize();
+      const Y = new THREE.Vector3(0, 1, 0);
+      const q = new THREE.Quaternion().setFromUnitVectors(Y, dir);
+      const addMat = (hex, o = 1) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+      const g = new THREE.Group();
+      // a pale pointing finger with a glowing nail, laid along the beam
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.22, 4, 8), new THREE.MeshStandardMaterial({ color: 0xe8c4a0, roughness: 0.7 }));
+      finger.position.copy(a).addScaledVector(dir, -0.04);
+      finger.quaternion.copy(q);
+      const tipMat = addMat(0xd8a0ff, 0);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), tipMat);
+      orb.position.copy(a);
+      const orbCore = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), addMat(0xffffff, 0));
+      orbCore.position.copy(a);
+      // beam: bright core plus a wider violet halo, and a dark sheath so it reads as death rather than light
+      const coreMat = addMat(0xffffff, 0), haloMat = addMat(0xa040ff, 0), sheathMat = new THREE.MeshBasicMaterial({ color: 0x120018, transparent: true, opacity: 0, depthWrite: false });
+      const mk = (r, mat) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 8, 1, true), mat);
+        m.quaternion.copy(q); m.position.copy(a).addScaledVector(dir, len / 2); m.scale.y = 0.001; return m;
+      };
+      const core = mk(0.035, coreMat), halo = mk(0.11, haloMat), sheath = mk(0.17, sheathMat);
+      // rings travelling along the beam
+      const rings = [];
+      const ringMat = addMat(0xe0b0ff, 0);
+      for (let i = 0; i < 5; i++) {
+        const r = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.012, 6, 20), ringMat);
+        r.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+        r.userData.off = i / 5; g.add(r); rings.push(r);
+      }
+      // the heart: a dark red pulse and a shock ring
+      const heartMat = addMat(0xff1030, 0);
+      const heart = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), heartMat);
+      heart.position.copy(b);
+      const shockMat = addMat(0xff60a0, 0);
+      const shock = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), shockMat);
+      shock.position.copy(b); shock.lookAt(b.clone().add(dir));
+      const light = new THREE.PointLight(0xa040ff, 0, 10);
+      light.position.copy(b);
+      g.add(finger, orb, orbCore, core, halo, sheath, heart, shock, light);
+      const LIFE = 2.3, CHARGE = 0.35, BEAM = 0.72;
+      let burst = false;
+      add(g, LIFE, p => {
+        const now = performance.now() / 1000;
+        const charge = clamp01(p / CHARGE);
+        const fade = p > 0.88 ? (1 - p) / 0.12 : 1;
+        // fingertip orb gathers energy
+        const os = (0.03 + 0.09 * charge) * (1 + 0.15 * Math.sin(now * 30));
+        orb.scale.setScalar(os * (p > BEAM ? 1.3 : 1)); orbCore.scale.setScalar(os * 0.5);
+        tipMat.opacity = 0.9 * charge * fade; orbCore.material.opacity = charge * fade;
+        // the beam strikes the instant the charge is full
+        const strike = clamp01((p - CHARGE) / 0.04);
+        const beamOn = p >= CHARGE && p < BEAM;
+        const width = (1 + 0.25 * Math.sin(now * 45)) * (p < BEAM ? 1 : Math.max(0, 1 - (p - BEAM) / 0.12));
+        for (const [m, o, w] of [[core, coreMat, 1], [halo, haloMat, 1.4], [sheath, sheathMat, 1.8]]) {
+          m.scale.set(width * w * (1 + 0.1 * k), strike * len, width * w * (1 + 0.1 * k));
+          o.opacity = (o === sheathMat ? 0.55 : 0.9) * (p >= CHARGE && width > 0.02 ? 1 : 0);
+        }
+        ringMat.opacity = beamOn ? 0.8 : 0;
+        rings.forEach(r => {
+          const t = (r.userData.off + now * 1.8) % 1;
+          r.position.copy(a).addScaledVector(dir, t * len);
+          r.scale.setScalar(1.2 - t * 0.7);
+          r.visible = beamOn;
+        });
+        // the heart: hit, two heavy beats, then dark stillness
+        if (p >= CHARGE && !burst) { burst = true; sparks(b, 0xc070ff, Math.round(30 * k)); sparks(b, 0xff2050, 20); }
+        const h = p - CHARGE;
+        if (h > 0) {
+          const beat = h < 0.55 ? Math.max(0, Math.sin(h * 26)) : 0;
+          heart.scale.setScalar(0.1 + 0.2 * beat + (h < 0.05 ? h * 3 : 0));
+          heartMat.opacity = (h < 0.55 ? 0.9 : Math.max(0, 0.9 - (h - 0.55) * 4)) * fade;
+          const sh = clamp01(h / 0.3);
+          shock.scale.setScalar(0.2 + sh * 1.6 * (0.8 + 0.3 * k));
+          shockMat.opacity = (1 - sh) * 0.8;
+          light.intensity = (h < 0.5 ? 9 * k * (0.7 + 0.3 * Math.sin(now * 30)) : Math.max(0, 9 * k * (1 - (h - 0.5) * 3))) * fade;
+        }
+      });
+    },
+
+    // Web: a big spider web is thrown from the caster over the whole group, sags over them and sticks them fast.
+    web(info) {
+      const k = info.k ?? 1;
+      const LIFE = 3.2, R = Math.max(2.6, (info.width ?? 4) * 0.55 + 1.4) * (0.9 + 0.1 * k);
+      const start = (info.from ?? info.center.clone().add(new THREE.Vector3(0, 0, -6))).clone();
+      start.y += 1.6;
+      const land = info.center.clone(); land.y += 1.95;
+      const hover = info.center.clone(); hover.y += 3.4;
+      const dir = hover.clone().sub(start).normalize();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xf4f4ee, transparent: true, opacity: 0.0, depthWrite: false });
+      const net = new THREE.Group();
+      const spokes = 14, SAG = 0.5;   // the web is a shallow dome so it drapes over the group
+      const spokeGeo = new THREE.CylinderGeometry(0.022, 0.022, R, 5).rotateZ(Math.PI / 2).translate(R / 2, 0, 0);
+      for (let i = 0; i < spokes; i++) {
+        const holder = new THREE.Group();
+        holder.rotation.y = (i / spokes) * Math.PI * 2;
+        const s = new THREE.Mesh(spokeGeo, mat);
+        s.rotation.z = -SAG;
+        holder.add(s);
+        net.add(holder);
+      }
+      // concentric rings drawn as straight chords between the spokes, like a real orb web
+      for (let j = 1; j <= 7; j++) {
+        const r = (j / 7) * R * Math.cos(SAG), y = -(j / 7) * R * Math.sin(SAG);
+        const chord = new THREE.CylinderGeometry(0.014, 0.014, 2 * r * Math.sin(Math.PI / spokes), 4).rotateZ(Math.PI / 2);
+        for (let i = 0; i < spokes; i++) {
+          const a = ((i + 0.5) / spokes) * Math.PI * 2;
+          const m = new THREE.Mesh(chord, mat);
+          m.position.set(Math.cos(a) * r * Math.cos(Math.PI / spokes), y, -Math.sin(a) * r * Math.cos(Math.PI / spokes));
+          m.rotation.y = a + Math.PI / 2;
+          net.add(m);
+        }
+      }
+      const spin = new THREE.Group();
+      spin.add(net);
+      const outer = new THREE.Group();
+      outer.add(spin);
+      outer.position.copy(start);
+      // sticky strands hanging from the settled web down to the ground
+      const strands = new THREE.Group();
+      const strandGeo = new THREE.CylinderGeometry(0.02, 0.012, 1, 4).translate(0, 0.5, 0);
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R * 0.9;
+        const m = new THREE.Mesh(strandGeo, mat);
+        m.position.set(land.x + Math.cos(a) * r, 0, land.z + Math.sin(a) * r);
+        m.scale.y = Math.max(0.3, 1.95 - r * Math.tan(SAG) * 0.95);
+        strands.add(m);
+      }
+      strands.position.y = info.center.y;
+      strands.visible = false;
+      const g = new THREE.Group();
+      g.add(outer, strands);
+      const qFly = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const qFlat = new THREE.Quaternion();
+      const FLY = 0.32, SETTLE = 0.58;
+      add(g, LIFE, p => {
+        const fade = p > 0.85 ? (1 - p) / 0.15 : 1;
+        mat.opacity = 0.85 * Math.min(1, p / 0.06) * fade;
+        if (p < FLY) {
+          const u = p / FLY;
+          outer.position.lerpVectors(start, hover, u);
+          outer.position.y += Math.sin(u * Math.PI) * 1.4;
+          outer.quaternion.copy(qFly);
+          spin.rotation.y = u * 9;
+          spin.scale.setScalar(0.2 + 0.55 * u);
+        } else if (p < SETTLE) {
+          const u = (p - FLY) / (SETTLE - FLY), e = u * u * (3 - 2 * u);
+          outer.position.lerpVectors(hover, land, e);
+          outer.quaternion.slerpQuaternions(qFly, qFlat, Math.min(1, e * 1.6));
+          spin.rotation.y = 9 + e * 1.5;
+          spin.scale.setScalar(0.75 + 0.25 * e);
+          strands.visible = e > 0.6;
+          strands.scale.y = Math.max(0.01, (e - 0.6) / 0.4);
+        } else {
+          outer.position.copy(land);
+          outer.position.y += Math.sin((p - SETTLE) * 14) * 0.03;
+          outer.quaternion.copy(qFlat);
+          strands.visible = true;
+          strands.scale.y = 1;
+        }
+      });
+    },
+
     // Magic missiles: glowing darts with fading trails leave the caster's hand, curve in and burst on the target.
     missiles(info, hex) {
       const k = info.k ?? 1;
@@ -592,7 +991,16 @@ export function createCombatFx(THREE, scene, lookup) {
     if (caster) info.from = caster.getWorldPosition(new THREE.Vector3());
     if (step.ti >= 0) {
       const t = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti);
-      if (t && !/plague|insect|wall|barrier|storm|cloud/.test(name)) { info.center = t.getWorldPosition(new THREE.Vector3()); info.width = 2.5; }
+      if (t && !/plague|insect|wall|barrier|storm|cloud|\bweb\b/.test(name)) { info.center = t.getWorldPosition(new THREE.Vector3()); info.width = 2.5; }
+    }
+    if (/illusion|phantasm|spectral/.test(name)) {
+      // Every illusion spell is the same dragon phantom, always aimed at the opposing group.
+      const foe = step.fs === 'p' ? 'm' : 'p';
+      const dinfo = groupInfo(foe);
+      dinfo.k = info.k; dinfo.width = Math.max(dinfo.width, info.width);
+      if (caster) dinfo.from = info.from;
+      spellFx.dragon(dinfo);
+      return;
     }
     if (step.ti >= 0 && step.ts === step.fs) {
       // Spells on an ally: the caster touches the target while the light plays.
@@ -613,7 +1021,22 @@ export function createCombatFx(THREE, scene, lookup) {
     }
     else if (/blade barrier/.test(name)) spellFx.blades(info);
     else if (/thorn/.test(name)) spellFx.thorns(info);
+    else if (/\bweb\b/.test(name)) spellFx.web(info);
+    else if (/finger of death/.test(name) && caster) {
+      const t = step.ti >= 0 ? (step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti)) : null;
+      const tp = t ? t.getWorldPosition(new THREE.Vector3()) : info.center.clone();
+      const tb = t ? new THREE.Box3().setFromObject(t) : null;
+      info.heart = tp.clone(); info.heart.y += tb ? Math.max(0.3, (tb.max.y - tb.min.y) * 0.62) : 1.2;
+      const cb = new THREE.Box3().setFromObject(caster);
+      const ch = Math.max(0.5, cb.max.y - cb.min.y);
+      const fwd = info.heart.clone().sub(info.from); fwd.y = 0; fwd.normalize();
+      info.fingertip = info.from.clone().addScaledVector(fwd, 0.55 * ch).add(new THREE.Vector3(0, 0.72 * ch, 0));
+      spellFx.finger(info);
+    }
+    else if (/fire storm|firestorm/.test(name)) spellFx.storm(info, false);
+    else if (/ice storm|icestorm/.test(name)) spellFx.storm(info, true);
     else if (/meteor/.test(name)) spellFx.meteors(info);
+    else if (/fire ?ball/.test(name)) spellFx.fireball(info);
     else if (/fire|flame|burning|pyro|incendiary/.test(name)) spellFx.burst(info, 0xff6a1a);
     else if (/call lightning/.test(name)) {
       const side = step.ts;
@@ -696,6 +1119,92 @@ export function createCombatFx(THREE, scene, lookup) {
       });
     };
     const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.8, roughness: 0.3 });
+
+    // Dungeon floor traps (the sprung square is under the party leader).
+    if (kind === 'dart') { o0.x += 3; o0.y -= 0.2; kind = 'needle'; }
+    const floorOf = o => { const p = o.getWorldPosition(new THREE.Vector3()); return p; };
+    const dust = (pos, n = 14) => {
+      for (let i = 0; i < n; i++) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9a9088, transparent: true, opacity: 0, depthWrite: false }));
+        const v = new THREE.Vector3((Math.random() - 0.5) * 3, 0.3 + Math.random() * 0.8, (Math.random() - 0.5) * 3);
+        s.position.copy(pos);
+        add(s, 1.3, p => { s.position.copy(pos).addScaledVector(v, p); s.scale.setScalar(0.5 + p * 1.6); s.material.opacity = 0.45 * Math.sin(Math.min(1, p) * Math.PI); });
+      }
+    };
+
+    if (kind === 'block') {
+      const stone = new THREE.MeshStandardMaterial({ color: 0x77716a, roughness: 1, transparent: true });
+      for (const o of objs) {
+        const base = floorOf(o);
+        const block = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.3), stone.clone());
+        const top = base.y + 7, rest = base.y + 0.5;
+        block.position.set(base.x, top, base.z);
+        add(block, 2.6, p => {
+          const t = Math.min(1, p / 0.22);
+          block.position.y = top + (rest - top) * t * t;
+          block.material.opacity = p < 0.8 ? 1 : (1 - p) / 0.2;
+          if (t >= 1 && !block.userData.hit) {
+            block.userData.hit = true;
+            const at = new THREE.Vector3(base.x, base.y + 0.3, base.z);
+            sparks(at, 0xd8d0c0, 22); dust(at, 12); flash(at, 0xffd8a0, 4, 0.5); ring(at, 0xc8c0b0, 0.8, 5);
+            floatText(o, 'CRUSHED!', '#ff4a3a');
+            for (let i = 0; i < 6; i++) {
+              const ch = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.2), new THREE.MeshStandardMaterial({ color: 0x77716a, roughness: 1 }));
+              const v = new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 4);
+              ch.position.copy(at);
+              add(ch, 1.2, q => { const s = (q * 1.2); ch.position.set(at.x + v.x * s, Math.max(base.y + 0.1, at.y + v.y * s - 5 * s * s), at.z + v.z * s); ch.rotation.x += 0.2; });
+            }
+          }
+        });
+      }
+      return;
+    }
+
+    if (kind === 'pit' || kind === 'spikes') {
+      const floor = new THREE.Vector3(o0.x, o0.y - 0.7, o0.z);
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), new THREE.MeshBasicMaterial({ color: 0x030303, transparent: true }));
+      hole.rotation.x = -Math.PI / 2; hole.position.copy(floor); hole.position.y += 0.06;
+      add(hole, 2.6, p => { hole.scale.setScalar(Math.min(1, p / 0.1) + 0.01); hole.material.opacity = p < 0.85 ? 1 : (1 - p) / 0.15; });
+      dust(floor, 16); sparks(floor, 0x8a8078, 16);
+      const planks = [];
+      for (let i = 0; i < 5; i++) {
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.2), new THREE.MeshStandardMaterial({ color: 0x5a3f26 }));
+        const v = new THREE.Vector3((Math.random() - 0.5) * 2.4, 1.5 + Math.random(), (Math.random() - 0.5) * 2.4);
+        pl.position.copy(floor); pl.rotation.y = i;
+        add(pl, 1.2, p => { const s = p * 1.2; pl.position.set(floor.x + v.x * s, floor.y + v.y * s - 4.5 * s * s + 0.2, floor.z + v.z * s); pl.rotation.x += 0.15; pl.visible = pl.position.y > floor.y - 2; });
+      }
+      for (const o of objs) {
+        const base = floorOf(o);
+        if (kind === 'spikes') {
+          for (let i = 0; i < 7; i++) {
+            const a = i * 0.9, r = i === 0 ? 0 : 0.35;
+            const sp = new THREE.Mesh(new THREE.ConeGeometry(0.06, 1.1, 6), steel);
+            sp.position.set(base.x + Math.cos(a) * r, base.y - 0.6, base.z + Math.sin(a) * r);
+            add(sp, 2.6, p => { const t = Math.min(1, p / 0.18); sp.position.y = base.y - 0.6 + t * 0.75; if (p > 0.85) sp.visible = false; });
+          }
+          sparks(new THREE.Vector3(base.x, base.y + 0.6, base.z), 0xff2a2a, 18);
+          floatText(o, 'Impaled!', '#ff4a3a');
+        } else floatText(o, 'Pit!', '#ffcf6a');
+      }
+      return;
+    }
+
+    if (kind === 'flame') {
+      for (const o of objs) {
+        const base = floorOf(o);
+        const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.55, 1, 14, 1, true), flameMat(0xff7a1a));
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.3, 1, 10, 1, true), flameMat(0xfff2a0));
+        const g = new THREE.Group(); g.add(jet, core); g.position.copy(base);
+        add(g, 1.6, p => {
+          const h = Math.sin(Math.min(1, p) * Math.PI) * 3.2 + 0.1;
+          jet.scale.set(1, h, 1); core.scale.set(1, h * 0.8, 1); jet.position.y = core.position.y = h / 2;
+          jet.material.opacity = 0.8 * (1 - p * 0.5); core.material.opacity = 0.9 * (1 - p);
+        });
+        sparks(base, 0xff7a1a, 18); flash(new THREE.Vector3(base.x, base.y + 1.2, base.z), 0xff7a30, 5, 1.0);
+        floatText(o, 'Burned!', '#ff8a3a');
+      }
+      return;
+    }
 
     if (kind === 'crossbow' || kind === 'needle') {
       const crossbow = kind === 'crossbow';
@@ -928,7 +1437,7 @@ export function createCombatFx(THREE, scene, lookup) {
   const invisState = new Map();   // party index -> { o, saved: [{ mesh, orig }], fade, target }
   const glowMat = (hex, op) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
-  function buildBuff(kind, h) {
+  function buildBuff(kind, h, o) {
     const s = h / 1.8;
     const g = new THREE.Group();
     const mats = [];
@@ -982,12 +1491,51 @@ export function createCombatFx(THREE, scene, lookup) {
       });
       update = t => streaks.forEach((r, i) => { r.position.y = r.userData.y; r.rotation.set(Math.PI / 2, 0, t * r.userData.sp + i); });
     } else if (kind === 'mirror') {
-      const ghosts = [0, 1].map(i => {
-        const gh = new THREE.Mesh(new THREE.CapsuleGeometry(0.22 * s, h * 0.55, 6, 12), m(0x8fe8ff, 0.2));
-        gh.position.y = h * 0.5; gh.userData.i = i;
-        g.add(gh); return gh;
-      });
-      update = t => ghosts.forEach(gh => { const a = t * 0.9 + gh.userData.i * Math.PI; gh.position.x = Math.cos(a) * 0.8 * s; gh.position.z = Math.sin(a) * 0.5 * s; gh.material.opacity = 0.15 + 0.08 * Math.sin(t * 3 + gh.userData.i); });
+      // Real copies of the caster that circle him and shimmer: they mirror his pose every frame.
+      const copies = [];
+      const seen = new Map();
+      const ghostMat = src => {
+        if (seen.has(src)) return seen.get(src);
+        const c = src.clone();
+        c.transparent = true; c.depthWrite = false;
+        c.color?.lerp(new THREE.Color(0x9fe8ff), 0.22);
+        c.userData = { base: Math.min(1, src.opacity ?? 1) };
+        seen.set(src, c);
+        mats.push(c);
+        return c;
+      };
+      const pairs = [];
+      const link = (a, b) => {
+        if (a.isMesh) return;
+        pairs.push([a, b]);
+        a.children.forEach((ca, i) => b.children[i] && link(ca, b.children[i]));
+      };
+      for (let i = 0; i < 3; i++) {
+        const c = o.clone(true);
+        c.traverse(x => { if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(ghostMat) : ghostMat(x.material); x.castShadow = false; });
+        c.userData = { i };
+        link(o, c);
+        g.add(c);
+        copies.push(c);
+      }
+      g.userData.fade = 0;
+      update = t => {
+        for (const [a, b] of pairs) {
+          b.rotation.copy(a.rotation); b.scale.copy(a.scale);
+          if (a !== o) b.position.copy(a.position);
+        }
+        const f = g.userData.fade;
+        copies.forEach(c => {
+          const a = t * 0.7 + c.userData.i * Math.PI * 2 / 3;
+          const reach = (0.6 + 0.4 * f) * 1.15 * s;
+          c.position.set(Math.cos(a) * reach, 0, Math.sin(a) * reach * 0.8);
+          c.rotation.y = o.rotation.y;
+          c.rotation.x = 0; c.rotation.z = 0;
+          c.scale.copy(o.scale).multiplyScalar(0.8 + 0.2 * f);
+        });
+        const shimmer = 0.5 + 0.12 * Math.sin(t * 3);
+        mats.forEach(x => { x.opacity = shimmer * f; });
+      };
     } else if (kind === 'invis') {
       const ripples = [0, 1].map(i => { const r = new THREE.Mesh(new THREE.RingGeometry(0.4 * s, 0.46 * s, 28).rotateX(-Math.PI / 2), m(0xbfe4ff, 0.6)); r.userData.k = i / 2; r.position.y = 0.04; g.add(r); return r; });
       update = t => ripples.forEach(r => { const k = (r.userData.k + t * 0.35) % 1; r.scale.setScalar(1 + k * 1.2); r.material.opacity = 0.6 * (1 - k); });
@@ -1044,7 +1592,7 @@ export function createCombatFx(THREE, scene, lookup) {
       const o = lookup.party(idx);
       if (!o || lookup.partyDead?.(idx)) continue;
       const { h } = eyeHeightOf(o);
-      const b = buildBuff(kind, h);
+      const b = buildBuff(kind, h, o);
       scene.add(b.group);
       buffFx.set(key, { o, idx, kind, ...b, fade: 0 });
       if (kind === 'invis' && !invisState.has(idx)) startInvisible(idx, o);
@@ -1056,6 +1604,7 @@ export function createCombatFx(THREE, scene, lookup) {
       b.mats.forEach(x => { if (x.userData?.base !== undefined && b.kind !== 'strength' && b.kind !== 'mirror' && b.kind !== 'invis') x.opacity = x.userData.base * b.fade; });
       const p = b.o.getWorldPosition(new THREE.Vector3());
       b.group.position.set(p.x, p.y, p.z);
+      if (b.kind === 'mirror') b.group.userData.fade = b.fade;
       b.update(t);
       if (b.kind === 'strength') setArmBulk(b.o, b.fade);
       if (b.kind === 'invis') setPartyOpacity(b.o, invisLevel.get(b.idx) ?? 1, b.fade);
@@ -1512,7 +2061,12 @@ export function createCombatFx(THREE, scene, lookup) {
     if (step.t === 'spell') {
       if (from) {
         const raise = Math.sin(Math.min(1, p / 0.6) * Math.PI);
-        if (from.arm) from.armPose = { x: lerp(from.armRest.x, -2.7, raise), y: from.armRest.y, z: lerp(from.armRest.z, -0.35, raise), e: lerp(from.armRest.ex, -0.4, raise), tw: 0, lean: -0.05 * raise };
+        if (from.arm && /finger of death/i.test(step.spell || '')) {
+          // straight arm held out toward the victim for the whole spell
+          const pt = clamp01(p / 0.15) * (p > 0.85 ? 1 - ease((p - 0.85) / 0.15) : 1);
+          from.armPose = { x: lerp(from.armRest.x, -1.55, pt), y: from.armRest.y, z: lerp(from.armRest.z, -0.05, pt), e: lerp(from.armRest.ex, 0, pt), tw: 0, lean: 0.08 * pt };
+          if (to) from.yawGoal = Math.atan2(to.home.x - from.home.x, to.home.z - from.home.z);
+        } else if (from.arm) from.armPose = { x: lerp(from.armRest.x, -2.7, raise), y: from.armRest.y, z: lerp(from.armRest.z, -0.35, raise), e: lerp(from.armRest.ex, -0.4, raise), tw: 0, lean: -0.05 * raise };
         from.hop += Math.max(0, Math.sin(Math.min(1, p / 0.6) * Math.PI)) * 0.08;
       }
       return p >= 1;

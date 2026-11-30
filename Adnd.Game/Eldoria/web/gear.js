@@ -132,7 +132,7 @@ export function buildHelm(T, kit, style) {
   const g = new T.Group();
   const { add, steel, gold } = kit;
   const dome = add(g, new T.SphereGeometry(0.122, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.58), steel(), 0, 0.01);
-  dome.scale.set(1, 1.08, 1.06);
+  dome.scale.set(1.06, 1.32, 1.12);
   add(g, new T.TorusGeometry(0.12, 0.011, 8, 32), gold(), 0, -0.02).rotation.x = Math.PI / 2;
   add(g, new T.BoxGeometry(0.022, 0.1, 0.012), steel(), 0, -0.04, 0.128);                  // nasal
   for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.012, 0.09, 0.07), steel(), s * 0.12, -0.07, 0.02); // cheek plates

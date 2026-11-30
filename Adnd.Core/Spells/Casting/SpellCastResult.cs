@@ -10,6 +10,9 @@ public sealed class SpellCastResult
     /// <summary>Steps of extra sight the party gains (Light). Zero when the spell grants none.</summary>
     public int LightSteps { get; set; }
 
+    /// <summary>Turns of flight the party gains (Fly). Zero when the spell grants none.</summary>
+    public int FlyTurns { get; set; }
+
     /// <summary>The party now carries a permanent light (Continual Light).</summary>
     public bool ContinualLight { get; set; }
 

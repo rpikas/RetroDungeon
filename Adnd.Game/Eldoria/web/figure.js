@@ -269,11 +269,13 @@ export function buildFigure(T, info, index) {
       const f1 = new T.Group();                                                                        // two phalanges, curled
       f1.position.set(fx, -0.088, 0.006);
       f1.rotation.x = 0.55;
+      f1.userData.curl = 1.45;                                                                         // closes round a held handle
       add(f1, new T.SphereGeometry(0.0095, 8, 6), handMat);                                            // knuckle
       add(f1, new T.CylinderGeometry(0.0088, 0.0078, len, 8), handMat, 0, -len / 2);
       const f2 = new T.Group();
       f2.position.y = -len;
       f2.rotation.x = 0.7;
+      f2.userData.curl = 1.5;
       f1.add(f2);
       add(f2, new T.SphereGeometry(0.0078, 8, 6), handMat);
       add(f2, new T.CylinderGeometry(0.0078, 0.0068, len * 0.8, 8), handMat, 0, -len * 0.4);
@@ -492,7 +494,9 @@ export function buildFigure(T, info, index) {
   const style = ap?.hairStyle || (female ? 'Long' : (seed % 3 === 0 ? 'Ponytail' : 'Short'));
   const bald = style === 'Bald' || style === 'Shaved';
   if (helmed) {
-    head.add(buildHelm(T, kit, cls === 'Paladin' ? 'crest' : ''));
+    const helm = buildHelm(T, kit, cls === 'Paladin' ? 'crest' : '');
+    helm.userData.helm = true;
+    head.add(helm);
   } else if (hatKind === 'Wizard') {
     add(head, new T.CylinderGeometry(0.26, 0.27, 0.012, 32), hatMat, 0, 0.085).rotation.z = 0.05;
     const cone = add(head, new T.ConeGeometry(0.135, 0.45, 28, 4), hatMat, 0.02, 0.31);
@@ -797,11 +801,32 @@ export function buildFigure(T, info, index) {
   // ---- held items --------------------------------------------------------------------------------------
   if (wKind !== 'none') {
     const weapon = buildWeapon(T, kit, wKind);
-    if (wKind === 'bow') weapon.position.y = -0.2;
-    else if (wKind === 'staff' || wKind === 'spear') { weapon.position.set(0, -0.04, 0.02); weapon.rotation.x = 0.12; }
-    else if (wKind === 'sword' || wKind === 'dagger') { weapon.position.y = -0.04; weapon.rotation.x = 1.85; }
-    else { weapon.position.y = -0.04; weapon.rotation.x = 0.6; }
-    rightArm.hand.add(weapon);
+    if (wKind === 'bow') {
+      weapon.position.y = -0.2;
+      rightArm.hand.add(weapon);
+    } else {
+      // The fist is turned so its fingers curl around the handle: the handle lies along the hand's local x axis
+      // (the hand is yawed a quarter turn), so tilt the weapon about z and put its grip point in the middle of the fist.
+      const tilt = wKind === 'sword' || wKind === 'dagger' ? 1.85 : wKind === 'staff' ? 1.1 : wKind === 'spear' ? 1.2 : 1.3;
+      const gripY = wKind === 'sword' ? -0.075 : wKind === 'dagger' ? -0.035 : 0;
+      weapon.rotation.z = -tilt;
+      weapon.position.set(-gripY * Math.sin(tilt), -0.095 - gripY * Math.cos(tilt), -0.03);
+      rightArm.hand.rotation.y = -Math.PI / 2;
+      rightArm.hand.userData.fist = true;
+      // the real hand mesh is open and the procedural fingers are hidden, so build a closed fist: a wrist block from the
+      // forearm to the grip, with four finger rings and a thumb closed round the handle
+      const fistMat = armor === 'plate' ? steel(0xa9b0ba) : skin;
+      for (let i = 0; i < 4; i++) {
+        const ring = add(weapon, new T.TorusGeometry(0.02, 0.0095, 8, 16), fistMat, 0, gripY - 0.026 + i * 0.0175, 0);
+        ring.rotation.x = Math.PI / 2;
+      }
+      add(weapon, new T.CylinderGeometry(0.0115, 0.0105, 0.07, 8), fistMat, 0, gripY + 0.04, 0);                   // thumb along the grip
+      const toGrip = new T.Vector3(0, -0.095, -0.03);
+      const block = add(rightArm.hand, new T.CylinderGeometry(0.036, 0.034, toGrip.length() + 0.02, 12), fistMat);
+      block.position.copy(toGrip).multiplyScalar(0.5);
+      block.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), toGrip.clone().normalize());
+      rightArm.hand.add(weapon);
+    }
   }
   if (eq.shield) {
     const shield = buildShield(T, kit, cls === 'Paladin' ? '#f2f2f6' : '#7a2a2a', false);

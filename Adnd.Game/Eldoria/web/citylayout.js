@@ -46,3 +46,18 @@ export const STATIONS = [
   { id: 'SouthWest', name: 'Mistmere Roost', x: -900, z: 900, r: 5 },
   { id: 'SouthEast', name: 'Dragonspire Roost', x: 900, z: 900, r: 5 }
 ];
+
+// A stable beside each dragonfly roost where horses are bought for HORSE_COST_GP each. The party rides them
+// afterwards. The barn stands 24 units east and 4 north of its roost with its open front turned toward the city
+// centre; (x, z) is the spot 8 units in front of that opening, where standing asks about buying horses.
+export const HORSE_COST_GP = 10;
+export const STABLES = STATIONS.map(s => {
+  const bx = s.x + 24, bz = s.z - 4;
+  const len = Math.hypot(CITY.x - bx, CITY.z - bz) || 1;
+  const fx = (CITY.x - bx) / len, fz = (CITY.z - bz) / len;
+  return {
+    id: 'Stable-' + s.id,
+    name: s.id === 'Gate' ? 'Mythgar Gate Stable' : s.name.replace(' Roost', ' Stable'),
+    bx, bz, facing: Math.atan2(fx, fz), x: bx + fx * 8, z: bz + fz * 8, r: 3.5, station: s.id
+  };
+});

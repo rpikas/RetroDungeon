@@ -10468,3 +10468,199 @@ adnd Eldorian entangle animation should be roots from the floor or ground graspi
 The magit missile animation with the correct number of visible missiles flying from the magic user
 to the target I could not see, please fix that
 
+as decoration in adnd Eldorian have some small squarrels an snall birds and bigger birds higher up
+and other small animals that you can not interact with as decoration
+
+make a stable close to flying station where you can buy hourses. If you hourses the party can ride,
+it cost 10 gp each.
+
+In Andn Eldoria Lions look like bears (except for color that is correct Lion color) and beetles look
+like giant ants. Can you please design the monsters more unique and charateristic depending on what
+monster it is. Do this for all monsters, starting with Lions and Beetles
+
+can you turn the stables so the entrance is towards the city
+
+
+General rule, all animations are only in adnd Eldorian, never wizardry. The animation for mirror
+image should be copies of the caster are created.
+
+Only Adnd Eldorian animation of fire storm should be like a big storm with a lot of fire hitting the
+whole monster group. Ice storm also but with ice instead
+
+Show an animation when opening the chest how the person selecting walking to the chest a and opening
+it and finding the treasure that is in it if items are found show that the person who get the item
+takes it and if finding gold show how it is distributet among the party memebers
+
+The dwarfs animation shouls look as good as other humanoids, now they look like they are made from
+gemetrical shapes and they aare all alike and the head sticks out from the helmets. that happends to
+party memebers also that the head sticks out a bit
+
+let the fire storm animantion have more flame like shapes
+
+when the party move around keep the formation 3+3 but make it less static where the distances varies a
+bit and where they could move closer to eachother to avoid walls and other obstacles
+
+it should be possible to mount, unmount hourses with a key. the hourses will stand outside the dungon
+waiting while in it
+
+in adnd Eldoria when facing a wall close and the party turns then some party memebers end up in the wall.
+instead tehy should move closet to each other so they dont end up in the wall
+
+in adnd Eldorian, when entering a room in the dungeon and encountering a group of monsters, temporarly
+hide the stones above the door during the battle that are in the way to view the battle
+
+the head many times stick out from the hat
+
+When casting Web spell show how a big spider web is thrown vs the enouter group and engangles them
+
+In Eldorian make the finger of death animation more dramatic where the wizard with a straigt arm and
+points with a visible finger against a monster when a beam goes aginst the monster heart
+
+implement Fly (AD&D)
+
+Level: 3
+
+Class: Magic-User
+
+Range: Touch
+
+Duration: 1-6 turns + 1 turn/level
+
+Area of Effect: the whle party
+
+Effect
+
+The spell allows the recipient to fly at a movement rate of 12".
+
+In 1E, movement rates are expressed in inches:
+
+12" = 120 feet per round in combat.
+
+Outdoors, this translates to much greater travel distances according to the wilderness movement rules.
+
+The flyer can:
+
+Move in any direction.
+
+Climb or descend.
+
+Hover.
+
+Remain airborne as long as the duration lasts.
+
+Maneuverability
+
+One of the interesting parts of the 1E version is that flying isn't perfectly effortless.
+
+The spell description notes that:
+
+Ascending costs extra movement.
+
+Descending increases speed.
+
+Diving can become very fast.
+
+Strong winds and weather may affect flight at the DM's discretion.
+
+This made aerial movement feel a bit more like actual flight rather than simple levitation.
+
+Duration
+
+The duration is somewhat variable:
+
+1d6 turns + 1 turn per caster level
+
+For example:
+
+5th-level magic-user: 1d6 + 5 turns (6-11 turns total)
+
+10th-level magic-user: 1d6 + 10 turns (11-16 turns total)
+
+Since 1 turn = 10 minutes, even a lower-level wizard can often get over an hour of flight from a single casting.
+
+when used outdoor in Eldorian the whole party can fly navigating user keyboard. when fly spell ends the party falls down and takes 1d6 damage for every 3 meters falling max 20d6
+
+
+increase run speed with 100% when mounted
+
+the camp dialog in Eldoria should have the same alternative as when in dugeon.
+
+The dialog in Eldoria listing all charaters should contain the same info as in the old sytle maze. The styling can be as is but white letter are easier to see when the background is brown so change that.
+
+I still see no line break in this: [Fly Effect text, see above] you need to change the layout to be veritical instead of horizontal
+
+the camp reorder in eldoria should work like in the maze
+
+hourses and many other animals/monsters does not look real, they look more like geometrical figures
+merged. It was like that before for humans also before you fixed that by using some 3rd party sw.
+would it be possible to fix animals and monster animations in as similar or even more ambisious way?
+
+
+it looks like the legs of the riders are sticking out in front and without feet. Instead let the legs
+be shown on the sides of the hourse with feet
+
+
+when the players are grabbing the weapons the fingers are not wrapped around the handle as i expected
+
+
+The legs are split the legs closes toe the hourse looks correct remove the extra legs
+
+
+make it possible to resize info text areas shown in the Elederon they are currently possible to colapse but not resize
+
+
+fists holding weapons should be closed not open
+
+
+in the top corner the info about the paty shouls also contain info about level, hp, ac, stats etc, save as in maze.
+
+
+the info at the bottom about what keys to use should be possible to move just as the minimap and
+party info text area
+
+fingers are still not grabbing the handles, and still double leggs are shown
+
+when riding the hourses the charaters should sid on the hourse back now it looks like they are standing
+
+Dont forget to insert line breaks after each instruction about how to use the keyboard to move, mont,
+fly, camp etc
+
+make it possible to resize the minimap
+
+The duplicate legs are sticking out again, keep the legs going down with feet on them and remove the
+legs without feet
+
+better, but still double legs and sometiems arms when sitting on hourse
+
+double legs and arms still
+
+remove the leg that goes straigt but keep the leg that is close to the belly of the hourse
+
+
+in adnd show the animation of traps, for example a falling stone block from the roof. or a pit with
+spikes, let the party take damage from the traps. have traps in the Eldorian dungeons
+make the animation of fire ball as a ball of fire flying towards the monsters
+
+in adnd animation the illusion spells, for example permanent illution should show a dragon comming and breathing fire on the encounters.
+
+when an alarm summons more monsters in eldorian, the new monsters should also be shown and animated like they were just encontered.
+
+Animation of Treasure chest lid appears to be tunrned 90 degrees make it a normal treasure chest instead
+
+for example Phantasmal Force is also an illusion and should have the same animation as permanent illusion
+
+Introduce a setting how many times faster times goes in Eldorian set default to 100. show a clock in eldorian and when there is night make it dark also show how the sun sets and the sun rises when these times come around 6 am and 6 pm
+
+
+in Eldorian place some guard by the city gate and on the city wall. create a lid on the city wall
+where guards can walk and stairs up the to city walls on the inside of the wall. make the guards on
+the wall patrolling and let one of the guards be a guard boss. Also let some viligers wander around,
+stand around, maybe sit out side some buildings serving beer drinking etc
+
+
+in eldorian and camping, dont use the old fashion dialog styling, create a new dungeons and dragons
+inspired modern styled ui also introduce an option Rest where you ask how many hours you rest and
+the party heal 1 hp per hour, move the clock that number of hours. show an animation where the party
+is resting, unmounted, laying down or sitting by a small fire
+
+in adnd when resting in camp, let the time pass instantly

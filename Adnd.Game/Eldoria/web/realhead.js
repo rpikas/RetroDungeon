@@ -89,7 +89,7 @@ function hairFile(ctx) {
 }
 
 function beardFile(ctx) {
-  if (ctx.female || ctx.helmed) return null;
+  if (ctx.female) return null;
   return BEARD_FILES[ctx.beard] ?? null;
 }
 
@@ -315,7 +315,7 @@ function realize(T, head, ctx) {
   // hats are built around the procedural skull centre; move them onto the real skull (the nose is left out of its depth)
   const skullZ = (minZ + (maxZ - minZ - 0.025) / 2 - neckZ) * k;
   const markZ = (minZ + 0.75 * (maxZ - minZ) - neckZ) * k - 0.06;
-  head.children.forEach((c) => { if (c.userData.part === 'skin') c.visible = false; else if (c.userData.part === 'mark') { c.position.z += markZ; c.position.y -= 0.025; } else if (c.userData.part === 'hat') { c.position.y -= 0.01; c.position.z += skullZ; c.scale.x *= 1.1; c.scale.z *= 1.25; } });
+  head.children.forEach((c) => { if (c.userData.part === 'skin') c.visible = false; else if (c.userData.part === 'mark') { c.position.z += markZ; c.position.y -= 0.025; } else if (c.userData.part === 'hat') { c.position.y -= 0.01; c.position.z += skullZ; c.scale.x *= 1.1; c.scale.z *= 1.25; if (!c.userData.helm) { c.scale.y *= 1.15; } } });
   (ctx.neckBits ?? []).forEach((c) => { c.visible = false; });
 }
 

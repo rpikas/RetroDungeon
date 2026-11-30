@@ -160,6 +160,8 @@ public class Character
 
     // Coins
     public int GoldPieces { get; set; }
+    // Bought at a stable in Eldoria; the character rides in the overland view.
+    public bool HasHorse { get; set; }
     public int CopperPieces { get; set; }
     public int SilverPieces { get; set; }
     public int ElectrumPieces { get; set; }

@@ -51,6 +51,7 @@ public class PartyMenu
             new FindTrapsHandler(),
             new LocateObjectHandler(),
             new LightHandler(),
+            new FlyHandler(),
             new FaerieFireHandler(),
             new BladeBarrierHandler(),
             new MagicMissileHandler(),
