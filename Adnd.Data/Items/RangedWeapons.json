@@ -188,6 +188,7 @@
       "Type": "Weapon",
       "Slot": "Range",
       "Cost": 2,
+
       "CostSilverPieces": 20,
       "Weight": 10,
       "Damage": "1d4",

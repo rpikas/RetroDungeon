@@ -181,12 +181,7 @@ public sealed class UtilitiesMenu
 
         var party = _partyRepo.Load();
         var roster = _charRepo.GetAll().ToList();
-        if (party.Members.Any(m => roster.Any(c => string.Equals(c.Name, m, StringComparison.OrdinalIgnoreCase))))
-        {
-            Console.WriteLine("Disband the current party first (the OUT party can only be restarted with an empty party).");
-            Pause();
-            return null;
-        }
+        var partyActive = party.Members.Any(m => roster.Any(c => string.Equals(c.Name, m, StringComparison.OrdinalIgnoreCase)));
 
         var groups = roster
             .Where(c => c.HasStatus(CharacterStatus.Out)
@@ -216,6 +211,13 @@ public sealed class UtilitiesMenu
             return null;
 
         var chosen = groups[pick.Value - 1];
+        if (partyActive)
+        {
+            Console.WriteLine("\n\nAnother party is active. Disband it and start the OUT party? (Y/N)");
+            if (Console.ReadKey(true).Key != ConsoleKey.Y)
+                return null;
+        }
+
         var restarted = chosen.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Take(MaxPartySize).ToList();
         foreach (var member in restarted)
         {

@@ -195,8 +195,7 @@ public sealed partial class CombatResolver
 
         var hasImprovedInvisibility = session.GetImprovedInvisibilityRounds(member.Name) > 0;
         if (!hasImprovedInvisibility
-            && member.HasStatus(CharacterStatus.Invisible)
-            && session.InvisiblyBuffedPartyMembers.Contains(member.Name))
+            && member.HasStatus(CharacterStatus.Invisible))
         {
             member.RemoveStatus(CharacterStatus.Invisible);
             member.ArmorClass += 4;

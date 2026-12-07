@@ -398,93 +398,119 @@ public class ShopMenu
 
         var buyer = GetCurrentShopper(party) ?? ResolvePartyCharacters(party).First();
 
-        Console.Clear();
-        Console.WriteLine($"=== BUY ITEMS ===\nShopper: {buyer.Name} - Gold: {buyer.GoldPieces} gp\n");
-
-        //   for (int i = 0; i < items.Count; i++)
-        for (int i = startIndex; ((i < items.Count) && (i < startIndex + numberOfItems)); i++)
-
+        string? note = null;
+        while (true)
         {
-            var it = items[i];
-            var notEquipableTag = !Shop.IsUsableBy(buyer, it) ? " (Not Usable)" : string.Empty;
-            var stockText = GetStockDisplay(it);
-            var label = GetShopLabel(i - startIndex);
-            Console.WriteLine($"{label}. {it.Name}{notEquipableTag} ({it.Cost} gp) - Stock: {stockText}");
-        }
+            Console.Clear();
+            Console.WriteLine($"=== BUY ITEMS ===\nShopper: {buyer.Name} - Gold: {buyer.GoldPieces} gp\n");
+            if (note != null)
+                Console.WriteLine($"{note}\nYou can keep buying: choose another item below.\n");
 
-        Console.Write("\nChoose letter: ");
-        Console.ClickableLetters = true;
-        int? sel;
-        try
-        {
-            sel = ReadShopLetterIndex(startIndex, numberOfItems, items.Count);
-        }
-        finally
-        {
-            Console.ClickableLetters = false;
-        }
-
-        if (sel.HasValue)
-        {
-            var it = items[sel.Value];
-            Console.WriteLine($"Gold before: {buyer.GoldPieces} gp");
-
-            if (!Shop.InStock(it))
+            for (int i = startIndex; ((i < items.Count) && (i < startIndex + numberOfItems)); i++)
             {
-                Console.WriteLine("This item is out of stock.");
+                var it = items[i];
+                var notEquipableTag = !Shop.IsUsableBy(buyer, it) ? " (Not Usable)" : string.Empty;
+                var stockText = GetStockDisplay(it);
+                var label = GetShopLabel(i - startIndex);
+                Console.WriteLine($"{label}. {it.Name}{notEquipableTag} ({it.Cost} gp) - Stock: {stockText}");
             }
-            else if (buyer.GoldPieces < it.Cost)
+
+            var hasNext = startIndex + numberOfItems < items.Count;
+            var hasPrev = startIndex > 0;
+            var hints = new List<string> { "A-Z buy that item" };
+            if (hasNext) hints.Add("> next page");
+            if (hasPrev) hints.Add("< previous page");
+            hints.Add("Enter/Esc cancel (leave without buying)");
+            Console.WriteLine($"\n{string.Join(" | ", hints)}");
+            Console.Write("Choose: ");
+            Console.ClickableLetters = true;
+            try
             {
-                Console.WriteLine("Not enough gold to buy this item.");
+                var key = Console.ReadKey(true);
+                if (key.Key is ConsoleKey.Enter or ConsoleKey.Escape)
+                    return;
+
+                if (hasNext && (key.KeyChar is '>' or '.' || key.Key is ConsoleKey.PageDown or ConsoleKey.RightArrow))
+                {
+                    startIndex += numberOfItems;
+                    continue;
+                }
+
+                if (hasPrev && (key.KeyChar is '<' or ',' || key.Key is ConsoleKey.PageUp or ConsoleKey.LeftArrow))
+                {
+                    startIndex = Math.Max(0, startIndex - numberOfItems);
+                    continue;
+                }
+
+                var ch = char.ToUpperInvariant(key.KeyChar);
+                if (ch >= 'A' && ch <= 'Z' && ch - 'A' < numberOfItems && startIndex + (ch - 'A') < items.Count)
+                {
+                    note = BuyOne(items[startIndex + (ch - 'A')], buyer, party);
+                    items = Shop.Stock(_itemRepo, filter);
+                    party = _partyRepo.Load();
+                    buyer = GetCurrentShopper(party) ?? ResolvePartyCharacters(party).First();
+                    continue;
+                }
+                note = "Invalid.";
             }
+            finally
+            {
+                Console.ClickableLetters = false;
+            }
+        }
+    }
+
+    /// <summary>Tries to buy one item and returns the text to show about it.</summary>
+    private string BuyOne(Item it, Character buyer, Party party)
+    {
+        var text = new System.Text.StringBuilder();
+        text.AppendLine($"Gold before: {buyer.GoldPieces} gp");
+
+        if (!Shop.InStock(it))
+        {
+            text.Append("This item is out of stock.");
+        }
+        else if (buyer.GoldPieces < it.Cost)
+        {
+            text.Append("Not enough gold to buy this item.");
+        }
+        else
+        {
+            var purchased = new Item
+            {
+                Name = it.Name,
+                Type = it.Type,
+                Slot = it.Slot,
+                Cost = it.Cost,
+                Weight = it.Weight,
+                ToHitBonus = it.ToHitBonus,
+                Status = it.Status,
+                IsShopBuyable = it.IsShopBuyable,
+                StockQuantity = it.StockQuantity,
+                ArmorClassBonus = it.ArmorClassBonus,
+                Damage = it.Damage,
+                DamageVsLarge = it.DamageVsLarge,
+                IsTwoHanded = it.IsTwoHanded,
+                AllowedClasses = new System.Collections.Generic.List<CharacterClass>(it.AllowedClasses),
+                SpecialAbilities = new System.Collections.Generic.List<string>(it.SpecialAbilities)
+            };
+
+            if (!buyer.CanCarry(purchased))
+                text.Append(buyer.CannotCarryMessage);
+            else if (!_itemRepo.TryAdjustStock(it.Name, -1))
+                text.Append("Unable to update stock for this item.");
             else
             {
-                var purchased = new Item
-                {
-                    Name = it.Name,
-                    Type = it.Type,
-                    Slot = it.Slot,
-                    Cost = it.Cost,
-                    Weight = it.Weight,
-                    ToHitBonus = it.ToHitBonus,
-                    Status = it.Status,
-                    IsShopBuyable = it.IsShopBuyable,
-                    StockQuantity = it.StockQuantity,
-                    ArmorClassBonus = it.ArmorClassBonus,
-                    Damage = it.Damage,
-                    DamageVsLarge = it.DamageVsLarge,
-                    IsTwoHanded = it.IsTwoHanded,
-                    AllowedClasses = new System.Collections.Generic.List<CharacterClass>(it.AllowedClasses),
-                    SpecialAbilities = new System.Collections.Generic.List<string>(it.SpecialAbilities)
-                };
-
-                if (!buyer.CanCarry(purchased))
-                {
-                    Console.WriteLine(buyer.CannotCarryMessage);
-                    Console.ReadKey(true);
-                    return;
-                }
-
-                if (!_itemRepo.TryAdjustStock(it.Name, -1))
-                {
-                    Console.WriteLine("Unable to update stock for this item.");
-                    Console.ReadKey(true);
-                    return;
-                }
-
                 buyer.GoldPieces -= it.Cost;
                 buyer.TryReceiveItem(purchased);
-                Console.WriteLine($"Bought {it.Name} for {it.Cost} gp.");
-                Console.WriteLine($"Gold after: {buyer.GoldPieces} gp");
+                text.AppendLine($"Bought {it.Name} for {it.Cost} gp.");
+                text.Append($"Gold after: {buyer.GoldPieces} gp");
                 _charRepo.Save(buyer);
                 _partyRepo.Save(party);
             }
         }
-        else Console.WriteLine("Invalid.");
 
-        Console.WriteLine();
-        Console.WriteLine("Press any key to continue...");
-        Console.ReadKey(true);
+        return text.ToString();
     }
 
     /// <summary>

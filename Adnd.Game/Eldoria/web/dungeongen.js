@@ -129,11 +129,13 @@ export function generateLevel(level, seed = 1) {
     break;
   }
 
-  for (const r of rooms) if (r.id !== 0 && !r.secret) r.lair = rnd() < 0.6;
+  // Level 1 has a lair in 60% of its rooms; the deeper levels (2-16) in 90%.
+  const lairChance = level >= 2 ? 0.9 : 0.6;
+  for (const r of rooms) if (r.id !== 0 && !r.secret) r.lair = rnd() < lairChance;
 
   // Stairs sit against a plain wall of a room: up in the first room, down in the room farthest from it.
-  function placeStairs(room, kind) {
-    const spots = [];
+  function placeStairs(room, kind, avoid = []) {
+    let spots = [];
     for (let j = room.z; j < room.z + room.h; j++) {
       for (let i = room.x; i < room.x + room.w; i++) {
         for (const d of DIRS) {
@@ -142,6 +144,11 @@ export function generateLevel(level, seed = 1) {
           spots.push({ i, j, d });
         }
       }
+    }
+    const gap = sp => Math.min(...avoid.map(a => Math.hypot((sp.i + 0.5) * BLOCK - a.x, (sp.j + 0.5) * BLOCK - a.z)));
+    if (avoid.length) {
+      const best = Math.max(...spots.map(gap));
+      spots = spots.filter(sp => gap(sp) >= best - 0.01);
     }
     const s = spots[ri(0, spots.length - 1)];
     const cx = (s.i + 0.5) * BLOCK, cz = (s.j + 0.5) * BLOCK;
@@ -161,10 +168,21 @@ export function generateLevel(level, seed = 1) {
   }
   const up = placeStairs(start, 'up');
   const down = far ? placeStairs(far, 'down') : null;
+  // The elevator is in the first room on level 1 (next to the entrance). Deeper down it goes in whichever room is farthest from both stairs.
+  const apartFrom = [up, down].filter(Boolean);
+  const gapOf = e => Math.min(...apartFrom.map(a => Math.hypot(e.x - a.x, e.z - a.z)));
+  let elevator = placeStairs(start, 'elevator', apartFrom);
+  if (level > 1) {
+    for (const r of rooms) {
+      if (r.secret || r.id === 0) continue;
+      const e = placeStairs(r, 'elevator', apartFrom);
+      if (gapOf(e) > gapOf(elevator)) elevator = e;
+    }
+  }
 
   const isJoined = (ax, az, bx, bz) => joined.has(edgeKey(ax, az, bx, bz));
   return {
-    level, seed, owner, rooms, joined, doors, stairs: { up, down },
+    level, seed, owner, rooms, joined, doors, stairs: { up, down, elevator },
     isOpen, isJoined,
     roomAt: (bx, bz) => (inGrid(bx, bz) && owner[bz][bx] >= 0 ? rooms[owner[bz][bx]] : null)
   };

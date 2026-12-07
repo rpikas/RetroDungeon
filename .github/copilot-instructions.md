@@ -29,3 +29,4 @@
 - Append every new instruction the user gives to "ai instructions" in the repo root, verbatim, separated by a blank line and hard-wrapped at 100 characters per line.
 - When an implementation change affects the Wizardry comparison Excel (Adnd.Game\Assets\Rules\Wixardry rules\Wizardry-vs-RetroDungeon.xlsx), update the Excel in the same change.
 - Every character appearance detail (face, hair, beard, tattoo, piercing, demeanor, body) must also be reflected in Eldoria (Adnd.Game\Eldoria\web\figure.js and the party data sent from EldoriaForm.SendParty).
+- When a 3D model used in docs\Adnd-Monster-Manual-Eldorian.docx is updated, also update that doc (regenerate the Eldoria 3D picture for the affected monster).

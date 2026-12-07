@@ -160,6 +160,30 @@ public static class ViewerMessage
             form.Controls.Add(body);
             form.Controls.Add(buttonPanel);
         }
+        else if (ModernUi.Enabled)
+        {
+            var screen = Screen.FromControl(owner as Control ?? form).WorkingArea;
+            var width = Math.Min(760, Math.Max(420, screen.Width - 60));
+            using var measureFont = ModernUi.Body(12f);
+            var wrapped = TextRenderer.MeasureText(message, measureFont, new Size(width - 64, int.MaxValue), TextFormatFlags.WordBreak);
+            var height = Math.Clamp(wrapped.Height + 170, 200, Math.Max(240, screen.Height - 60));
+            form.FormBorderStyle = FormBorderStyle.None;
+            form.ClientSize = new Size(width, height);
+            var card = ModernUi.Card(form, title ?? string.Empty);
+            card.Controls.Add(new Label
+            {
+                Left = 24, Top = 56, Width = card.Width - 48, Height = card.Height - 128, Text = message,
+                TextAlign = textAlign, BackColor = ModernUi.PanelColor, ForeColor = Color.White,
+                Font = ModernUi.Body(12f)
+            });
+            var cont = ModernUi.ActionButton("Continue  ↵", ModernUi.Accent, (card.Width - 200) / 2, card.Height - 58, 200);
+            cont.DialogResult = DialogResult.OK;
+            card.Controls.Add(cont);
+            ok.Visible = false;
+            ok.Size = new Size(1, 1);
+            ok.Location = new Point(-100, -100);
+            form.Controls.Add(ok);
+        }
         else
         {
             var lines = message.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);

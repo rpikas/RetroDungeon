@@ -174,7 +174,7 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   // ---- time of day: the sun crosses the sky between 06:00 and 18:00, the moon and stars take over at night ----------
   const SKY_DIST = 1000;
   const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(45, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff1d0, fog: false }));
-  const moonDisc = new THREE.Mesh(new THREE.SphereGeometry(30, 16, 12), new THREE.MeshBasicMaterial({ color: 0xdfe6ff, fog: false }));
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const moonLight = new THREE.DirectionalLight(0x7f9fff, 0);
   const starPos = new Float32Array(500 * 3);
   const starRnd = mulberry(seed + 99);
@@ -186,11 +186,77 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.5, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   stars.frustumCulled = false;
-  scene.add(sunDisc, moonDisc, stars, moonLight, moonLight.target);
+  // The moon is a billboard whose texture is redrawn per phase (0 = new, 0.5 = full, 1 = new again).
+  const moonCanvas = document.createElement('canvas');
+  moonCanvas.width = moonCanvas.height = 128;
+  const moonTex = new THREE.CanvasTexture(moonCanvas);
+  moonTex.colorSpace = THREE.SRGBColorSpace;
+  const moonMat = new THREE.SpriteMaterial({ map: moonTex, fog: false, transparent: true, depthWrite: false });
+  const moonSprite = new THREE.Sprite(moonMat);
+  moonSprite.scale.set(110, 110, 1);
+  moonSprite.renderOrder = -1;
+  const craterRnd = mulberry(seed + 7);
+  const craters = Array.from({ length: 14 }, () => ({ x: craterRnd() * 1.6 - 0.8, y: craterRnd() * 1.6 - 0.8, r: 0.06 + craterRnd() * 0.12 }));
+  let moonPhase = ((Date.now() / 86400000 - 10.6) / 29.530588) % 1; // real lunar cycle (reference new moon ~ 2000-01-06)
+  if (moonPhase < 0) moonPhase += 1;
+  let moonIllum = 0;
+  function drawMoon() {
+    const N = 128, ctx = moonCanvas.getContext('2d'), img = ctx.createImageData(N, N);
+    const ang = moonPhase * Math.PI * 2, lx = Math.sin(ang), lz = -Math.cos(ang);
+    moonIllum = (1 - Math.cos(ang)) / 2;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i + 0.5) / N * 2 - 1, y = 1 - (j + 0.5) / N * 2, d2 = x * x + y * y;
+      if (d2 > 1) continue;
+      const z = Math.sqrt(1 - d2);
+      const lit = smooth(-0.04, 0.08, x * lx + z * lz);
+      let tone = 0.88;
+      for (const c of craters) { const dd = Math.hypot(x - c.x, y - c.y); if (dd < c.r) tone -= 0.18 * (1 - dd / c.r); }
+      const b = lit * tone + (1 - lit) * 0.06; // faint earthshine on the dark side
+      const o = (j * N + i) * 4, edge = Math.min(1, (1 - Math.sqrt(d2)) * N / 2);
+      img.data[o] = 225 * b + 8; img.data[o + 1] = 230 * b + 10; img.data[o + 2] = 255 * b + 18; img.data[o + 3] = 255 * edge;
+    }
+    ctx.putImageData(img, 0, 0);
+    moonTex.needsUpdate = true;
+  }
+  function spriteFrom(draw, size, w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, transparent: true, depthWrite: false, opacity: 0 }));
+    s.scale.set(size, size * h / w, 1); s.renderOrder = -2;
+    return s;
+  }
+  const saturn = spriteFrom((g, w, h) => {
+    g.translate(w / 2, h / 2); g.rotate(-0.4);
+    const ring = (front) => { g.save(); g.beginPath(); if (front) g.rect(-w, 0, 2 * w, h); else g.rect(-w, -h, 2 * w, h); g.clip();
+      g.lineWidth = 5; g.strokeStyle = 'rgba(225,205,160,0.85)'; g.beginPath(); g.ellipse(0, 0, 56, 14, 0, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 3; g.strokeStyle = 'rgba(200,180,140,0.7)'; g.beginPath(); g.ellipse(0, 0, 46, 11, 0, 0, Math.PI * 2); g.stroke(); g.restore(); };
+    ring(false);
+    const gr = g.createRadialGradient(-6, -6, 2, 0, 0, 22); gr.addColorStop(0, '#f3dfa8'); gr.addColorStop(1, '#a8884f');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.fill();
+    ring(true);
+  }, 34, 128, 128);
+  const redPlanet = spriteFrom((g, w, h) => {
+    const gr = g.createRadialGradient(w * 0.4, h * 0.4, 2, w / 2, h / 2, w / 2 - 2);
+    gr.addColorStop(0, '#ffb08a'); gr.addColorStop(0.7, '#b0472b'); gr.addColorStop(1, '#3a120a');
+    g.fillStyle = gr; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2); g.fill();
+  }, 14, 64, 64);
+  const galaxy = spriteFrom((g, w, h) => {
+    g.translate(w / 2, h / 2); g.rotate(0.5); g.scale(1, 0.38);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+    gr.addColorStop(0, 'rgba(255,240,220,0.95)'); gr.addColorStop(0.15, 'rgba(190,170,255,0.55)'); gr.addColorStop(0.5, 'rgba(110,100,220,0.2)'); gr.addColorStop(1, 'rgba(60,60,160,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.fill();
+    const r = mulberry(seed + 21);
+    for (let i = 0; i < 160; i++) { const a = r() * 6.283, d = Math.pow(r(), 0.7) * w * 0.45 + 0, sp = a + d / 40; g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`; g.fillRect(Math.cos(sp) * d, Math.sin(sp) * d, 1.5, 1.5); }
+  }, 330, 256, 256);
+  const skyObjs = [[saturn, new THREE.Vector3(-0.55, 0.62, 0.55)], [redPlanet, new THREE.Vector3(0.7, 0.45, -0.55)], [galaxy, new THREE.Vector3(0.25, 0.75, -0.6)]];
+  for (const [, v] of skyObjs) v.normalize();
+  const moonDisc = moonSprite;
+  drawMoon();
+  scene.add(sunDisc, moonDisc, stars, moonLight, moonLight.target, saturn, redPlanet, galaxy);
   const sunDir = new THREE.Vector3(0.6, 0.8, 0.35).normalize();
   const skyNight = new THREE.Color(0x04060e), skyDay = new THREE.Color(0x9ec3e6), skyDusk = new THREE.Color(0xf0804a), sky = new THREE.Color();
   const sunWhite = new THREE.Color(0xfff1d0), sunOrange = new THREE.Color(0xff8a40);
-  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   let hour = 9;
   let indoors = false;
 
@@ -206,8 +272,9 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     sun.intensity = 2.4 * Math.min(1, Math.max(0, (el + 0.02) * 4));
     sunDisc.material.color.copy(sunWhite).lerp(sunOrange, dusk);
     sunDisc.visible = el > -0.12;
-    moonDisc.visible = el < 0.12;
-    moonLight.intensity = 0.4 * (1 - day);
+    moonDisc.visible = el < 0.12 && moonIllum > 0.01;
+    moonLight.intensity = 0.4 * (1 - day) * moonIllum;
+    for (const [o] of skyObjs) { o.material.opacity = (1 - day) * (1 - day); o.visible = o.material.opacity > 0.02; }
     hemi.intensity = 0.14 + 0.76 * day;
     hemi.color.set(0x4a5a9a).lerp(new THREE.Color(0xbcd6ff), day);
     scene.environmentIntensity = 0.08 + 0.67 * day;
@@ -302,6 +369,7 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     moonLight.position.set(p.x - sunDir.x * 100, -sunDir.y * 100 + 20, p.z - sunDir.z * 100);
     moonLight.target.position.set(p.x, 0, p.z);
     stars.position.set(p.x, 0, p.z);
+    for (const [o, v] of skyObjs) o.position.set(p.x + v.x * 1400, v.y * 1400, p.z + v.z * 1400);
     if (cx === lastCx && cz === lastCz) return;
     lastCx = cx; lastCz = cz;
 
@@ -331,7 +399,7 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     group.visible = !on;
     water.visible = !on;
     sun.visible = !on;
-    for (const o of [sunDisc, moonDisc, stars]) o.visible = !on && o.visible;
+    for (const o of [sunDisc, moonDisc, stars, saturn, redPlanet, galaxy]) o.visible = !on && o.visible;
     moonLight.visible = !on;
     hemi.intensity = on ? 0.7 : 0.9;
     hemi.color.set(0xbcd6ff);
@@ -340,5 +408,13 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     if (!on) { sunDisc.visible = moonDisc.visible = stars.visible = true; applyTime(); }
   }
 
-  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, waterLevel: WATER_LEVEL, seed };
+  // Phase 0..1: 0 = new moon (invisible), 0.25 = first quarter, 0.5 = full, 0.75 = last quarter.
+  function setMoonPhase(p) { moonPhase = ((p % 1) + 1) % 1; drawMoon(); applyTime(); }
+
+  // Everything the world put straight into the scene (not in `group`): a leftover sea plane at y=0 flashes blue over the dungeon floor.
+  function dispose() {
+    scene.remove(group, sun, sun.target, hemi, sunDisc, moonDisc, stars, saturn, redPlanet, galaxy, moonLight, moonLight.target, water);
+  }
+
+  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, setMoonPhase, dispose, waterLevel: WATER_LEVEL, seed };
 }

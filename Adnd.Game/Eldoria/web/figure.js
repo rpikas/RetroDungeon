@@ -22,12 +22,12 @@ export const RACE_LOOK = {
   Elf:      { skin: 0xf0d8c0, height: 1.06, width: 0.88, ears: true },
   HalfElf:  { skin: 0xe6c4a4, height: 1.03, width: 0.95, ears: true },
   Dwarf:    { skin: 0xd09a78, height: 0.8,  width: 1.22, beard: true },
-  Gnome:    { skin: 0xd8a888, height: 0.72, width: 1.0,  beard: true, bigNose: true },
+  Gnome:    { skin: 0xd8a888, height: 0.6,  width: 1.0,  beard: true, bigNose: true, beardLength: 1.7 },
   Halfling: { skin: 0xe2b48c, height: 0.66, width: 0.95, ears: true },
   HalfOrc:  { skin: 0x7f9a6a, height: 1.1,  width: 1.2,  tusks: true },
   // Monster races, drawn with the same figure pipeline as the party.
   Orc:       { skin: 0x5a7a40, height: 1.05, width: 1.18, tusks: true, ears: true },
-  Goblin:    { skin: 0x6c8a3a, height: 0.74, width: 0.9,  ears: true, bigNose: true },
+  Goblin:    { skin: 0x6c8a3a, height: 0.74, width: 0.9,  ears: true, bigNose: true, fiend: true, bigHead: 1.3, longArms: 1.25 },
   Hobgoblin: { skin: 0xb0622e, height: 1.0,  width: 1.12, ears: true, tusks: true, fiend: true },
   Bugbear:   { skin: 0x8a5a30, height: 1.15, width: 1.3,  ears: true, tusks: true }
 };
@@ -61,10 +61,28 @@ export function weaponKind(name) {
   if (/mace|hammer|flail|morning|club|star/.test(n)) return 'mace';
   if (/staff|quarterstaff|rod|wand/.test(n)) return 'staff';
   if (/spear|pike|halberd|polearm|lance|trident|glaive/.test(n)) return 'spear';
+  if (/scimitar|sabre|saber|falchion|cutlass|shamshir/.test(n)) return 'scimitar';
   return n ? 'sword' : 'none';
 }
 
 const hash = s => [...(s ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+// Gives a face-covering hood or mask two smooth eye holes by discarding the fragments over the eyes.
+function withEyeHoles(material) {
+  const m = material.clone();
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vEyeP;\nvoid main() {\n vEyeP = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'varying vec3 vEyeP;\nvoid main() {')
+      .replace('#include <alphatest_fragment>', `
+        if (vEyeP.z > 0.0) {
+          vec2 e = vec2(abs(vEyeP.x) - 0.04, vEyeP.y - 0.0065);
+          if ((e.x * e.x) / (0.025 * 0.025) + (e.y * e.y) / (0.017 * 0.017) < 1.0) discard;
+        }
+        #include <alphatest_fragment>`);
+  };
+  return m;
+}
 
 // A close-up iris: dark limbal ring, fibrous colour, lighter collarette and a soft-edged pupil.
 const irisCache = new Map();
@@ -237,8 +255,6 @@ export function buildFigure(T, info, index) {
       const robe = add(body, new T.CylinderGeometry(0.2 * w, 0.38 * w, 0.86, 36, 4, true), clothDouble, 0, 0.5);
       robe.scale.z = 0.9;
       add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075).rotation.x = Math.PI / 2;
-      add(body, new T.TorusGeometry(0.21 * w, 0.03, 10, 28), trimMat, 0, 1.15).rotation.x = Math.PI / 2;     // sash
-      add(body, new T.BoxGeometry(0.045, 0.28, 0.02), trimMat, 0.08 * w, 0.95, 0.17 * w);                      // sash tail
     } else {
       const len = female ? 0.4 : 0.22;
       const skirt = add(body, new T.CylinderGeometry(0.2 * w, (female ? 0.28 : 0.235) * w, len, 28, 2, true), clothDouble, 0, 0.93 - len / 2 + 0.06);
@@ -439,6 +455,8 @@ export function buildFigure(T, info, index) {
     if (seed % 3 === 0) add(head, new T.BoxGeometry(0.003, 0.05, 0.003), mat(null, 0x7a2a22), 0.05, -0.012, 0.099).rotation.z = 0.5;  // scar
     if (seed % 2 === 0) add(head, new T.TorusGeometry(0.009, 0.002, 6, 12), gold, 0, -0.04, 0.12);                                   // nose ring
   }
+  if (race.bigHead) head.scale.setScalar(race.bigHead);
+  if (race.longArms) arms.forEach(a => a.shoulder.scale.y = race.longArms);
 
   // ---- photographic face pass: socket shading, brow hair, lashes, nose, lips, folds, blush, ear, neck -----
   const shade = (k) => { const m = mat(null, new T.Color(skinColor).multiplyScalar(k).getHex(), { roughness: 0.85 }); m.userData.faceSkin = true; return m; };
@@ -508,7 +526,7 @@ export function buildFigure(T, info, index) {
     const feather = add(head, new T.ConeGeometry(0.014, 0.3, 8), mat(null, 0xb03a2e), 0.09, 0.2, -0.02);
     feather.rotation.z = -0.7;
   } else if (hatKind === 'Hood') {
-    const hood = add(head, new T.SphereGeometry(0.125, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.68), hatDouble, 0, 0.015);
+    const hood = add(head, new T.SphereGeometry(0.125, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.68), withEyeHoles(hatDouble), 0, 0.015);
     hood.scale.set(1, 1.1, 1.12);
     add(head, new T.CylinderGeometry(0.13, 0.15, 0.1, 24, 1, true), hatDouble, 0, -0.1, -0.02);
     if (look.mask) {
@@ -616,7 +634,7 @@ export function buildFigure(T, info, index) {
     }
     if (beardStyle === 'Sideburns' || full) for (const side of [-1, 1]) add(head, new T.BoxGeometry(0.02, 0.09, 0.03), hairMat, side * 0.092, -0.05, 0.05);
     if (full) {
-      const len = { Short: 0.12, Full: 0.2, Long: 0.38, Braided: 0.3, Forked: 0.3 }[beardStyle];
+      const len = { Short: 0.12, Full: 0.2, Long: 0.38, Braided: 0.3, Forked: 0.3 }[beardStyle] * (race.beardLength ?? 1);
       const beard = add(head, new T.ConeGeometry(0.09, len, 20, 1), hairMat, 0, -0.1 - len * 0.4, 0.06);
       beard.rotation.x = Math.PI;
       if (beardStyle === 'Forked') {
@@ -798,6 +816,28 @@ export function buildFigure(T, info, index) {
     body.add(sheath);
   }
 
+  // The ranged weapon (bow, spear, javelin...) is slung across the back, with a quiver when it is a bow.
+  const rangeKind = eq.range ? weaponKind(eq.range) : 'none';
+  if (rangeKind !== 'none' && rangeKind !== 'sword' && rangeKind !== 'scimitar') {
+    const slung = buildWeapon(T, kit, rangeKind);
+    const long = rangeKind === 'spear' || rangeKind === 'staff';
+    slung.position.set(long ? -0.02 : 0, long ? 1.0 : 1.3, backZ - (hasPack ? 0.16 : 0.07));
+    slung.rotation.z = long ? 0.28 : 0.15;
+    if (rangeKind === 'bow') slung.rotation.y = Math.PI;            // the grip bulges away from the back
+    body.add(slung);
+    if (rangeKind === 'bow' && !look.quiver && wKind !== 'bow') {
+      const q = new T.Group();
+      q.position.set(0.1, 1.38, backZ - 0.09);
+      q.rotation.z = -0.3;
+      add(q, new T.CylinderGeometry(0.045, 0.04, 0.46, 16), leather(0x4a3220), 0, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        add(q, new T.CylinderGeometry(0.004, 0.004, 0.3, 5), wood(0xc9a56a), Math.cos(a) * 0.02, 0.32, Math.sin(a) * 0.02);
+      }
+      body.add(q);
+    }
+  }
+
   // ---- held items --------------------------------------------------------------------------------------
   if (wKind !== 'none') {
     const weapon = buildWeapon(T, kit, wKind);
@@ -807,8 +847,8 @@ export function buildFigure(T, info, index) {
     } else {
       // The fist is turned so its fingers curl around the handle: the handle lies along the hand's local x axis
       // (the hand is yawed a quarter turn), so tilt the weapon about z and put its grip point in the middle of the fist.
-      const tilt = wKind === 'sword' || wKind === 'dagger' ? 1.85 : wKind === 'staff' ? 1.1 : wKind === 'spear' ? 1.2 : 1.3;
-      const gripY = wKind === 'sword' ? -0.075 : wKind === 'dagger' ? -0.035 : 0;
+      const tilt = wKind === 'sword' || wKind === 'scimitar' || wKind === 'dagger' ? 1.85 : wKind === 'staff' ? 1.1 : wKind === 'spear' ? 1.2 : 1.3;
+      const gripY = wKind === 'sword' || wKind === 'scimitar' ? -0.075 : wKind === 'dagger' ? -0.035 : 0;
       weapon.rotation.z = -tilt;
       weapon.position.set(-gripY * Math.sin(tilt), -0.095 - gripY * Math.cos(tilt), -0.03);
       rightArm.hand.rotation.y = -Math.PI / 2;
@@ -837,7 +877,7 @@ export function buildFigure(T, info, index) {
   fig.scale.setScalar(race.height * (info.heightScale ?? 1));
   attachRealHead(T, head, {
     female, raceName: info.race, face: ap?.face, demeanor: ap?.demeanor, widthScale: info.widthScale ?? 1, seed,
-    skinColor, hairColor, eyeColor: EYE_COLORS[ap?.eyes], style, bald, covered, helmed, beard: beardStyle,
+    skinColor, hairColor, eyeColor: EYE_COLORS[ap?.eyes], style, bald, covered, helmed, beard: beardStyle, beardLength: race.beardLength ?? 1,
     neckBits: [...neckBits, ...trapBits]
   });
   attachRealBody(T, {

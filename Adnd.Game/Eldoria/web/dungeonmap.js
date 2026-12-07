@@ -56,10 +56,16 @@ export function createDungeonMap(dungeon, title) {
         g.beginPath(); g.moveTo(sx(x0), sz(z0)); g.lineTo(sx(x1), sz(z1)); g.stroke();
       }
     }
-    for (const st of [L.stairs.up, L.stairs.down]) {
+    for (const st of [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
       if (!st || !dungeon.explored.has(`${st.bx},${st.bz}`)) continue;
       const x = size / 2 + (st.x - cx) / BLOCK * s, y = size / 2 + (st.z - cz) / BLOCK * s;
       const r = Math.max(5, s * 0.22);
+      if (st.kind === 'elevator') {
+        g.fillStyle = '#e0c060'; g.fillRect(x - r, y - r, r * 2, r * 2);
+        g.strokeStyle = '#101010'; g.lineWidth = 1; g.strokeRect(x - r, y - r, r * 2, r * 2);
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x, y); g.moveTo(x - r * 0.6, y); g.lineTo(x + r * 0.6, y); g.stroke();
+        continue;
+      }
       g.beginPath();
       if (st.kind === 'up') { g.moveTo(x, y - r); g.lineTo(x + r, y + r); g.lineTo(x - r, y + r); } else { g.moveTo(x, y + r); g.lineTo(x + r, y - r); g.lineTo(x - r, y - r); }
       g.closePath();

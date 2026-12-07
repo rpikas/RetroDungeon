@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -115,6 +115,21 @@ public class CharacterRepository
         return lookup;
     }
 
+    private static readonly string[] NewlyIntroducedArcaneSpellIds = { "invisibility_10_radius", "invisibility_10_radius_mu" };
+
+    // Spells added after a character was saved are granted when the character already has slots of that spell level.
+    public static void AddNewlyIntroducedArcaneSpells(Adnd.Core.Spells.SpellcastingState state, Adnd.Data.Spells.SpellRepository spellRepo)
+    {
+        foreach (var spell in spellRepo.LoadByClass(state.SpellClass))
+        {
+            if (!NewlyIntroducedArcaneSpellIds.Contains(spell.Id, StringComparer.OrdinalIgnoreCase))
+                continue;
+            var hasSlots = spell.Level >= 1 && spell.Level <= state.SlotsPerDay.Count && state.SlotsPerDay[spell.Level - 1] > 0;
+            if (hasSlots && !state.KnownSpellIds.Contains(spell.Id, StringComparer.OrdinalIgnoreCase))
+                state.KnownSpellIds.Add(spell.Id);
+        }
+    }
+
     private static void SyncDivineKnownSpells(Character character, Adnd.Data.Spells.SpellRepository spellRepo)
     {
         foreach (var state in character.Spellcasting ?? new List<Adnd.Core.Spells.SpellcastingState>())
@@ -123,6 +138,12 @@ public class CharacterRepository
             {
                 // Wizardry characters only learn Wizardry spells; the AD&D "know every cleric spell" rule does not apply.
                 Adnd.Core.Wizardry.WizardrySpellLearning.EnsureFirstSpellOfEachCircle(character);
+                continue;
+            }
+
+            if (state.SpellClass is Adnd.Core.Spells.SpellClass.MagicUser or Adnd.Core.Spells.SpellClass.Illusionist)
+            {
+                AddNewlyIntroducedArcaneSpells(state, spellRepo);
                 continue;
             }
 

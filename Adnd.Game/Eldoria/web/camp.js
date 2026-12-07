@@ -37,7 +37,7 @@ export function createCampUi({ post, hour, onLeave }) {
       <div class="portrait" style="--h:${hue(r.name)}">${esc(r.name[0])}</div>
       <div class="minfo"><div class="mname"><span class="mnum">${i + 1}</span>${esc(r.name)}</div>
         <div class="msub">${esc(r.cls)} &middot; Lv ${esc(r.level)} &middot; AC ${esc(r.ac)}${r.status !== '-' ? ` &middot; <em>${esc(r.status)}</em>` : ''}</div>
-        <div class="hp"><div class="hpfill" style="width:${pct}%;background:${col}"></div><span>${r.hp} / ${r.maxHp}</span></div></div></div>`;
+        <div class="hprow">${mode === 'reorder' ? `<b class="hplabel">HP ${r.hp}/${r.maxHp}</b>` : ''}<div class="hp"><div class="hpfill" style="width:${pct}%;background:${col}"></div><span>${r.hp} / ${r.maxHp}</span></div></div></div></div>`;
   }
 
   function actionsHtml() {

@@ -33,6 +33,7 @@ public sealed partial class MazeForm
                 TermConsole.EnqueueLine("W");
         };
         MouseClick += (_, e) => HandleCityClick(e);
+        InitModernCityHover();
     }
 
     private readonly List<(Rectangle Bounds, string Line)> _sideLineRects = new();
@@ -240,7 +241,10 @@ public sealed partial class MazeForm
         var color = GameRulesProvider.Current.DefaultColor;
         _sideLineRects.Clear();
         using var brush = new SolidBrush(color);
-        graphics.DrawString("Castle", HudFont, brush, new PointF(16f, 6f));
+        if (ModernCity)
+            DrawModernBackdrop(graphics);
+        else
+            graphics.DrawString("Castle", HudFont, brush, new PointF(16f, 6f));
 
         var area = new Rectangle(12, 36, ClientSize.Width - 24, ClientSize.Height - 36 - 12);
         _pictureScreenFont = null;
@@ -275,8 +279,7 @@ public sealed partial class MazeForm
             using (var menuFont = new Font("Consolas", fontPx, FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 AddSideLineRects(menuLines, area.X, area.Y, lh, fontPx);
-                for (var i = 0; i < menuLines.Length; i++)
-                    graphics.DrawString(menuLines[i], menuFont, brush, area.X, area.Y + (i * lh), StringFormat.GenericTypographic);
+                DrawSideLines(graphics, brush, menuFont, menuLines, area.X, area.Y, lh, fontPx);
             }
 
             text = new Rectangle(area.X + left + EncounterForm.FrameMargin, area.Y, area.Width - left - EncounterForm.FrameMargin, area.Height);
@@ -299,8 +302,7 @@ public sealed partial class MazeForm
             using (var menuFont = new Font("Consolas", fontPx, FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 AddSideLineRects(feeMenu, area.X, top, lh, fontPx);
-                for (var i = 0; i < feeMenu.Length; i++)
-                    graphics.DrawString(feeMenu[i], menuFont, brush, area.X, top + (i * lh), StringFormat.GenericTypographic);
+                DrawSideLines(graphics, brush, menuFont, feeMenu, area.X, top, lh, fontPx);
             }
 
             var availableWidth = area.Width - menuWidth;
@@ -333,8 +335,7 @@ public sealed partial class MazeForm
             using (var menuFont = new Font("Consolas", fontPx, FontStyle.Bold, GraphicsUnit.Pixel))
             {
                 AddSideLineRects(groundsMenu, area.X, top, lh, fontPx);
-                for (var i = 0; i < groundsMenu.Length; i++)
-                    graphics.DrawString(groundsMenu[i], menuFont, brush, area.X, top + (i * lh), StringFormat.GenericTypographic);
+                DrawSideLines(graphics, brush, menuFont, groundsMenu, area.X, top, lh, fontPx);
             }
 
             var availableWidth = area.Width - menuWidth;
@@ -404,8 +405,7 @@ public sealed partial class MazeForm
                 using var sideFont = new Font("Consolas", sideFontPixels, FontStyle.Bold, GraphicsUnit.Pixel);
                 var top = picture.Bottom + EncounterForm.FrameMargin;
                 AddSideLineRects(sideLines, area.X, top, sideLineHeight, sideFontPixels);
-                for (var i = 0; i < sideLines.Length; i++)
-                    graphics.DrawString(sideLines[i], sideFont, brush, area.X, top + (i * sideLineHeight), StringFormat.GenericTypographic);
+                DrawSideLines(graphics, brush, sideFont, sideLines, area.X, top, sideLineHeight, sideFontPixels);
             }
 
             text = new Rectangle(picture.Right + EncounterForm.FrameMargin, area.Y, area.Right - picture.Right - EncounterForm.FrameMargin, area.Height);
@@ -414,7 +414,10 @@ public sealed partial class MazeForm
 
         _pictureScreenFont = cityFont;
 
-        OldStyleFrame.Draw(graphics, text, color);
+        if (ModernCity)
+            DrawModernCard(graphics, text);
+        else
+            OldStyleFrame.Draw(graphics, text, color);
         DrawTerminal(graphics, brush, text, columns);
     }
 
@@ -442,6 +445,13 @@ public sealed partial class MazeForm
 
         var state = graphics.Save();
         graphics.SetClip(inner, CombineMode.Intersect);
+        if (ModernCity)
+        {
+            DrawModernTerminal(graphics, inner, fontPixels, lineHeight, rows, lines, first);
+            graphics.Restore(state);
+            return;
+        }
+
         graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
         for (var i = 0; i < rows && first + i < lines.Count; i++)
             graphics.DrawString(lines[first + i], font, brush, inner.X, inner.Y + (i * lineHeight), StringFormat.GenericTypographic);

@@ -175,15 +175,44 @@ Shown around the party member for as long as the game keeps the buff active.
 
 | Buff | Look |
 |---|---|
-| Bless | Golden halo, light column and rising motes |
-| Barkskin | Brown bark shell with orbiting leaves |
-| Strength | Red aura with rising rings, and the arms swell to huge muscled limbs |
-| Haste | Blue speed streaks circling the body |
-| Mirror Image | Three shimmering, translucent copies of the caster fade in and circle him, mirroring his pose |
-| Invisibility | A pale ripple at the feet and the figure turns see-through (very faint for Improved Invisibility) |
+| Bless | Golden halo, light column and rising motes, with golden ✦ sparkles circling and a ✦ above the head |
+| Barkskin | The legs, body, arms and head are covered in rough, furrowed tree bark; leaves orbit and a 🌳 floats above the head |
+| Strength | Red aura with rising rings, a 💪 above the head, and the arms swell to huge muscled limbs |
+| Haste | Blue speed streaks circling the body with » arrows racing round it |
+| Mirror Image | Three shimmering, translucent copies of the caster fade in and circle him, mirroring his pose; a 👥 above the head |
+| Invisibility | A pale ripple at the feet and the figure is almost gone, only a faint shimmer is left (fainter still for Improved Invisibility); a 👁 above the head. It also shows when the spell was cast at camp. The spell ends as soon as the character attacks (not Improved Invisibility), and the party table (Status, AC, HP) is refreshed after every combat round and every cast |
+
+### Spells cast at camp
+
+Spells with a duration that are cast from the character dialog show their effect on the target for as
+long as they last, and a countdown under the party table (spell, character, time left in game time).
+One round outside combat counts as one minute.
+
+| Spell | Lasts | Look |
+|---|---|---|
+| Shield (Magic-User / Illusionist) | 5 rounds per level | A pale blue dome with three glowing heater shields (white rim, blue face, cross) circling the caster; AC is 2 until it ends |
+| Protection from Evil | 3 rounds per level (Cleric), 2 (Magic-User) | A glowing golden holy cross turning above the head, a pale dome and a ring of light on the ground |
+| Resist Cold | 10 rounds per level | Frosty haze with ❄ snowflakes drifting down and a ❄ above the head |
+| Bless (Cleric) | 6 rounds + 1 per level | Everyone in the party gets -1 AC (the THAC0 bonus only applies to a Bless cast in combat); golden ✦ sparkles and halo |
+| Barkskin | 4 rounds + 1 per level | -1 AC; bark shell with leaves and a 🌳 |
+| Strength | 6 turns per level (60 rounds) | STR rises by the rolled 1d(class die) for the time; red aura, swollen arms and a 💪 |
+| Haste | 3 rounds + 1 per level | Move is doubled and goes back at the end; blue streaks with » arrows. Cannot be recast on a hasted character |
+| Mirror Image | 2 rounds per level | 1d4 shimmering copies circle the caster and a 👥 floats above the head |
+
+Durations of the combat-only parts (attacks, THAC0) are not tracked at camp. A recast of Bless, Barkskin
+or Strength replaces the old effect instead of stacking on it.
+
+Resting skips time, so a spell can run out during a rest. The Armor Class tooltip in the character dialog
+lists a running Shield (the AC it replaces, that it sets AC to 2, and the time left) and Protection from
+Evil (+2 AC against evil attackers only). When a spell ends, the effect is removed (Shield's AC
+goes back to what it was) and the AC in the party table is updated. The countdown is kept between visits.
+Spells cast from the older camp-screen inspect window are not tracked.
 
 The Invisibility cast itself plays a pale blue light on the target. Ring of invisibility and the
-other invisibility spells use the same look.
+other invisibility spells use the same look. Invisibility, 10' Radius (3rd-level Illusionist, combat or
+camp) makes the whole party invisible like Mass Invisibility (also a 4th-level Magic-User spell); existing
+Illusionists and Magic-Users with slots of that level get it added to their known spells on load;
+each one breaks when that character attacks.
 
 ## Traps (dungeon)
 
@@ -208,6 +237,38 @@ before the result dialog:
   mages are circled by orbs, priests by a pillar of light.
 - **Alarm:** red rings pulse from the chest with an "ALARM!" text.
 
+## Character dialog
+
+Click a party member in the 3D view (a gold ring marks the selection) to open a resizable dialog
+with four tabs. Esc closes it. Hover a field for a tooltip.
+
+- **Overview:** abilities, vitals and the equipped items. Ability tooltips start with the bonus the
+  current score gives (for example STR: to-hit and damage) and explain the AD&D rule behind it. The
+  Armor Class tooltip lists how the AC is built: base, Dexterity modifier and each item.
+- **Inventory:** the backpack lists equippable items first. Each such item has one button per slot it
+  fits (Body, Main hand, ...): press it to equip the item there; Unequip on the right takes it off.
+  Cursed items cannot be removed. The current AC is shown above the equipped list.
+- **Spells:** known spells by class and level, with the free slots. Self and ally spells can be cast
+  (ally spells ask for a target). Enemy-target spells have a disabled Cast button ("Enemy-target spells
+  require combat."). Locate Object (Cleric 3, Magic-User 2) can be cast here: the Cast button opens a
+  list of the characters left in the dungeon (with level and square), and the result is shown in the
+  note line. Kandi and Malor, and memorising spells, are only available from the camp screen.
+- **Character Sheet:** the full sheet (combat, saves, thieving skills, equipment).
+
+## Calendar and settings
+
+A clock above the party table shows the in-game time of day (day and night follow it) and the
+date in the Greyhawk calendar of Gary Gygax's World of Greyhawk: Year (CY, Common Year, start 576 CY),
+Month (12 months of 28 days, festival weeks omitted) and Date. Game time runs `EldoriaTimeScale`
+times faster than real time (default 100; the settings panel has a Time speed box to change it, 1-5000, and a Default button) and resting at camp skips hours. Hover the clock for a tooltip
+explaining this. The settings panel can show or hide the year, the month, the date and the small
+name tags above the characters; the choices are remembered, and with all three date parts hidden the
+tooltip is not shown.
+
+**Combat and rewards.** The text of each combat round, the combat result and the victory rewards
+normally appears in separate dialogs. The settings panel has two checkboxes: "Show in separate
+dialogs" (on by default) and "Show in Eldoria combat log". The log is a panel at the top right with
+the exact same text (it has a Clear button). Drag its title bar to move it and its lower right corner to resize it; the place and size are remembered. Use either, both or neither.
 ## Wizardry setting
 
 When the rules, monsters or items setting is Wizardry, Eldoria still shows the same effects; only

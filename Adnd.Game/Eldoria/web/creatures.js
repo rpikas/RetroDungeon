@@ -1,22 +1,43 @@
 import { buildFigure } from './figure.js';
-import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp } from './beasts.js';
+import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp, buildStirge, buildShrieker, buildMindFlayer, buildChimera, buildOoze } from './beasts.js';
 import { attachModel } from './animals.js';
+import { buildArtCreature } from './artsprite.js';
 
 // Procedural creatures for outdoor encounters. Every creature faces +z, stands on y = 0 and returns a Group
 // whose userData.tick(seconds) plays a small idle animation.
 // Humans and man-sized humanoids are built with the party's figure pipeline (real head and body, gear) instead.
 const ARMOR_NAME = { plate: 'Plate Mail', chain: 'Chain Mail', studded: 'Studded Leather', leather: 'Leather Armor', fur: 'Hide Armor' };
-const WEAPON_NAME = { sword: 'Sword', scimitar: 'Sword', axe: 'Axe', spear: 'Spear', club: 'Club', bigclub: 'Club', stone: 'Club', bone: 'Club', mace: 'Mace', flail: 'Flail', dagger: 'Dagger', halberd: 'Halberd' };
+const WEAPON_NAME = { sword: 'Sword', scimitar: 'Scimitar', axe: 'Axe', spear: 'Spear', club: 'Club', bigclub: 'Club', stone: 'Club', bone: 'Club', mace: 'Mace', flail: 'Flail', dagger: 'Dagger', halberd: 'Halberd' };
 
 function figureInfo(name, spec) {
   const n = name.toLowerCase();
-  if (spec.kind !== 'humanoid' || spec.snout || spec.horns || spec.canineEars || has(n, 'ogre', 'troll', 'giant', 'cyclops', 'ettin', 'minotaur', 'kobold', 'gnoll', 'lizard')) return null;
+  if (spec.kind !== 'humanoid' || spec.snout || spec.horns || spec.canineEars || has(n, 'ogre', 'troll', 'giant', 'cyclops', 'ettin', 'minotaur', 'kobold', 'gnoll', 'lizard', 'hobgoblin')) return null;
   const race = has(n, 'hobgoblin') ? 'Hobgoblin' : has(n, 'goblin') ? 'Goblin' : has(n, 'bugbear') ? 'Bugbear'
     : /\borcs?\b/.test(n) || has(n, 'orcish') ? 'Orc' : has(n, 'dwarf') ? 'Dwarf' : has(n, 'gnome') ? 'Gnome' : has(n, 'halfling') ? 'Halfling' : has(n, 'elf') ? 'Elf' : has(n, 'ghast', 'humanoid') ? 'HalfOrc' : 'Human';
-  const cls = has(n, 'mage', 'wizard') ? 'Magic-User' : has(n, 'cleric', 'priest', 'pilgrim') ? 'Cleric' : has(n, 'thief', 'bandit', 'brigand') ? 'Thief' : 'Fighter';
+  const lvl = /^\s*lvl\s*\d+\s+(.+)$/i.exec(name);
+  const lvlClass = lvl ? ({ 'magic-user': 'MagicUser', 'magic user': 'MagicUser', mage: 'MagicUser', priest: 'Cleric' }[lvl[1].trim().toLowerCase()]
+    ?? lvl[1].trim().replace(/^./, c => c.toUpperCase())) : null;
+  const cls = lvlClass ?? (has(n, 'mage', 'wizard') ? 'MagicUser' : has(n, 'cleric', 'priest', 'pilgrim') ? 'Cleric' : has(n, 'thief', 'bandit', 'brigand') ? 'Thief' : 'Fighter');
   const monster = !['Human', 'Dwarf', 'Elf', 'Gnome', 'Halfling'].includes(race);
   const eq = { body: ARMOR_NAME[spec.armor] ?? '', mainHand: WEAPON_NAME[spec.weapon] ?? '', head: spec.helm ? 'Helm' : '', shield: !!spec.shield };
   const pick = a => a[Math.floor(Math.random() * a.length)];
+  // Encountered characters dress for their class: casters in robes with a staff, wand or dagger, warriors in armour.
+  if (lvlClass) {
+    const kit = {
+      MagicUser: { body: '', mainHand: pick(['Staff', 'Wand', 'Staff', 'Dagger']), head: '', shield: false },
+      Illusionist: { body: '', mainHand: pick(['Wand', 'Staff', 'Wand', 'Dagger']), head: '', shield: false },
+      Druid: { body: '', mainHand: 'Staff', head: '', shield: false },
+      Cleric: { body: pick(['Chain Mail', 'Chain Mail', 'Plate Mail']), mainHand: 'Mace', head: '', shield: true },
+      Paladin: { body: 'Plate Mail', mainHand: 'Sword', head: 'Helm', shield: true },
+      Ranger: { body: 'Leather Armor', mainHand: pick(['Sword', 'Bow']), head: '', shield: false },
+      Thief: { body: 'Leather Armor', mainHand: 'Dagger', head: '', shield: false },
+      Assassin: { body: 'Leather Armor', mainHand: 'Dagger', head: '', shield: false },
+      Monk: { body: '', mainHand: 'Staff', head: '', shield: false },
+      Bard: { body: 'Leather Armor', mainHand: pick(['Sword', 'Dagger']), head: '', shield: false },
+      Fighter: { body: pick(['Chain Mail', 'Plate Mail', 'Banded Mail']), mainHand: pick(['Sword', 'Axe', 'Mace']), head: 'Helm', shield: true }
+    }[cls];
+    if (kit) Object.assign(eq, kit);
+  }
   // Hobgoblins differ from one another: armour, helm and shield are rolled per individual.
   const hob = race === 'Hobgoblin';
   if (hob) {
@@ -35,12 +56,12 @@ function figureInfo(name, spec) {
     name: name + Math.floor(Math.random() * 1000), class: cls, race, gender: Math.random() < 0.15 && race === 'Human' ? 'Female' : 'Male',
     equipment: eq, heightScale: 0.97 + Math.random() * 0.08, widthScale: 0.95 + Math.random() * 0.1,
     appearance: {
-      skin: hob ? pick(['Natural', 'Tanned', 'Light', 'Dark']) : 'Natural', hairColor: hob ? pick(['Black', 'Black', 'Dark brown', 'Red']) : dwarf ? pick(['Red', 'Auburn', 'Black', 'Dark brown', 'Grey', 'Blond']) : pick(['Black', 'Dark brown', 'Brown', 'Auburn', 'Grey', 'Blond']), hairStyle: monster ? pick(['Bald', 'Mohawk', 'Wild', 'Short']) : pick(['Short', 'Ponytail', 'Long', 'Shaved']),
+      skin: hob ? pick(['Natural', 'Tanned', 'Light', 'Dark']) : 'Natural', hairColor: hob ? pick(['Black', 'Black', 'Dark brown', 'Red']) : dwarf ? pick(['Red', 'Auburn', 'Black', 'Dark brown', 'Grey', 'Blond']) : pick(['Black', 'Dark brown', 'Brown', 'Auburn', 'Grey', 'Blond']), hairStyle: race === 'Goblin' ? 'Bald' : monster ? pick(['Bald', 'Mohawk', 'Wild', 'Short']) : pick(['Short', 'Ponytail', 'Long', 'Shaved']),
       armorColor: dwarf ? pick(['Grey', 'Grey', 'Brown', 'Navy', 'Forest']) : undefined,
-      beard: dwarf ? pick(['Braided', 'Long', 'Full', 'Forked', 'Short']) : monster ? 'None' : pick(['None', 'None', 'Stubble', 'Full']),
+      beard: dwarf ? pick(['Braided', 'Long', 'Full', 'Forked', 'Short']) : race === 'Gnome' ? 'Long' : monster ? 'None' : pick(['None', 'None', 'Stubble', 'Full']),
       face: pick(['Narrow', 'Broad', 'Angular', 'Natural']), demeanor: monster || has(n, 'bandit', 'brigand', 'thief', 'berserker') ? 'Evil' : 'Plain',
       eyes: monster ? 'Amber' : pick(['Brown', 'Blue', 'Green', 'Grey', 'Hazel']),
-      clothColor: hob ? pick(['Crimson', 'Red', 'Black', 'Brown', 'Orange', 'Purple']) : pick(['Brown', 'Grey', 'Forest', 'Crimson', 'Black', 'Navy'])
+      clothColor: lvlClass ? undefined : hob ? pick(['Crimson', 'Red', 'Black', 'Brown', 'Orange', 'Purple']) : pick(['Brown', 'Grey', 'Forest', 'Crimson', 'Black', 'Navy'])
     }
   };
 }
@@ -51,7 +72,7 @@ function buildFigureCreature(THREE, info) {
   group.add(fig);
   const { arms, legs, body } = fig.userData;
   const phase = Math.random() * 6;
-  const lean = info.race === 'Hobgoblin' ? 0.14 : 0;
+  const lean = info.race === 'Hobgoblin' ? 0.14 : info.race === 'Goblin' ? 0.3 : 0;
   group.userData.tick = t => {
     const s = Math.sin(t * 1.8 + phase);
     body.position.y = s * 0.006;
@@ -66,19 +87,24 @@ function buildFigureCreature(THREE, info) {
   group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return group;
 }
-export function createCreature(THREE, name) {
+export function createCreature(THREE, name, art) {
   const spec = classify(name);
+  if (spec.kind === 'blob' && art) {
+    const sprite = buildArtCreature(THREE, art, spec);
+    sprite.scale.setScalar(1 + (Math.random() * 2 - 1) * 0.08);
+    return sprite;
+  }
   if (spec.weaponChoices) spec.weapon = spec.weaponChoices[Math.floor(Math.random() * spec.weaponChoices.length)];
   const info = figureInfo(String(name ?? ''), spec);
   if (info) return buildFigureCreature(THREE, info);
   const ctx = makeContext(THREE, spec);
   const group = ({
     dragon: buildDragon, quad: buildQuadruped, horse: buildHorse, bird: buildQuadruped, humanoid: buildHumanoid, undead: buildHumanoid,
-    insect: buildInsect, spider: buildInsect, serpent: buildSerpent, beholder: buildBeholder, blob: buildBlob,
-    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp,
+    insect: buildInsect, spider: buildInsect, serpent: buildSerpent, beholder: buildBeholder, blob: buildBlob, otyugh: buildBlob, pitfiend: buildBlob, gargoyle: buildBlob, piercer: buildBlob, modeled: buildBlob,
+    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp, stirge: buildStirge, shrieker: buildShrieker, mindflayer: buildMindFlayer, chimera: buildChimera, ooze: buildOoze,
   }[spec.kind])(ctx);
   // Flyers hover well above the ground and bob gently; main.js lifts the whole creature by userData.flyHeight.
-  const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1, wasp: 1.3 }[spec.kind];
+  const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1, wasp: 1.3, stirge: 1.2 }[spec.kind];
   if (hover !== undefined) {
     const inner = new THREE.Group();
     while (group.children.length) inner.add(group.children[0]);
@@ -133,7 +159,20 @@ function classify(rawName) {
     return { kind: 'beetle', beetle: v, color: { stag: 0x3a2214, rhino: 0x2a2018, fire: 0x6a2a18, giant: 0x1f3a2a }[v], size: has(n, 'giant', 'huge') ? 1.2 : 1, tex: 'skin' };
   }
   if (has(n, 'scorpion')) return { kind: 'scorpion', color: has(n, 'giant', 'huge') ? 0x7a5a24 : 0x8a6a2a, size: 1.1, tex: 'skin' };
+  if (has(n, 'shrieker')) return { kind: 'shrieker', color: 0xb8a888, size: 1, tex: 'skin' };
+  if (has(n, 'otyugh')) return { kind: 'otyugh', color: 0x6a5a3a, size: 1.3, tex: 'skin' };
+  if (has(n, 'pit fiend')) return { kind: 'pitfiend', color: 0x7a2a22, size: 1.5, tex: 'skin' };
+  if (has(n, 'gargoyle')) return { kind: 'gargoyle', color: 0x8a8a86, size: 1.1, tex: 'skin' };
+  if (has(n, 'piercer')) return { kind: 'piercer', color: 0x7a7468, size: has(n, 'giant', 'huge') ? 1.4 : 1, tex: 'skin' };
+  if (has(n, 'owlbear', 'golem', 'centaur', 'manticore', 'treant') || /\bimps?\b/.test(n)) return { kind: 'modeled', color: 0x7a6a52, size: has(n, 'golem') ? 1.3 : 1.2, tex: 'skin' };
+  if (has(n, 'pudding', 'ooze', 'slime', 'jelly', 'gelatinous', 'protoplasm', 'ochre')) {
+    const o = has(n, 'gelatinous') ? 'cube' : has(n, 'pudding') ? 'pudding' : has(n, 'jelly', 'ochre') ? 'jelly' : has(n, 'slime') ? 'slime' : 'ooze';
+    return { kind: 'ooze', ooze: o, color: { cube: 0x88d8a8, pudding: 0x17151c, jelly: 0xc89028, slime: 0x4a9a3a, ooze: 0x7c7c74 }[o], size: 1.1, tex: 'skin' };
+  }
+  if (has(n, 'chimera', 'chimaera')) return { kind: 'chimera', cat: 'lion', chimera: true, color: 0xc19a55, size: 1.35, tex: 'fur' };
+  if (has(n, 'mind flayer', 'mindflayer', 'illithid')) return { kind: 'mindflayer', color: 0x5a4a6a, size: 1, tex: 'skin' };
   if (has(n, 'centipede')) return { kind: 'centipede', color: 0x8a3a1c, size: 1, tex: 'skin' };
+  if (has(n, 'stirge')) return { kind: 'stirge', color: 0x9a5a38, size: 0.8, tex: 'skin' };
   if (has(n, 'wasp', 'hornet') || /\bbees?\b/.test(n)) return { kind: 'wasp', wasp: /\bbees?\b/.test(n) ? 'bee' : 'wasp', color: 0xe8c820, size: 0.9, tex: 'skin' };
   if (/\bants?\b/.test(n) || has(n, 'insect', 'mantis') || /\b(fly|flies)\b/.test(n)) {
     return { kind: 'insect', color: /\bants?\b/.test(n) ? 0x3a1c12 : 0x2f3a22, size: 0.9, tex: 'skin', legs: 6 };
@@ -163,6 +202,7 @@ function classify(rawName) {
     return { kind: 'humanoid', color: troll ? 0x4f7a3a : giant ? 0xc89a78 : 0xa08a52, cloth: 0x5a4028, size: giant ? 1.8 : 1.4, tex: 'skin', h: 2.1, bulk: troll ? 0.95 : 1.35, weapon: 'none', weaponChoices: troll ? ['bigclub', 'bigclub', 'stone', 'bone', 'none', 'none'] : giant ? ['bigclub', 'stone', 'bigclub', 'none'] : ['club', 'bigclub', 'stone', 'bone', 'club', 'none'], tusks: !giant && !troll, brow: true, hunch: true, eyes: 0xffd040, hair: giant ? 0x4a2e18 : null, warts: troll, longArms: troll, claws: troll, bareLegs: true, belly: !troll, armor: giant ? 'fur' : null, smallEyes: true, longNose: troll, pointyEars: troll, earSize: 0.8 };
   }
   if (has(n, 'bugbear')) return { kind: 'humanoid', color: 0x8a5a30, cloth: 0x5a3e28, size: 1.25, tex: 'fur', h: 1.9, bulk: 1.15, weapon: 'sword', shield: null, armor: 'studded', armorColor: 0x6a4a2a, pointyEars: true, earSize: 1.5, fangs: true, longNose: true, brow: true, eyes: 0xf0e8c0, hunch: true, claws: true, bareLegs: true, longArms: true };
+  if (has(n, 'troglodyte')) return { kind: 'humanoid', color: 0x6a6a4a, cloth: 0x4a3a26, size: 1.0, tex: 'scale', h: 1.6, bulk: 1.0, weapon: 'spear', snout: 'reptile', eyes: 0xffd040, hunch: true, claws: true, bareLegs: true };
   if (/\bkobolds?\b/.test(n) || has(n, 'lizard man', 'lizardman', 'lizard folk')) return { kind: 'humanoid', color: 0x8a4a30, cloth: 0x4a3a26, size: 0.8, tex: 'scale', h: 1.3, bulk: 0.85, weapon: 'spear', snout: 'reptile', eyes: 0xffd040, hunch: true, claws: true, bareLegs: true, armor: 'leather', shield: 'small' };
   if (has(n, 'goblin') && !has(n, 'hobgoblin')) return { kind: 'humanoid', color: 0x6c8a3a, cloth: 0x4a3a26, size: 0.85, tex: 'skin', h: 1.3, bulk: 0.85, weapon: 'sword', pointyEars: true, earSize: 1.6, longNose: true, fangs: true, eyes: 0xffe040, hunch: true, armor: 'leather', helm: 'leather', shield: 'small', shieldColor: 0x6a4a2a, claws: true };
   if (has(n, 'hobgoblin')) return { kind: 'humanoid', color: 0xa06a3a, cloth: 0x7a2a22, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.1, weapon: 'sword', weaponChoices: ['sword', 'axe', 'spear', 'mace', 'flail', 'dagger', 'scimitar', 'halberd', 'axe', 'mace'], pointyEars: true, brow: true, fangs: true, eyes: 0xff5030, armor: 'chain', helm: 'nasal', shield: 'round', shieldColor: 0x8a2a22 };

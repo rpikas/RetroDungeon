@@ -73,7 +73,11 @@ public class SettingsMenu
                 var property = properties[selected - 1];
                 var beforeValue = property.GetValue(rules);
 
-                EditProperty(rules, property);
+                // A yes/no setting flips with one choice.
+                if (property.PropertyType == typeof(bool))
+                    property.SetValue(rules, !(bool)beforeValue!);
+                else
+                    EditProperty(rules, property);
 
                 var afterValue = property.GetValue(rules);
                 GameRulesProvider.Current = rules;

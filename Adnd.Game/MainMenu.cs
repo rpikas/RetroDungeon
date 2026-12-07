@@ -59,8 +59,18 @@ public class MainMenu
     /// </summary>
     private string _standing = TownWalk[0];
 
+    private bool _eldoriaOpenedAtStart;
+
     public async Task ShowAsync()
     {
+        // With AD&D selected the game opens straight into Eldoria (once, when there is a party to send out).
+        if (!_eldoriaOpenedAtStart)
+        {
+            _eldoriaOpenedAtStart = true;
+            if (GameRulesProvider.Current.EldoriaAvailable && HasPartyMembers())
+                EnterEldoria();
+        }
+
         while (true)
         {
             RestoreDailySpellPointsInTown();
@@ -343,7 +353,7 @@ public class MainMenu
         return rules.Rules == Ruleset.Wizardry ? wizardryFile : adndFile;
     }
 
-    private void EnterStanding()
+    private void EnterStanding(bool askShopper = false)
     {
         switch (_standing)
         {
@@ -380,7 +390,7 @@ public class MainMenu
                 // it better anyway: every other member wears a ring at the counter, so handing the purse over is
                 // a click on the person taking it.
                 Console.CityPicture = PictureFor("WizardryBoltax.png", "AdndShop.png");
-                try { _shopMenu.Show(0, 26, selectShopper: false); } finally { Console.CityPicture = null; }
+                try { _shopMenu.Show(0, 26, selectShopper: askShopper); } finally { Console.CityPicture = null; }
                 break;
 
             case "EdgeOfTown":
@@ -480,7 +490,7 @@ public class MainMenu
                 return;
 
             _standing = form.PlaceId;
-            EnterStanding();
+            EnterStanding(askShopper: true);
             startAt = form.PlaceAt;
             ignore = form.PlaceId;
         }

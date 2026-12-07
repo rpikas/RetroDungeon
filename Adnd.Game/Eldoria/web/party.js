@@ -11,6 +11,41 @@ export function createParty(THREE, world, members, opts = {}) {
     return fig;
   });
 
+  // A small name tag floating above each character.
+  const nameTags = figures.map((fig, i) => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56;
+    const cx = cv.getContext('2d');
+    cx.font = 'bold 30px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 6; cx.strokeStyle = '#000'; cx.strokeText(infos[i].name ?? '', 128, 28);
+    cx.fillStyle = '#f4e8c0'; cx.fillText(infos[i].name ?? '', 128, 28);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+    const k = 1 / Math.max(0.1, fig.scale.y);
+    sp.scale.set(1.1 * k, 0.24 * k, 1);
+    sp.position.y = 2.25;
+    sp.renderOrder = 15;
+    sp.visible = false;
+    fig.add(sp);
+    return sp;
+  });
+  const setNameTags = on => nameTags.forEach(t => { t.visible = !!on; });
+
+  // A golden ring on the ground marks the character picked by a click.
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.8, 40),
+    new THREE.MeshBasicMaterial({ color: 0xe8c66a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.renderOrder = 14;
+  ring.visible = false;
+  const setSelected = i => {
+    ring.visible = false;
+    const fig = figures[i];
+    if (!fig) return;
+    fig.add(ring);
+    ring.scale.set(1 / Math.max(0.1, fig.scale.x), 1 / Math.max(0.1, fig.scale.z), 1);
+    ring.position.set(0, 0.04, 0);
+    ring.visible = true;
+  };
+
   // The anchor is the centre of the front row; the camera follows it.
   const leader = new THREE.Object3D();
   group.add(leader);
@@ -354,5 +389,5 @@ export function createParty(THREE, world, members, opts = {}) {
   // Collision: the city walls outdoors, replaced by the dungeon walls underground.
   const setResolver = fn => { resolver = fn ?? (opts.city ? (x, z) => opts.city.resolve(x, z) : null); };
 
-  return { group, leader, figures, move, idle, setDead, setMounted, setRiding, riders, teleport, setResolver, dead, setParkedShown, parkAt, setAltitude, horsesNear, hasHorses, setRest, restTick, sleepers };
+  return { group, leader, figures, setNameTags, setSelected, move, idle, setDead, setMounted, setRiding, riders, teleport, setResolver, dead, setParkedShown, parkAt, setAltitude, horsesNear, hasHorses, setRest, restTick, sleepers };
 }

@@ -246,9 +246,12 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
           band.position.set(-s * DOOR_W / 4, y, 0);
           pivot.add(band);
         }
-        const ring = new T.Mesh(new T.TorusGeometry(0.12, 0.03, 6, 12), mats.iron);
-        ring.position.set(-s * 0.35, 1.4, 0.14);
-        pivot.add(ring);
+        // Handles sit on the free edge of each leaf, next to the centre where the two leaves meet.
+        for (const zf of [0.14, -0.14]) {
+          const ring = new T.Mesh(new T.TorusGeometry(0.12, 0.03, 6, 12), mats.iron);
+          ring.position.set(-s * (DOOR_W / 2 - 0.3), 1.4, zf);
+          pivot.add(ring);
+        }
         g.add(pivot);
         leaves.push({ pivot, s });
       }
@@ -281,6 +284,43 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
     const g = new T.Group();
     g.position.set(s.x, 0, s.z);
     g.rotation.y = Math.atan2(-s.dir.dz, s.dir.dx);   // local +x points at the wall
+    if (s.kind === 'elevator') {
+      const brass = new T.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.4, metalness: 0.7 });
+      const floor = new T.Mesh(boxGeo, new T.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.8 }));
+      floor.scale.set(3, 0.1, 3);
+      floor.position.set(0.3, 0.06, 0);
+      g.add(floor);
+      for (const [x, z] of [[-1.2, -1.5], [-1.2, 1.5], [1.8, -1.5], [1.8, 1.5]]) {
+        const post = new T.Mesh(boxGeo, brass);
+        post.scale.set(0.16, 3.6, 0.16);
+        post.position.set(x, 1.8, z);
+        g.add(post);
+      }
+      for (const y of [0.1, 3.6]) {
+        for (const z of [-1.5, 1.5]) {
+          const beam = new T.Mesh(boxGeo, brass);
+          beam.scale.set(3.16, 0.14, 0.14);
+          beam.position.set(0.3, y, z);
+          g.add(beam);
+        }
+      }
+      const back = new T.Mesh(boxGeo, mats.stone);
+      back.scale.set(0.2, 3.6, 3.2);
+      back.position.set(1.85, 1.8, 0);
+      g.add(back);
+      for (let i = -1; i <= 1; i++) {
+        const bar = new T.Mesh(boxGeo, brass);
+        bar.scale.set(0.05, 3.2, 0.05);
+        bar.position.set(-1.2, 1.8, i * 0.75);
+        g.add(bar);
+      }
+      const lamp = new T.Mesh(boxGeo, new T.MeshBasicMaterial({ color: 0xffd070 }));
+      lamp.scale.set(0.4, 0.1, 0.4);
+      lamp.position.set(0.3, 3.5, 0);
+      g.add(lamp);
+      group.add(g);
+      return;
+    }
     if (s.kind === 'up') {
       for (let i = 0; i < 5; i++) {
         const step = new T.Mesh(boxGeo, mats.stone);
@@ -320,6 +360,7 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
   }
   buildStairs(L.stairs.up);
   if (L.stairs.down) buildStairs(L.stairs.down);
+  buildStairs(L.stairs.elevator);
 
   // ---- furniture -------------------------------------------------------------------------------------------------
   function roomWallSpots(room) {
@@ -335,7 +376,93 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
     }
     return spots;
   }
-  const stairsAt = (x, z) => [L.stairs.up, L.stairs.down].some(s => s && Math.hypot(s.x - x, s.z - z) < 3.4);
+  const stairsAt = (x, z) => [L.stairs.up, L.stairs.down, L.stairs.elevator].some(s => s && Math.hypot(s.x - x, s.z - z) < 3.4);
+
+  // A skeleton lying on the floor: skull with jaw, spine, ribcage, pelvis, arm and leg bones with knobbed ends, a few strays.
+  const socketMat = new T.MeshStandardMaterial({ color: 0x0a0806, roughness: 1 });
+  const bonesAged = [mats.bone, new T.MeshStandardMaterial({ color: 0xcfc4a4, roughness: 0.9 }), new T.MeshStandardMaterial({ color: 0xb8aa88, roughness: 0.95 })];
+  function longBone(len, r, tilt = 0) {
+    const g = new T.Group();
+    const mat = bonesAged[Math.floor(rnd() * bonesAged.length)];
+    const shaft = new T.Mesh(new T.CylinderGeometry(r, r * 1.1, len, 7), mat);
+    shaft.rotation.z = Math.PI / 2;
+    g.add(shaft);
+    for (const sx of [-1, 1]) for (const sz of [-0.5, 0.5]) {
+      const k = new T.Mesh(new T.SphereGeometry(r * 1.9, 7, 6), mat);
+      k.position.set(sx * len / 2, 0, sz * r * 1.6);
+      g.add(k);
+    }
+    g.rotation.y = tilt;
+    return g;
+  }
+  function skeletonRemains() {
+    const m = new T.Group();
+    const bone = mats.bone;
+    // skull, jaw and face
+    const skull = new T.Group();
+    const cranium = new T.Mesh(new T.SphereGeometry(0.12, 12, 10), bone);
+    cranium.scale.set(1, 0.92, 1.1);
+    skull.add(cranium);
+    const face = new T.Mesh(new T.BoxGeometry(0.15, 0.09, 0.11), bone);
+    face.position.set(0, -0.07, 0.07);
+    skull.add(face);
+    for (const sx of [-1, 1]) {
+      const eye = new T.Mesh(new T.SphereGeometry(0.03, 8, 6), socketMat);
+      eye.scale.set(1, 1.1, 0.5);
+      eye.position.set(sx * 0.045, -0.02, 0.115);
+      skull.add(eye);
+    }
+    const nose = new T.Mesh(new T.ConeGeometry(0.014, 0.04, 3), socketMat);
+    nose.position.set(0, -0.07, 0.125);
+    nose.rotation.x = Math.PI;
+    skull.add(nose);
+    for (let i = -3; i <= 3; i++) {
+      const tooth = new T.Mesh(new T.BoxGeometry(0.016, 0.026, 0.012), bone);
+      tooth.position.set(i * 0.019, -0.115, 0.125);
+      skull.add(tooth);
+    }
+    const jaw = new T.Mesh(new T.BoxGeometry(0.13, 0.03, 0.12), bone);
+    jaw.position.set(0, -0.145, 0.06);
+    skull.add(jaw);
+    skull.position.set(-0.75, 0.13, 0);
+    skull.rotation.set(0.15, 0.5 + rnd() * 0.6, 0.35 + rnd() * 0.3);
+    m.add(skull);
+    // spine
+    for (let i = 0; i < 11; i++) {
+      const v = new T.Mesh(new T.CylinderGeometry(0.028, 0.032, 0.035, 6), bonesAged[i % 3]);
+      v.position.set(-0.58 + i * 0.075 + (rnd() - 0.5) * 0.01, 0.03, Math.sin(i * 0.5) * 0.03);
+      v.rotation.z = Math.PI / 2;
+      m.add(v);
+    }
+    // ribs: arches over the spine, flattened and partly collapsed
+    for (let i = 0; i < 6; i++) {
+      const rib = new T.Mesh(new T.TorusGeometry(0.13 - Math.abs(i - 2) * 0.012, 0.011, 5, 12, Math.PI), bonesAged[i % 3]);
+      rib.position.set(-0.5 + i * 0.065, 0.02, 0);
+      rib.rotation.set(0, Math.PI / 2, 0);
+      rib.scale.y = 0.45 + rnd() * 0.25;
+      m.add(rib);
+    }
+    // pelvis
+    const pelvis = new T.Mesh(new T.TorusGeometry(0.1, 0.03, 6, 12, Math.PI * 1.3), bone);
+    pelvis.position.set(0.28, 0.06, 0);
+    pelvis.rotation.set(Math.PI / 2, 0, 0.8);
+    m.add(pelvis);
+    // limbs: femurs (long), shins, upper arms and forearms, splayed and some broken
+    const limbs = [[0.45, 0.022, 0.62, 0.17, 0.35], [0.45, 0.022, 0.62, -0.18, -0.4], [0.4, 0.018, 0.95, 0.25, 0.2],
+      [0.38, 0.018, 0.9, -0.3, -0.25], [0.3, 0.014, -0.35, 0.3, 1.1], [0.28, 0.014, -0.3, -0.27, -0.9]];
+    for (const [len, r, x, z, ry] of limbs) {
+      const b = longBone(len * (0.85 + rnd() * 0.2), r, ry + (rnd() - 0.5) * 0.3);
+      b.position.set(x - 0.15, r * 1.2, z);
+      m.add(b);
+    }
+    // a few stray bones and finger/toe bits
+    for (let i = 0; i < 5; i++) {
+      const b = longBone(0.05 + rnd() * 0.07, 0.008, rnd() * 6);
+      b.position.set((rnd() - 0.3) * 1.2, 0.01, (rnd() - 0.5) * 0.7);
+      m.add(b);
+    }
+    return m;
+  }
   function prop(room, kind) {
     const spots = roomWallSpots(room);
     if (!spots.length) return;
@@ -358,17 +485,9 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
       m.position.set(x, sc / 2, z);
       m.rotation.y = rnd() * 3;
     } else if (kind === 'bones') {
-      m = new T.Group();
-      for (let i = 0; i < 6; i++) {
-        const b = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.5 + rnd() * 0.3, 5), mats.bone);
-        b.rotation.set(Math.PI / 2, 0, rnd() * 3);
-        b.position.set((rnd() - 0.5) * 0.9, 0.05, (rnd() - 0.5) * 0.9);
-        m.add(b);
-      }
-      const skull = new T.Mesh(new T.SphereGeometry(0.17, 8, 6), mats.bone);
-      skull.position.set(0.1, 0.17, 0);
-      m.add(skull);
+      m = skeletonRemains();
       m.position.set(x, 0, z);
+      m.rotation.y = rnd() * Math.PI * 2;
     } else {
       m = new T.Mesh(new T.DodecahedronGeometry(0.45, 0), mats.stone);
       m.scale.set(1, 0.6, 1);
@@ -444,7 +563,7 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
   function roomAt(x, z) { return L.roomAt(Math.floor(x / BLOCK), Math.floor(z / BLOCK)); }
 
   function stairNear(p) {
-    for (const s of [L.stairs.up, L.stairs.down]) {
+    for (const s of [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
       if (s && Math.hypot(p.x - s.x, p.z - s.z) < s.r) return s;
     }
     return null;
@@ -494,7 +613,7 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
   const TRAP_KINDS = ['pit', 'spikes', 'block', 'dart', 'fire', 'gas'];
   const TRAP_COLOR = { pit: 0x050505, spikes: 0x050505, block: 0x6a6560, dart: 0x6a6a72, fire: 0x8a2a14, gas: 0x3a6a2a };
   const traps = [];
-  const stairSpots = [L.stairs.up, L.stairs.down].filter(Boolean);
+  const stairSpots = [L.stairs.up, L.stairs.down, L.stairs.elevator].filter(Boolean);
   const trapRnd = mulberry(seed * 7919 + levelNo * 104729);
   L.owner.forEach((row, bz) => row.forEach((o, bx) => {
     if (o === -1 || !open(bx, bz)) return;
@@ -581,18 +700,38 @@ export function createEntrance(T, scene, world, e) {
     return m;
   };
 
-  // A rocky mound with the doorway cut into its front.
-  const rockMat = new T.MeshStandardMaterial({ color: 0x77726a, roughness: 1, flatShading: true });
+  // A small mountain with the doorway set into its cliff face: stone wall flanking and above the door, with tiers of
+  // rock rising behind it.
+  const rockMats = [0x77726a, 0x6a665f, 0x85807a].map(c => new T.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
   const rnd = mulberry(2024);
-  for (let i = 0; i < 9; i++) {
-    const r = 3 + rnd() * 3.5;
-    const rock = new T.Mesh(new T.IcosahedronGeometry(r, 1), rockMat);
-    rock.position.set((rnd() - 0.5) * 11, r * 0.5, 2.5 + rnd() * 5);
-    rock.scale.y = 0.8;
-    rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    rock.castShadow = true;
-    g.add(rock);
+  const rockBox = (w, h, d, x, yy, z) => {
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), rockMats[1]);
+    m.position.set(x, yy, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  };
+  rockBox(16, 18, 13, -11.3, 8, 6);
+  rockBox(16, 18, 13, 11.3, 8, 6);
+  rockBox(6.8, 11, 13, 0, 11.6, 6);
+  const rock = (r, x, yy, z, sy = 0.9) => {
+    const m = new T.Mesh(new T.IcosahedronGeometry(r, 1), rockMats[Math.floor(rnd() * rockMats.length)]);
+    m.position.set(x, yy, z);
+    m.scale.set(1, sy, 1);
+    m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  };
+  // [rocks, height, spread, radius] per tier, bottom to top
+  for (const [n, yy, spread, r] of [[9, 6, 24, 10], [7, 15, 16, 9], [5, 23, 9, 7.5], [3, 29, 4, 6]]) {
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * spread + (rnd() - 0.5) * 2.5;
+      rock(r * (0.85 + rnd() * 0.3), x, yy + (rnd() - 0.5) * 2, 14 + rnd() * 4 + (yy > 10 ? 2 : 0));
+    }
   }
+  rock(6, 0, 34, 17, 1.1);
+  for (const x of [-21, -18, 19, 22]) rock(1.4 + rnd() * 1.2, x, 0.8, -0.5 - rnd() * 2, 0.8);
   box(1.4, 6, 1.6, mats.stone, -2.6, 3, -0.2);
   box(1.4, 6, 1.6, mats.stone, 2.6, 3, -0.2);
   box(7.2, 1.4, 2, mats.stone, 0, 6.6, -0.2);
@@ -611,5 +750,8 @@ export function createEntrance(T, scene, world, e) {
     post.castShadow = false;
   }
   scene.add(g);
-  return { group: g };
+  // Circles (world x, z, radius) the party cannot walk through: the mountain around and behind the door.
+  const blockers = [[-11.5, 6, 8], [11.5, 6, 8], [0, 3.2, 3.2], [-20, 8, 6], [20, 8, 6], [0, 16, 13]]
+    .map(([lx, lz, r]) => ({ x: e.x + lx, z: cz + lz, r }));
+  return { group: g, blockers };
 }

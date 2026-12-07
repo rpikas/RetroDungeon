@@ -9,6 +9,7 @@ public sealed class InvisibilityHandler : ISpellEffectHandler
         return string.Equals(spellId, "invisibility", StringComparison.OrdinalIgnoreCase)
                || string.Equals(spellId, "invisibility_illusionist", StringComparison.OrdinalIgnoreCase)
                || string.Equals(spellId, "mass_invisibility", StringComparison.OrdinalIgnoreCase)
+               || spellId.StartsWith("invisibility_10_radius", StringComparison.OrdinalIgnoreCase)
                || string.Equals(spellId, "improved_invisibility", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -18,7 +19,8 @@ public sealed class InvisibilityHandler : ISpellEffectHandler
         if (spell == null)
             return SpellCastResult.Failure("Missing spell definition.");
 
-        var isMassInvisibility = string.Equals(request.SpellId, "mass_invisibility", StringComparison.OrdinalIgnoreCase);
+        var isMassInvisibility = string.Equals(request.SpellId, "mass_invisibility", StringComparison.OrdinalIgnoreCase)
+                                 || (request.SpellId?.StartsWith("invisibility_10_radius", StringComparison.OrdinalIgnoreCase) ?? false);
 
         List<Character> allies;
         if (isMassInvisibility)
@@ -74,7 +76,8 @@ public sealed class InvisibilityHandler : ISpellEffectHandler
                 }
                 else if (string.Equals(request.SpellId, "invisibility", StringComparison.OrdinalIgnoreCase)
                          || string.Equals(request.SpellId, "invisibility_illusionist", StringComparison.OrdinalIgnoreCase)
-                         || string.Equals(request.SpellId, "mass_invisibility", StringComparison.OrdinalIgnoreCase))
+                         || string.Equals(request.SpellId, "mass_invisibility", StringComparison.OrdinalIgnoreCase)
+                         || (request.SpellId?.StartsWith("invisibility_10_radius", StringComparison.OrdinalIgnoreCase) ?? false))
                 {
                     request.CombatSession.InvisiblyBuffedPartyMembers.Add(ally.Name);
                 }

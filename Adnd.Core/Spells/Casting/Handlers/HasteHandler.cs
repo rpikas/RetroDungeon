@@ -12,8 +12,9 @@ public sealed class HasteHandler : ISpellEffectHandler
         if (spell == null)
             return SpellCastResult.Failure("Missing spell definition.");
 
-        if (request.Context != SpellUseContext.Combat || request.CombatSession == null)
-            return SpellCastResult.Failure("Haste can only be cast in combat.");
+        var camp = request.Context == SpellUseContext.Exploration && request.CombatSession == null;
+        if (!camp && (request.Context != SpellUseContext.Combat || request.CombatSession == null))
+            return SpellCastResult.Failure("Haste can only be cast in combat or at camp.");
 
         var targetRef = request.Targets.FirstOrDefault(t => t.Type == SpellCastTargetType.Ally);
         var target = targetRef == null
@@ -33,6 +34,21 @@ public sealed class HasteHandler : ISpellEffectHandler
             ? request.Caster.GetClassLevel(CharacterClass.MagicUser)
             : request.Caster.Level;
         var rounds = 3 + Math.Max(1, casterLevel);
+
+        // Outside combat the caller (Eldoria camp) tracks the duration and restores the move again.
+        if (camp)
+        {
+            target.Move *= 2;
+            return new SpellCastResult
+            {
+                Success = true,
+                Events =
+                {
+                    $"{request.Caster.Name} casts {spell.Name}. {spell.EffectDescription}",
+                    $"{target.Name} is hasted: move is doubled."
+                }
+            };
+        }
 
         var session = request.CombatSession;
         if (!session.IsHasted(target.Name))

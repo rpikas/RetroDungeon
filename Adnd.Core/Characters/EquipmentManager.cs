@@ -137,10 +137,28 @@ public static class EquipmentManager
             return allowed;
         }
 
+        if (IsBowCrossbowOrAmmo(item) && c.Classes != null && c.Classes.Count > 0
+            && c.Classes.All(cls => cls is CharacterClass.MagicUser or CharacterClass.Illusionist))
+            return false;
+
         if (item.AllowedClasses == null || item.AllowedClasses.Count == 0)
             return true;
 
         return c.Classes != null && c.Classes.Any(cls => item.AllowedClasses.Contains(cls));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex BowOrAmmoName = new(
+        @"\b(long ?bow|short ?bow|bow|crossbow|arrows?|bolts?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Bows, crossbows and their arrows or bolts: Magic-Users and Illusionists may never use them, whatever the item's own class list says.</summary>
+    public static bool IsBowCrossbowOrAmmo(Item item)
+    {
+        var weaponLike = item.Type == ItemType.Weapon || item.Slot is EquipmentSlot.Range or EquipmentSlot.Ammo;
+        if (!weaponLike) return false;
+        var ammo = item.AmmoType ?? "";
+        return ammo.StartsWith("Arrow", StringComparison.OrdinalIgnoreCase)
+               || ammo.StartsWith("Bolt", StringComparison.OrdinalIgnoreCase)
+               || BowOrAmmoName.IsMatch(item.Name ?? "");
     }
 
     public static bool Equip(Character c, Item item)

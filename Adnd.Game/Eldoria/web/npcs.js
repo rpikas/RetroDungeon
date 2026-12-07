@@ -17,6 +17,7 @@ export function createNpcs(T, scene, city) {
 
   const make = (info) => {
     const fig = buildFigure(T, info, seq++);
+    fig.userData.npcInfo = info;
     fig.rotation.order = 'YXZ';
     group.add(fig);
     return fig;
@@ -63,7 +64,7 @@ export function createNpcs(T, scene, city) {
   const folk = (name, cls, race, gender, body = 'Tunic') => ({ name, class: cls, race, gender, equipment: { body } });
 
   const place = (n, x, z, y = GROUND) => { n.x = x; n.z = z; n.y = y; n.fig.position.set(x, y, z); };
-  const add_ = (n) => { n.amt = 0; n.phase = Math.random() * 6; n.wait = 0; n.heading = n.heading ?? 0; n.seed = Math.random() * 100; npcs.push(n); return n; };
+  const add_ = (n) => { n.amt = 0; n.phase = Math.random() * 6; n.wait = 0; n.heading = n.heading ?? 0; n.seed = Math.random() * 100; n.fig.userData.npc = n; npcs.push(n); return n; };
 
   // ---- guards at the gate: two inside, two outside, spears grounded, facing the road -----------------------------
   const gz = CITY.wall - 2;
@@ -269,5 +270,46 @@ export function createNpcs(T, scene, city) {
     }
   }
 
-  return { group, update, setVisible: on => { group.visible = on; } };
+  // ---- talking: clicking an NPC opens a dialog with a few lines that fit who they are ---------------------------------
+  const LINES = {
+    guard: ['Halt, traveller. Mythgar is under the watch of the Crown. Mind your manners and you will have no trouble.',
+      'Bandits and worse lurk beyond the wall at night. Do not stray far from the road after dark.',
+      'The dungeon to the north has swallowed many brave souls. Few return with their purses full.',
+      'If you need healing or supplies, the temple and the shops are inside the walls. Look for the signs.'],
+    captain: ['I am Captain of the Guard. Nothing passes these walls without my knowing.',
+      'We have doubled the patrols since the strange lights over the hills. Keep your blade sharp.',
+      'Brave adventurers are welcome here, but trouble-makers will meet my sword.'],
+    drinker: ['Pull up a bench! The ale here is the best this side of the mountains.',
+      'I once saw a dragon over the northern ridge. Or maybe it was my fifth mug talking.',
+      'Careful in the dungeon. The deeper you go, the less friendly it gets.'],
+    barmaid: ['Welcome! Can I bring you a mug? Only a copper.', 'Mind the tables, I am carrying a full tray!'],
+    Cleric: ['The gods watch over Mythgar, but they also help those who help themselves.', 'The temple can mend your wounds, for a donation.'],
+    Fighter: ['A good sword and a better shield: that is all a person needs.', 'I hear the guards are looking for able hands.'],
+    Monk: ['Calm mind, steady hand. That is how I walk these streets in peace.', 'Discipline is the finest weapon.'],
+    Bard: ['I know a song about every hero who ever entered the dungeon. Most of them are sad ones.', 'Look up at night: the sky here is full of wonders.'],
+    Thief: ['Keep a hand on your purse. Not that I would ever... you know.', 'Shh. Not so loud.'],
+    folk: ['Good day to you, traveller.', 'Fine weather, if the clouds hold.', 'Mythgar is a safe city. Mostly.']
+  };
+  function talk(fig) {
+    const n = fig.userData.npc;
+    if (!n) return null;
+    const info = fig.userData.npcInfo ?? {};
+    const name = (info.name ?? 'Villager').replace(/ \d+$/, '');
+    let pool, title;
+    if (n.boss) { pool = LINES.captain; title = 'Guard Captain'; }
+    else if (/Guard/.test(name)) { pool = LINES.guard; title = 'City Guard'; }
+    else if (n.kind === 'serve') { pool = LINES.barmaid; title = 'Barmaid'; }
+    else if (n.kind === 'sit') { pool = LINES.drinker; title = 'Patron'; }
+    else { pool = LINES[info.class] ?? LINES.folk; title = `${info.race ?? 'Human'} ${info.class ?? 'Villager'}`; }
+    n.wait = Math.max(n.wait, 8);
+    return { name, title, line: pool[Math.floor(Math.random() * pool.length)], lines: pool };
+  }
+  function pick(raycaster) {
+    const hit = raycaster.intersectObject(group, true).find(h => h.object.isMesh);
+    if (!hit) return null;
+    for (let o = hit.object; o; o = o.parent) if (o.userData?.npc) return { fig: o, distance: hit.distance };
+    return null;
+  }
+
+  return { group, update, pick, talk, setVisible: on => { group.visible = on; } };
 }

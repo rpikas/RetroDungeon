@@ -16,6 +16,7 @@ import { createStables } from './stable.js';
 import { createWildlife } from './wildlife.js';
 import { createNpcs } from './npcs.js';
 import { createCampUi } from './camp.js';
+import { createCharUi } from './charsheet.js';
 import { createRestCamp } from './rest.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -47,21 +48,118 @@ const AUTOWALK_MS = 10 * 60 * 1000;
 // Simple stand-in creatures shown in front of the party when an encounter starts.
 let monsterGroup = null;
 let fx = null;
-// Game clock: one real second is `timeScale` game seconds (the EldoriaTimeScale setting). The world starts at 08:00.
+// Game clock: one real second is `timeScale` game seconds (the EldoriaTimeScale setting). A new game starts at 08:00 on
+// 15 Flocktime 576 CY (Greyhawk calendar: 12 months of 28 days); the date and time are kept between visits.
+const MONTHS = ['Fireseek', 'Readying', 'Coldeven', 'Planting', 'Flocktime', 'Wealsun', 'Reaping', 'Goodmonth', 'Harvester', 'Patchwall', "Ready'reat", 'Sunsebb'];
+const START_YEAR = 576, START_DAY = 4 * 28 + 14;
 let gameHour = 8;
+let gameDay = START_DAY;
+try {
+  const saved = JSON.parse(localStorage.getItem('eldoria.clock') ?? 'null');
+  if (saved && Number.isFinite(saved.day) && Number.isFinite(saved.hour)) { gameDay = Math.max(0, Math.floor(saved.day)); gameHour = ((saved.hour % 24) + 24) % 24; }
+} catch { /* keep the default start */ }
+let savedQuarter = -1;
+const settings = { showYear: true, showMonth: true, showDate: true, nameTags: false, wildlife: true, timeScale: null, combatDialogs: true, combatLog: false, spellTip: 'both' };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('eldoria.settings') ?? '{}')); } catch { /* keep defaults */ }
+const dateText = () => {
+  const doy = gameDay % 336;
+  const parts = [];
+  if (settings.showYear) parts.push(`Year ${START_YEAR + Math.floor(gameDay / 336)} CY`);
+  if (settings.showMonth) parts.push(`Month ${MONTHS[Math.floor(doy / 28)]}`);
+  if (settings.showDate) parts.push(`Date ${doy % 28 + 1}`);
+  return parts.join(' \u00B7 ');
+};
 let timeScale = 100;
+const CALENDAR_TIP = [
+  'The Greyhawk calendar',
+  'Created by Gary Gygax for his World of Greyhawk campaign setting, the home world of Advanced Dungeons & Dragons (first published in 1975 as a folio, expanded in 1980).',
+  '',
+  'Year: counted in CY, "Common Year", starting from the founding of the Great Kingdom of Aerdy. The default game year is 576 CY.',
+  'Month: the year has 12 months of 28 days (4 weeks of 7), 336 days in all. Greyhawk also has 4 week-long festivals between the seasons, which Eldoria leaves out.',
+  'Months: Fireseek, Readying, Coldeven (winter/spring), Planting, Flocktime, Wealsun (spring/summer), Reaping, Goodmonth, Harvester (summer/autumn), Patchwall, Ready\'reat, Sunsebb (autumn/winter).',
+  'Date: the day of the month, 1-28.',
+  '',
+  'Game time passes faster than real time (see the EldoriaTimeScale setting); resting at camp skips hours.'
+].join('\n');
 const clockLabel = document.getElementById('clock');
+// Spells cast at camp that last a while (Shield, Protection from Evil, Resist Cold): the effect is shown on the member and
+// the time left counts down in game time. They are kept between visits; `end` is an absolute game time in seconds.
+let campBuffs = [];
+try { campBuffs = JSON.parse(localStorage.getItem('eldoria.buffs') ?? '[]').filter(b => b && b.name && b.kind && Number.isFinite(b.end)); } catch { /* none */ }
+let memberNames = [];
+const gameAbs = () => gameDay * 86400 + gameHour * 3600;
+const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const saveBuffs = () => { try { localStorage.setItem('eldoria.buffs', JSON.stringify(campBuffs)); } catch { /* storage unavailable */ } };
+const fmtLeft = s => {
+  s = Math.max(0, Math.ceil(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(s % 60).padStart(2, '0')}`;
+};
+function applyCampBuffs() {
+  const byKind = new Map();
+  for (const b of campBuffs) {
+    const i = memberNames.indexOf(b.name);
+    if (i >= 0) { if (!byKind.has(b.kind)) byKind.set(b.kind, []); byKind.get(b.kind).push(i); }
+  }
+  fx?.setCampBuffs([...byKind].map(([kind, members]) => ({ kind, members })));
+}
+function addCampBuff(msg) {
+  const prev = campBuffs.find(b => b.name === msg.name && b.kind === msg.kind);
+  campBuffs = campBuffs.filter(b => b !== prev);
+  campBuffs.push({ name: msg.name, kind: msg.kind, label: msg.label, end: gameAbs() + msg.seconds, restoreAc: msg.kind === 'shield' ? (prev?.restoreAc ?? msg.restoreAc) : msg.restoreAc });
+  saveBuffs(); applyCampBuffs();
+  addLog(`${msg.label} on ${msg.name} lasts ${fmtLeft(msg.seconds)} (game time).`);
+  tickBuffs();
+}
+// Counts the camp spells down; when one ends the host removes its effect and sends the new party table (AC).
+function tickBuffs() {
+  const box = document.getElementById('buffs');
+  if (!box) return;
+  const now = gameAbs();
+  if (memberNames.length) {
+    const gone = campBuffs.filter(b => b.end <= now);
+    if (gone.length) {
+      campBuffs = campBuffs.filter(b => b.end > now);
+      saveBuffs(); applyCampBuffs();
+      for (const b of gone) {
+        addLog(`${b.label} on ${b.name} ends.`);
+        bridge.post({ type: 'buffEnd', name: b.name, kind: b.kind, restoreAc: b.restoreAc });
+      }
+    }
+  }
+  const html = campBuffs.map(b => `<div class="buff buff-${escHtml(b.kind)}">${escHtml(b.label)} &middot; ${escHtml(b.name)} <b>${fmtLeft(b.end - now)}</b></div>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
 let restCamp = null;
 const campUi = createCampUi({ post: m => bridge.post(m), hour: () => gameHour, onLeave: () => { paused = false; keys.clear(); } });
+const withBuffs = m => (m.type === 'charOpen' || m.type === 'charAction')
+  ? { ...m, buffs: campBuffs.map(b => ({ name: b.name, kind: b.kind, label: b.label, left: Math.max(0, b.end - gameAbs()), restoreAc: b.restoreAc })) }
+  : m;
+const charUi = createCharUi({ post: m => bridge.post(withBuffs(m)), onClose: () => { party?.setSelected(-1); paused = false; keys.clear(); } });
+function openCharacter(i) {
+  party.setSelected(i);
+  paused = true; keys.clear(); autoWalk = false;
+  bridge.post(withBuffs({ type: 'charOpen', who: i }));
+}
 function showClock(announce = []) {
   const h = Math.floor(gameHour), m = Math.floor((gameHour - h) * 60);
-  const text = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${gameHour >= 6 && gameHour < 18 ? '☀ day' : '☾ night'}`;
+  const text = `${dateText() ? dateText() + ' \u00B7 ' : ''}${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} ${gameHour >= 6 && gameHour < 18 ? '☀ day' : '☾ night'}`;
   if (clockLabel.textContent !== text) clockLabel.textContent = text;
+  const calTip = settings.showYear || settings.showMonth || settings.showDate ? CALENDAR_TIP : '';
+  if (clockLabel.title !== calTip) clockLabel.title = calTip;
+  const quarter = Math.floor(gameDay * 96 + gameHour * 4);
+  if (quarter !== savedQuarter) {
+    savedQuarter = quarter;
+    try { localStorage.setItem('eldoria.clock', JSON.stringify({ day: gameDay, hour: gameHour })); } catch { /* storage unavailable */ }
+  }
   for (const a of announce) addLog(a === 'sunrise' ? 'The sun rises.' : 'The sun sets.');
+  tickBuffs();
 }
 function advanceClock(hours) {
   const before = gameHour;
-  gameHour = (gameHour + hours) % 24;
+  const total = gameHour + hours;
+  gameDay += Math.floor(total / 24);
+  gameHour = total % 24;
   world?.setTimeOfDay(gameHour);
   const crossed = h => hours >= 24 || (before <= gameHour ? before < h && gameHour >= h : before < h || gameHour >= h);
   const events = [];
@@ -70,8 +168,43 @@ function advanceClock(hours) {
   if (events.length === 2 && before >= 6 && before < 18) events.reverse();
   showClock(events);
 }
-function tickClock(dt) { advanceClock(dt * timeScale / 3600); }
+function tickClock(dt) { advanceClock(dt * (settings.timeScale ?? timeScale) / 3600); }
 let showSim = localStorage.getItem('eldoria.showSim') !== '0';
+// Settings panel (gear button, top right): which parts of the date show, and the name tags above the characters.
+{
+  const btn = document.getElementById('settingsBtn'), panel = document.getElementById('settingsPanel');
+  btn.addEventListener('click', () => { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; });
+  document.getElementById('settingsClose').addEventListener('click', () => { panel.style.display = 'none'; });
+  panel.querySelectorAll('input[data-setting]').forEach(box => {
+    box.checked = !!settings[box.dataset.setting];
+    box.addEventListener('change', () => {
+      settings[box.dataset.setting] = box.checked;
+      try { localStorage.setItem('eldoria.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
+      party?.setNameTags(settings.nameTags);
+      if (wildlife && !dungeon) wildlife.setVisible(settings.wildlife);
+      sendCombatSettings();
+      showClock();
+    });
+  });
+  // The AD&D Rule and Dice Info window is owned by the game; its state comes with the party message.
+  document.getElementById('ruleInfoBox').addEventListener('change', e => bridge.post({ type: 'ruleinfo', show: e.target.checked }));
+  document.getElementById('oldStyleBox').addEventListener('change', e => bridge.post({ type: 'oldstyleui', value: e.target.checked }));
+  document.getElementById('minimapBox').addEventListener('change', e => {
+    setMinimapOn(e.target.checked);
+    bridge.post({ type: 'minimapui', value: e.target.checked });
+  });
+  // Time speed: game seconds per real second; empty means the game's default.
+  const tsInput = document.getElementById('timeScaleInput');
+  const showScale = () => { tsInput.value = settings.timeScale ?? ''; tsInput.placeholder = String(timeScale); };
+  const saveSettings = () => { try { localStorage.setItem('eldoria.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ } };
+  tsInput.addEventListener('change', () => {
+    const v = Math.round(Number(tsInput.value));
+    settings.timeScale = Number.isFinite(v) && v >= 1 ? Math.min(5000, v) : null;
+    saveSettings(); showScale();
+  });
+  document.getElementById('timeScaleReset').addEventListener('click', () => { settings.timeScale = null; saveSettings(); showScale(); });
+  btn.addEventListener('click', showScale);
+}
 const fxBar = document.getElementById('fxbar');
 const fxSpeedLabel = document.getElementById('fxSpeed');
 const fxToggle = document.getElementById('fxToggle');
@@ -459,14 +592,16 @@ function clearMonsters() {
     monsterGroup = null;
   }
 }
-function showMonsters(name, count) {
+function showMonsters(name, count, groups, art) {
   clearMonsters();
   if (!party) return;
   monsterGroup = new THREE.Group();
+  // A mixed party (several classes) lists one name per monster in group order, matching the session's monster order.
+  const names = groups?.length ? groups.flatMap(g => Array(g.count).fill(g.name)) : Array(count).fill(name);
   const origin = party.leader.position;
   let fx = -Math.sin(view.yaw), fz = -Math.cos(view.yaw);
   const shown = Math.min(count, 8);
-  const proto = createCreature(THREE, name);
+  const proto = createCreature(THREE, names[0], art?.[names[0]]);
   const big = proto.scale.x > 1.4;
   const ahead = dungeon ? 4.5 : 9;
   let free = Infinity;
@@ -507,14 +642,14 @@ function showMonsters(name, count) {
       const p = showMonsters.reach(cx, cz, x, z);
       x = p.x; z = p.z;
     }
-    const m = i === 0 ? proto : createCreature(THREE, name);
+    const m = i === 0 ? proto : createCreature(THREE, names[i], art?.[names[i]]);
     m.position.set(x, world.heightAt(x, z) + (m.userData.flyHeight ?? 0), z);
     m.rotation.y = Math.atan2(origin.x - x, origin.z - z);
     m.userData.phase = i * 0.9;
     monsterGroup.add(m);
   }
   scene.add(monsterGroup);
-  addLog(`${count} x ${name} blocks the way!`);
+  addLog(groups?.length ? `${groups.map(g => `${g.count} x ${g.name}`).join(', ')} block the way!` : `${count} x ${name} blocks the way!`);
 }
 
 function start(info) {
@@ -524,7 +659,7 @@ function start(info) {
     restCamp = null;
     campUi.endProgress();
     resetDungeons();
-    scene.remove(world.group);
+    world.dispose();
     if (entrance) scene.remove(entrance.group);
     scene.remove(party.group);
     if (city) scene.remove(city.group);
@@ -542,6 +677,9 @@ function start(info) {
 
   world = createWorld(THREE, scene, info.seed ?? 1, renderer);
   timeScale = info.timeScale ?? 100;
+  document.getElementById('ruleInfoBox').checked = info.ruleInfo !== false;
+  document.getElementById('oldStyleBox').checked = info.oldStyleUi !== false;
+  document.getElementById('minimapBox').checked = !!info.minimap;
   world.setTimeOfDay(gameHour);
   showClock();
   city = createCity(THREE, scene, world);
@@ -549,7 +687,9 @@ function start(info) {
   stations = createStations(THREE, scene, world);
   stables = createStables(THREE, scene, world);
   wildlife = createWildlife(THREE, scene, world);
+  wildlife.setVisible(settings.wildlife);
   entrance = createEntrance(THREE, scene, world, DUNGEON_ENTRANCE);
+  entrance.blockers.forEach(b => city.addBlocker(b.x, b.z, b.r));
   worldSeed = info.seed ?? 1;
   members = info.members ?? [];
   useDungeonMap = !!info.minimap;
@@ -562,6 +702,7 @@ function start(info) {
   const from = info.start ?? { ...CITY_START, heading: Math.PI };
   party = createParty(THREE, world, info.members ?? [], { start: from, city });
   party.setDead((info.members ?? []).map(m => !!m.dead));
+  party.setNameTags(settings.nameTags);
   party.setMounted((info.members ?? []).map(m => !!m.horse));
   scene.add(party.group);
   fx = createCombatFx(THREE, scene, {
@@ -574,6 +715,9 @@ function start(info) {
   });
 
   refreshFxBar();
+  memberNames = (info.members ?? []).map(m => m.name);
+  applyCampBuffs();
+  tickBuffs();
   renderParty(info.rows, info.members);
 }
 
@@ -596,26 +740,30 @@ function renderParty(rows, members) {
 
 bridge.onMessage(msg => {
   if (msg.type === 'party') start(msg);
-  else if (msg.type === 'status') { party?.setDead(msg.dead ?? []); fx?.setPoisoned(msg.poisoned ?? []); if (msg.rows) renderParty(msg.rows); }
+  else if (msg.type === 'status') { party?.setDead(msg.dead ?? []); fx?.setPoisoned(msg.poisoned ?? []); fx?.setInvisible(msg.invisible ?? []); if (msg.rows) renderParty(msg.rows); }
   else if (msg.type === 'trap') {
     const base = chestObj ? chestObj.position : party?.leader.position;
     if (base) fx?.trapFx(msg.kind, msg.targets ?? [], { x: base.x, y: base.y + 0.7, z: base.z });
   }
   else if (msg.type === 'log') addLog(msg.text);
+  else if (msg.type === 'combatlog') addCombatLog(msg.title, msg.text);
+  else if (msg.type === 'spells') setSpellTips(msg.spells);
   else if (msg.type === 'round') {
     const done = () => bridge.post({ type: 'roundDone' });
     if (fx && showSim) fx.play(msg.steps, msg.monstersAlive, done); else { fx?.skip(); hideDeadMonsters(msg.monstersAlive); done(); }
   }
   else if (msg.type === 'linger') fx?.setLingering(msg.list, msg.party || [], msg.marks || []);
+  else if (msg.type === 'buff') addCampBuff(msg);
   else if (msg.type === 'flyApproved') { addLog(msg.text); beginFlight(msg.from, msg.to); }
   else if (msg.type === 'flyDenied') { addLog(msg.text); cancelFly(); }
   else if (msg.type === 'horses') { applyHorses(msg.mounted ?? [], msg.text); }
   else if (msg.type === 'flyspell') { flySeconds = msg.seconds ?? 0; flyReport = 0; if (msg.text) addLog(msg.text); }
-  else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count); }
+  else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count, msg.groups, msg.art); }
   else if (msg.type === 'chest') { if (msg.show) showChest(); else { endChestWork(); endChestLoot(); hideChest(); } }
   else if (msg.type === 'chestwork') startChestWork(msg);
   else if (msg.type === 'chestloot') startChestLoot(msg);
   else if (msg.type === 'campmenu') { paused = true; keys.clear(); autoWalk = false; campUi.show(msg.rows); }
+  else if (msg.type === 'charsheet') { paused = true; charUi.show(msg); }
   else if (msg.type === 'rest') beginRest(msg);
   else if (msg.type === 'resume') { endChestWork(); endChestLoot(); hideChest(); fx?.reset(); fx?.clearLingering(); clearMonsters(); paused = false; keys.clear(); }
 });
@@ -677,16 +825,33 @@ function showPrompt(place) {
   keys.clear();
   autoWalk = false;
   document.getElementById('enterName').textContent = place.question ?? `Enter ${place.name}?`;
+  const alt = document.getElementById('enterAlt');
+  if (alt) { alt.style.display = place.altLabel ? '' : 'none'; alt.textContent = place.altLabel ?? ''; }
+  const lv = document.getElementById('enterLevels');
+  if (lv) {
+    lv.innerHTML = '';
+    lv.style.display = place.levels ? 'block' : 'none';
+    for (const n of place.levels ?? []) {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.style.cssText = 'width:44px;margin:3px;padding:6px 0';
+      if (n === place.current) { b.disabled = true; b.style.opacity = '0.5'; }
+      b.addEventListener('click', () => { hidePrompt(); place.onPick(n); });
+      lv.appendChild(b);
+    }
+  }
+  document.getElementById('enterYes').style.display = place.levels ? 'none' : '';
   promptBox.style.display = 'block';
 }
 function hidePrompt() {
   prompted = null;
   if (promptBox) promptBox.style.display = 'none';
 }
-function answerPrompt(yes) {
+function answerPrompt(yes, alt = false) {
   const place = prompted;
   if (!place) return;
   hidePrompt();
+  if (alt) { place.onAlt?.(); return; }
   if (place.onAnswer) { place.onAnswer(yes); return; }
   if (yes && bridge.attached) {
     bridge.post({ type: 'enterPlace', id: place.id, x: place.x, z: place.z });
@@ -699,9 +864,10 @@ function answerPrompt(yes) {
 }
 document.getElementById('enterYes')?.addEventListener('click', () => answerPrompt(true));
 document.getElementById('enterNo')?.addEventListener('click', () => answerPrompt(false));
+document.getElementById('enterAlt')?.addEventListener('click', () => answerPrompt(false, true));
 
 // ---- The Dungeon of Mythgar -----------------------------------------------------------------------------------
-const DUNGEON_LEVELS = 1;   // levels built so far; raise as more are added
+const DUNGEON_LEVELS = 16;   // level 1 plus fifteen deeper levels
 let entrance = null;
 let worldSeed = 1;
 let members = [];
@@ -726,7 +892,7 @@ function setOutdoorVisible(on) {
   if (stations) stations.group.visible = on;
   if (stables) stables.setVisible(on);
   if (entrance) entrance.group.visible = on;
-  if (wildlife) wildlife.setVisible(on);
+  if (wildlife) wildlife.setVisible(on && settings.wildlife);
   if (npcs) npcs.setVisible(on);
 }
 let rideWanted = true;
@@ -738,7 +904,20 @@ function toggleMount() {
   rideWanted = true;
   addLog('The party mounts up.');
 }
-function enterDungeon(levelNo) {
+function setMinimapOn(on) {
+  useDungeonMap = on;
+  if (!on) {
+    minimap?.remove(); minimap = null;
+    dmap?.remove(); dmap = null;
+  } else if (dungeon) {
+    if (!dmap) dmap = createDungeonMap(dungeon, `Dungeon of Mythgar - level ${dungeon.level.level}`);
+    if (!minimap) { minimap = createMinimap(world); minimap.setVisible(false); }
+  } else if (!minimap) {
+    minimap = createMinimap(world);
+  }
+  document.getElementById('help').classList.toggle('withMap', !!(dungeon ? dmap : minimap));
+}
+function enterDungeon(levelNo, arrive = 'up') {
   party.parkAt(DUNGEON_ENTRANCE.x, DUNGEON_ENTRANCE.z - 4);
   if (!dungeons.has(levelNo)) dungeons.set(levelNo, createDungeon(THREE, scene, levelNo, worldSeed));
   dungeon = dungeons.get(levelNo);
@@ -748,7 +927,8 @@ function enterDungeon(levelNo) {
   setOutdoorVisible(false);
   world.setIndoors(true);
   party.setResolver(dungeon.resolve);
-  const up = dungeon.level.stairs.up;
+  const S = dungeon.level.stairs;
+  const up = (arrive === 'down' && S.down) || (arrive === 'elevator' && S.elevator) || S.up;
   party.teleport(up.ax, up.az, Math.atan2(-up.dir.dx, -up.dir.dz));
   view.yaw = Math.atan2(up.dir.dx, up.dir.dz);
   view.pitch = 0.75;
@@ -780,16 +960,29 @@ function exitDungeon() {
   leavePrompt(DUNGEON_ENTRANCE.id);
 }
 function stairPlace(st) {
-  if (st.kind === 'up') {
-    return { id: 'stairUp', question: 'Climb the stairs up to the surface?', onAnswer: yes => { if (yes) exitDungeon(); else leavePrompt(); } };
+  const cur = dungeon.level.level;
+  const go = (n, how) => { dungeon.group.visible = false; dmap?.remove(); enterDungeon(n, how); };
+  if (st.kind === 'elevator') {
+    return {
+      id: 'elevator',
+      question: 'Which level should the elevator take you to?',
+      levels: Array.from({ length: DUNGEON_LEVELS }, (_, i) => i + 1),
+      current: cur,
+      onPick: n => go(n, 'elevator'),
+      onAnswer: () => leavePrompt()
+    };
   }
-  const next = dungeon.level.level + 1;
+  if (st.kind === 'up') {
+    if (cur === 1) return { id: 'stairUp', question: 'Climb the stairs up to the surface?', onAnswer: yes => { if (yes) exitDungeon(); else leavePrompt(); } };
+    return { id: 'stairUp', question: `Climb the stairs up to level ${cur - 1}?`, onAnswer: yes => { if (yes) go(cur - 1, 'down'); else leavePrompt(); } };
+  }
+  const next = cur + 1;
   return {
     id: 'stairDown',
     question: `Descend the stairs to level ${next}?`,
     onAnswer: yes => {
-      if (yes && next > DUNGEON_LEVELS) addLog('Rubble blocks the stairs. The way down is sealed for now.');
-      else if (yes) { dungeon.group.visible = false; dmap?.remove(); enterDungeon(next); return; }
+      if (yes && next > DUNGEON_LEVELS) addLog('Rubble blocks the stairs. The way down is sealed.');
+      else if (yes) { go(next, 'up'); return; }
       leavePrompt();
     }
   };
@@ -1013,10 +1206,15 @@ window.addEventListener('keydown', e => {
   e.preventDefault();
   e.stopImmediatePropagation();
   if (e.code === 'KeyY' || e.code === 'Enter') answerPrompt(true);
+  else if (e.code === 'KeyU' && prompted.altLabel) answerPrompt(false, true);
   else if (e.code === 'KeyN' || e.code === 'Escape') answerPrompt(false);
 }, true);
 
 window.addEventListener('keydown', e => {
+  if (charUi.isOpen()) {
+    if (e.key === 'Escape') { charUi.close(); e.preventDefault(); e.stopPropagation(); }
+    return;
+  }
   if (e.code === 'NumLock') {
     e.preventDefault();
     if (!e.repeat) { autoWalk = !autoWalk; autoWalkSince = performance.now(); }
@@ -1072,15 +1270,51 @@ window.addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => keys.clear());
 let dragging = false;
 let downAt = null;
+// Click-to-talk dialog for guards and villagers.
+let npcDialog = null;
+function openNpcDialog(d) {
+  if (!d) return;
+  if (!npcDialog) {
+    npcDialog = document.createElement('div');
+    npcDialog.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);width:min(520px,90vw);background:rgba(25,15,10,0.93);border:2px solid #c9a44c;border-radius:8px;padding:14px 18px;color:#f1e6c8;font:15px/1.4 sans-serif;z-index:50;display:none';
+    npcDialog.innerHTML = '<div id="npcName" style="font-weight:bold;color:#f0d060;font-size:17px"></div><div id="npcTitle" style="font-size:12px;opacity:.7;margin-bottom:8px"></div><div id="npcLine" style="margin-bottom:12px"></div><div style="text-align:right"><button id="npcMore">Say more</button> <button id="npcBye">Farewell</button></div>';
+    document.body.appendChild(npcDialog);
+    npcDialog.querySelector('#npcBye').onclick = closeNpcDialog;
+  }
+  npcDialog.querySelector('#npcName').textContent = d.name;
+  npcDialog.querySelector('#npcTitle').textContent = d.title;
+  npcDialog.querySelector('#npcLine').textContent = '"' + d.line + '"';
+  npcDialog.querySelector('#npcMore').onclick = () => { npcDialog.querySelector('#npcLine').textContent = '"' + d.lines[Math.floor(Math.random() * d.lines.length)] + '"'; };
+  npcDialog.style.display = 'block';
+  paused = true;
+  keys.clear();
+  autoWalk = false;
+}
+function closeNpcDialog() {
+  if (!npcDialog || npcDialog.style.display === 'none') return;
+  npcDialog.style.display = 'none';
+  paused = false;
+}
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeNpcDialog(); });
 renderer.domElement.addEventListener('pointerdown', e => { dragging = true; downAt = { x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointerup', e => {
   dragging = false;
+  if (downAt && party && !paused && !prompted && !flight && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) <= 5) {
+    const pn = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    const pr = new THREE.Raycaster();
+    pr.setFromCamera(pn, camera);
+    const ph = pr.intersectObjects(party.figures, true)[0];
+    const pi = ph ? party.figures.findIndex(f => { for (let o = ph.object; o; o = o.parent) if (o === f) return true; return false; }) : -1;
+    if (pi >= 0 && bridge.attached) { openCharacter(pi); return; }
+  }
   // A click (not a drag) on a house, the dungeon entrance or a dragonfly roost asks whether to go in.
   if (!downAt || !city || dungeon || flight || paused || alt > 0.5 || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) return;
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   const ray = new THREE.Raycaster();
   ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObjects([city.group, stations?.group, stables?.group, entrance?.group].filter(Boolean), true)[0];
+  const npcHit = npcs?.pick(ray);
+  if (npcHit && (!hit || npcHit.distance <= hit.distance)) { openNpcDialog(npcs.talk(npcHit.fig)); return; }
   for (let o = hit?.object; o; o = o.parent) {
     const place = o.userData?.placeId && city.places.find(p => p.id === o.userData.placeId);
     if (place) { showPrompt(place); break; }
@@ -1092,7 +1326,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 renderer.domElement.addEventListener('pointermove', e => {
   if (!dragging) return;
   view.yaw -= e.movementX * 0.005;
-  view.pitch = Math.min(1.35, Math.max(0.08, view.pitch + e.movementY * 0.005));
+  view.pitch = Math.min(1.35, Math.max(-1.45, view.pitch + e.movementY * 0.005));
 });
 renderer.domElement.addEventListener('wheel', e => {
   view.distance = Math.min(40, Math.max(3, view.distance * (1 + Math.sign(e.deltaY) * 0.1)));
@@ -1110,6 +1344,145 @@ const CHECK_DISTANCE = 20;
 let walked = 0;
 let paused = false;
 const logBox = document.getElementById('log');
+// Combat and reward texts: the game shows them as dialogs, in this log, both or neither (settings panel).
+const combatLogBox = document.getElementById('combatLog');
+const combatLogBody = document.getElementById('combatLogBody');
+function sendCombatSettings() {
+  combatLogBox.style.display = settings.combatLog ? 'flex' : 'none';
+  bridge.post({ type: 'settings', combatDialogs: !!settings.combatDialogs, combatLog: !!settings.combatLog });
+}
+document.getElementById('combatLogClear').addEventListener('click', () => { combatLogBody.textContent = ''; });
+// Movable (drag the title bar) and resizable (drag the lower right corner); the place and size are remembered.
+{
+  const KEY = 'eldoria.combatLogBox';
+  const place = (l, t) => {
+    combatLogBox.style.left = Math.max(0, Math.min(window.innerWidth - 80, l)) + 'px';
+    combatLogBox.style.top = Math.max(0, Math.min(window.innerHeight - 30, t)) + 'px';
+    combatLogBox.style.right = 'auto';
+  };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (s) { place(s.l, s.t); combatLogBox.style.width = s.w + 'px'; combatLogBox.style.height = s.h + 'px'; }
+  } catch { /* keep the default place */ }
+  const save = () => {
+    if (combatLogBox.classList.contains('collapsed')) return;
+    const r = combatLogBox.getBoundingClientRect();
+    try { localStorage.setItem(KEY, JSON.stringify({ l: r.left, t: r.top, w: r.width, h: r.height })); } catch { /* storage unavailable */ }
+  };
+  const COLLAPSE_KEY = 'eldoria.combatLogCollapsed';
+  const toggleBtn = document.getElementById('combatLogToggle');
+  const setCollapsed = on => {
+    combatLogBox.classList.toggle('collapsed', on);
+    toggleBtn.textContent = on ? '\u25BC' : '\u25B2';
+    try { localStorage.setItem(COLLAPSE_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
+  setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
+  toggleBtn.addEventListener('click', () => setCollapsed(!combatLogBox.classList.contains('collapsed')));
+  const head = combatLogBox.querySelector('.chead');
+  head.addEventListener('dblclick', e => { if (!e.target.closest('button')) setCollapsed(!combatLogBox.classList.contains('collapsed')); });
+  head.addEventListener('mousedown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = combatLogBox.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const move = ev => place(ev.clientX - dx, ev.clientY - dy);
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); save(); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+  combatLogBox.addEventListener('mousedown', e => e.stopPropagation());
+  combatLogBox.addEventListener('mouseup', save);
+}
+// Spell tooltips in the combat log: "casts <spell>" gets a hover card with the Player's Handbook picture and/or RetroDungeon's spell data.
+const spellTips = new Map();
+let spellRegex = null;
+function setSpellTips(list) {
+  spellTips.clear();
+  for (const s of list ?? []) {
+    const key = s.name.toLowerCase();
+    const e = spellTips.get(key) ?? { name: s.name, img: null, infos: [] };
+    e.img ??= s.img;
+    e.infos.push(`${s.name} (${s.info.split('\n')[0]})\n${s.info.split('\n').slice(1).join('\n')}`);
+    spellTips.set(key, e);
+  }
+  const names = [...spellTips.keys()].sort((a, b) => b.length - a.length)
+    .map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  spellRegex = names.length ? new RegExp(`\\bcasts?\\s+(?:an?\\s+)?(${names.join('|')})(?![\\w'])`, 'i') : null;
+}
+const spellTipBox = document.getElementById('spellTip');
+function showSpellTip(entry, ev) {
+  const mode = settings.spellTip;
+  spellTipBox.textContent = '';
+  if ((mode === 'picture' || mode === 'both') && entry.img) {
+    const img = document.createElement('img');
+    img.src = entry.img;
+    spellTipBox.appendChild(img);
+  }
+  if (mode === 'data' || mode === 'both' || (mode === 'picture' && !entry.img)) {
+    const d = document.createElement('div');
+    d.textContent = entry.infos.join('\n\n');
+    spellTipBox.appendChild(d);
+  }
+  spellTipBox.style.display = 'block';
+  moveSpellTip(ev);
+}
+function moveSpellTip(ev) {
+  const r = spellTipBox.getBoundingClientRect();
+  const x = Math.max(4, Math.min(window.innerWidth - r.width - 4, ev.clientX - r.width - 16));
+  const y = Math.max(4, Math.min(window.innerHeight - r.height - 4, ev.clientY - r.height / 2));
+  spellTipBox.style.left = x + 'px';
+  spellTipBox.style.top = y + 'px';
+}
+function decorateSpells(line) {
+  if (!spellRegex || settings.spellTip === 'none') return;
+  const text = line.textContent;
+  const m = spellRegex.exec(text);
+  if (!m) return;
+  const entry = spellTips.get(m[1].toLowerCase());
+  const start = m.index + m[0].length - m[1].length;
+  const span = document.createElement('span');
+  span.className = 'spell';
+  span.textContent = text.slice(start, start + m[1].length);
+  span.addEventListener('mouseenter', ev => { if (settings.spellTip !== 'none') showSpellTip(entry, ev); });
+  span.addEventListener('mousemove', moveSpellTip);
+  span.addEventListener('mouseleave', () => { spellTipBox.style.display = 'none'; });
+  line.textContent = '';
+  line.append(text.slice(0, start), span, text.slice(start + m[1].length));
+}
+{
+  const sel = document.getElementById('spellTipSelect');
+  sel.value = settings.spellTip;
+  sel.addEventListener('change', () => {
+    settings.spellTip = sel.value;
+    try { localStorage.setItem('eldoria.settings', JSON.stringify(settings)); } catch { /* storage unavailable */ }
+  });
+}
+function addCombatLog(title, text) {
+  const head = document.createElement('div');
+  head.className = 'ctitle';
+  head.textContent = title;
+  const body = document.createElement('div');
+  // TO-HIT detail lines are folded into a tooltip on the outcome line that follows.
+  let pending = [];
+  for (const raw of text.trim().split('\n')) {
+    const t = raw.trim();
+    if (/^TO-HIT:/i.test(t) || /cannot cast spells in the surprise round\.?$/i.test(t)) { pending.push(t); continue; }
+    const line = document.createElement('div');
+    line.textContent = raw;
+    decorateSpells(line);
+    if (pending.length && t) { line.title = pending.join('\n'); line.style.cursor = 'help'; pending = []; }
+    body.appendChild(line);
+  }
+  // Leftover details attach to the previous line if there is one.
+  const last = body.lastElementChild;
+  for (const p of pending) {
+    if (last) { last.title = last.title ? `${last.title}\n${p}` : p; last.style.cursor = 'help'; continue; }
+    const line = document.createElement('div'); line.textContent = p; body.appendChild(line);
+  }
+  combatLogBody.append(head, body);
+  while (combatLogBody.childElementCount > 400) combatLogBody.firstChild.remove();
+  combatLogBody.scrollTop = combatLogBody.scrollHeight;
+}
 function addLog(text) {
   const line = document.createElement('div');
   line.textContent = text;
@@ -1308,19 +1681,25 @@ function frame() {
       mid.divideScalar(monsterGroup.children.length);
       target.lerp(mid, 0.5);
     }
-    const horizontal = Math.cos(view.pitch) * view.distance;
+    const orbitPitch = Math.max(0.08, view.pitch);
+    const horizontal = Math.cos(orbitPitch) * view.distance;
     camera.position.set(
       target.x + Math.sin(view.yaw) * horizontal,
-      target.y + 1.6 + Math.sin(view.pitch) * view.distance,
+      target.y + 1.6 + Math.sin(orbitPitch) * view.distance,
       target.z + Math.cos(view.yaw) * horizontal);
     const minHeight = world.heightAt(camera.position.x, camera.position.z) + 0.8;
     if (camera.position.y < minHeight) camera.position.y = minHeight;
-    camera.lookAt(target.x, target.y + 1.4, target.z);
+    if (view.pitch < 0.08) {
+      // Looking up: stay behind the party and tilt the view towards the sky.
+      const e = 0.08 - view.pitch, ce = Math.cos(e);
+      camera.lookAt(camera.position.x - Math.sin(view.yaw) * ce * 50, camera.position.y + Math.sin(e) * 50, camera.position.z - Math.cos(view.yaw) * ce * 50);
+    } else camera.lookAt(target.x, target.y + 1.4, target.z);
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
+sendCombatSettings();
 bridge.post({ type: 'ready' });
 // Opened in a plain browser (no game attached): a demo party so the world can still be looked at.
 if (!bridge.attached) {

@@ -7,7 +7,7 @@
   "RangeType": "Ally",
   "Targeting": "Single",
   "TargetingScope": "SingleTarget",
-  "CastContext": "Combat",
+  "CastContext": "Both",
   "EffectType": "Damage",
   "EffectDescription": "Target ally can move and attack twice per round for 3 + 1 round/level of the caster."
 }

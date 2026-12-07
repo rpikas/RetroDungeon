@@ -972,6 +972,66 @@ export function createCombatFx(THREE, scene, lookup) {
           m.position.set(Math.cos(a) * m.userData.r, t * (2.8 + k), Math.sin(a) * m.userData.r);
         });
       });
+    },
+
+    // Raise Dead / Resurrection: a ring of golden runes turns over the body while a column of light rises and the
+    // body is lifted a little before it settles again.
+    resurrect(info, body) {
+      const g = new THREE.Group();
+      g.position.copy(info.center);
+      const gold = 0xffe08a;
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 5.5, 24, 1, true), flameMat(gold));
+      column.position.y = 2.75;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 5.5, 12, 1, true), flameMat(0xffffff));
+      core.position.y = 2.75;
+      g.add(column, core);
+      const rings = [1.5, 1.05].map(r => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 8, 40), flameMat(gold));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.08;
+        g.add(ring);
+        return ring;
+      });
+      const runes = [];
+      for (let i = 0; i < 8; i++) {
+        const s = glyph(i % 2 ? '\u2726' : '\u2625', '#ffe9a8', 0.55);
+        s.userData.a = (i / 8) * Math.PI * 2;
+        g.add(s);
+        runes.push(s);
+      }
+      const motes = [];
+      const mg = new THREE.SphereGeometry(0.06, 6, 6);
+      const mm = flameMat(0xfff4c8);
+      for (let i = 0; i < 40; i++) {
+        const m = new THREE.Mesh(mg, mm);
+        m.userData = { a: Math.random() * 6.28, r: 0.3 + Math.random() * 1.1, s: 0.5 + Math.random(), o: Math.random() };
+        g.add(m);
+        motes.push(m);
+      }
+      const light = new THREE.PointLight(gold, 0, 14);
+      light.position.y = 1.5;
+      g.add(light);
+      const baseY = body ? body.position.y : 0;
+      add(g, 4.2, p => {
+        const env = Math.min(1, p * 6) * (p > 0.8 ? (1 - p) / 0.2 : 1);
+        const flash = Math.max(0, 1 - Math.abs(p - 0.55) / 0.08);
+        column.material.opacity = (0.45 + 0.4 * flash) * env;
+        core.material.opacity = (0.6 + 0.4 * flash) * env;
+        mm.opacity = env;
+        light.intensity = (6 + 14 * flash) * env;
+        rings.forEach((r, i) => { r.material.opacity = 0.9 * env; r.rotation.z = p * (i ? -6 : 5); });
+        runes.forEach(s => {
+          const a = s.userData.a + p * 3.5;
+          s.position.set(Math.cos(a) * 1.5, 0.35 + 0.25 * Math.sin(p * 9 + s.userData.a), Math.sin(a) * 1.5);
+          s.material.opacity = env;
+        });
+        motes.forEach(m => {
+          const t = (p * m.userData.s * 1.8 + m.userData.o) % 1;
+          const a = m.userData.a + p * 4;
+          m.position.set(Math.cos(a) * m.userData.r, t * 4.5, Math.sin(a) * m.userData.r);
+        });
+        if (body) body.position.y = baseY + 0.9 * Math.sin(clamp01((p - 0.2) / 0.65) * Math.PI);
+      });
     }
   };
   const isHealing = name => /cure|heal|restor|regenerat|raise dead|resurrect|revive|refresh/.test(name);
@@ -1004,7 +1064,8 @@ export function createCombatFx(THREE, scene, lookup) {
     }
     if (step.ti >= 0 && step.ts === step.fs) {
       // Spells on an ally: the caster touches the target while the light plays.
-      if (isHealing(name)) spellFx.heal(info);
+      if (/raise dead|resurrect/.test(name)) spellFx.resurrect(info, step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti));
+      else if (isHealing(name)) spellFx.heal(info);
       else if (/invisib/.test(name)) spellFx.heal(info, 0xbfe4ff);
       else spellFx.heal(info, 0xffe58a);
       if (step.heal > 0) { const t = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti); if (t) floatText(t, '+' + step.heal, '#8dff9a'); }
@@ -1432,9 +1493,11 @@ export function createCombatFx(THREE, scene, lookup) {
 
   // ---- buffs on party members: shown around the member for as long as the game says the spell lasts ----------------
   const buffWanted = new Map();   // kind -> Set of party indices
+  const campWanted = new Map();   // spells cast at camp (shield, protection from evil, resist cold): kind -> Set of party indices
   const invisLevel = new Map();   // party index -> 1 (invisible) or 2 (improved)
   const buffFx = new Map();       // `${index}:${kind}` -> { o, group, update, mat list, fade }
   const invisState = new Map();   // party index -> { o, saved: [{ mesh, orig }], fade, target }
+  let statusInvis = new Set();    // party members the game reports as Invisible (also outside combat)
   const glowMat = (hex, op) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
   function buildBuff(kind, h, o) {
@@ -1443,6 +1506,8 @@ export function createCombatFx(THREE, scene, lookup) {
     const mats = [];
     const m = (hex, op) => { const x = glowMat(hex, op); x.userData = { base: op }; mats.push(x); return x; };
     let update = () => {};
+    const icon = (ch, color, size) => { const sp = glyph(ch, color, size * s); sp.material.opacity = 0; g.add(sp); return sp; };
+    const fadeOf = () => g.userData.fade ?? 1;
     if (kind === 'bless') {
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.27 * s, 0.035 * s, 8, 32).rotateX(Math.PI / 2), m(0xffe070, 0.95));
       halo.position.y = h + 0.3 * s;
@@ -1455,16 +1520,41 @@ export function createCombatFx(THREE, scene, lookup) {
         g.add(d); motes.push(d);
       }
       g.add(halo, column);
+      const sparks = [0, 1, 2, 3].map(() => icon('\u2726', '#ffe070', 0.26));
       update = t => {
         halo.position.y = h + 0.3 * s + Math.sin(t * 2) * 0.04 * s;
         halo.rotation.y = t;
+        sparks.forEach((sp, i) => { const a = t * 1.1 + i * Math.PI / 2; sp.position.set(Math.cos(a) * 0.55 * s, h * (0.45 + 0.18 * Math.sin(t * 2 + i)), Math.sin(a) * 0.55 * s); sp.material.opacity = fadeOf() * (0.6 + 0.4 * Math.sin(t * 5 + i)); });
         motes.forEach(d => { const k = (d.userData.k + t * 0.25) % 1; d.position.set(Math.cos(d.userData.a + t) * 0.45 * s, k * h * 1.1, Math.sin(d.userData.a + t) * 0.45 * s); });
       };
     } else if (kind === 'barkskin') {
-      const bark = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x6a4a26, roughness: 1, flatShading: true, transparent: true, opacity: 0.4, depthWrite: false }));
-      bark.scale.set(0.55 * s, h * 0.52, 0.5 * s);
-      bark.position.y = h * 0.52;
-      mats.push(bark.material); bark.material.userData = { base: 0.4 };
+      // Rough tree bark plates cover the legs, body, arms and head.
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#6a4626'; cx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 70; i++) {
+        const x = Math.random() * 128, w = 2 + Math.random() * 5;
+        cx.fillStyle = Math.random() < 0.5 ? '#3e2814' : '#8a6238';
+        cx.fillRect(x, Math.random() * 128, w, 14 + Math.random() * 60);
+      }
+      const barkTex = new THREE.CanvasTexture(cv);
+      barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
+      const rough = geo => {
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) { const k = 1 + (Math.random() - 0.5) * 0.22; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+        geo.computeVertexNormals();
+        return geo;
+      };
+      const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, color: 0xffffff, roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
+      mats.push(barkMat); barkMat.userData = { base: 0.92 };
+      const piece = (geo, x, y, z) => { const mesh = new THREE.Mesh(rough(geo), barkMat); mesh.position.set(x, y, z); g.add(mesh); return mesh; };
+      piece(new THREE.CylinderGeometry(0.27 * s, 0.3 * s, h * 0.34, 9, 2), 0, h * 0.62, 0);
+      piece(new THREE.CylinderGeometry(0.1 * s, 0.12 * s, h * 0.46, 8, 2), -0.1 * s, h * 0.23, 0);
+      piece(new THREE.CylinderGeometry(0.1 * s, 0.12 * s, h * 0.46, 8, 2), 0.1 * s, h * 0.23, 0);
+      piece(new THREE.CylinderGeometry(0.075 * s, 0.09 * s, h * 0.34, 7, 2), -0.35 * s, h * 0.62, 0);
+      piece(new THREE.CylinderGeometry(0.075 * s, 0.09 * s, h * 0.34, 7, 2), 0.35 * s, h * 0.62, 0);
+      const head = piece(new THREE.IcosahedronGeometry(0.17 * s, 1), 0, h * 0.89, 0);
+      head.scale.y = 1.1;
       const leaves = [];
       for (let i = 0; i < 6; i++) {
         const l = new THREE.Mesh(new THREE.ConeGeometry(0.06 * s, 0.22 * s, 4), new THREE.MeshBasicMaterial({ color: 0x4a8a2a, transparent: true, opacity: 0.9 }));
@@ -1472,7 +1562,6 @@ export function createCombatFx(THREE, scene, lookup) {
         mats.push(l.material); l.material.userData = { base: 0.9 };
         g.add(l); leaves.push(l);
       }
-      g.add(bark);
       update = t => leaves.forEach(l => { const a = l.userData.a + t * 0.6; l.position.set(Math.cos(a) * 0.5 * s, l.userData.y * h, Math.sin(a) * 0.5 * s); l.rotation.set(t, a, 0.5); });
     } else if (kind === 'strength') {
       const aura = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * s, 0.5 * s, h, 20, 1, true), m(0xff4020, 0.2));
@@ -1489,7 +1578,11 @@ export function createCombatFx(THREE, scene, lookup) {
         r.userData = { y: (0.25 + i * 0.28) * h, sp: 5 + i * 1.5 };
         g.add(r); return r;
       });
-      update = t => streaks.forEach((r, i) => { r.position.y = r.userData.y; r.rotation.set(Math.PI / 2, 0, t * r.userData.sp + i); });
+      const arrows = [0, 1, 2].map(() => icon('\u00BB', '#bfe8ff', 0.34));
+      update = t => {
+        streaks.forEach((r, i) => { r.position.y = r.userData.y; r.rotation.set(Math.PI / 2, 0, t * r.userData.sp + i); });
+        arrows.forEach((a, i) => { const ang = t * 3 + i * 2.1; a.position.set(Math.cos(ang) * 0.6 * s, (0.3 + i * 0.28) * h, Math.sin(ang) * 0.6 * s); a.material.opacity = fadeOf(); });
+      };
     } else if (kind === 'mirror') {
       // Real copies of the caster that circle him and shimmer: they mirror his pose every frame.
       const copies = [];
@@ -1539,17 +1632,97 @@ export function createCombatFx(THREE, scene, lookup) {
     } else if (kind === 'invis') {
       const ripples = [0, 1].map(i => { const r = new THREE.Mesh(new THREE.RingGeometry(0.4 * s, 0.46 * s, 28).rotateX(-Math.PI / 2), m(0xbfe4ff, 0.6)); r.userData.k = i / 2; r.position.y = 0.04; g.add(r); return r; });
       update = t => ripples.forEach(r => { const k = (r.userData.k + t * 0.35) % 1; r.scale.setScalar(1 + k * 1.2); r.material.opacity = 0.6 * (1 - k); });
+    } else if (kind === 'shield') {
+      // A shimmering dome with three glowing shield discs circling the member.
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.8 * s, 20, 14), m(0x8ac8ff, 0.14));
+      dome.scale.y = h / (1.6 * s); dome.position.y = h * 0.5;
+      const outline = new THREE.Shape();
+      outline.moveTo(-0.5, 0.6); outline.lineTo(0.5, 0.6); outline.lineTo(0.5, 0.1);
+      outline.quadraticCurveTo(0.5, -0.4, 0, -0.75); outline.quadraticCurveTo(-0.5, -0.4, -0.5, 0.1); outline.closePath();
+      const discs = [0, 1, 2].map(i => {
+        const d = new THREE.Group();
+        const rim = new THREE.Mesh(new THREE.ShapeGeometry(outline), m(0xffffff, 0.95));
+        const face = new THREE.Mesh(new THREE.ShapeGeometry(outline), m(0x5aa8ff, 0.7));
+        face.scale.set(0.8, 0.8, 1); face.position.set(0, 0.02, 0.01);
+        const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.8), m(0xffffff, 0.9));
+        const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.1), m(0xffffff, 0.9));
+        bar1.position.set(0, 0.02, 0.02); bar2.position.set(0, 0.2, 0.02);
+        d.add(rim, face, bar1, bar2);
+        d.scale.setScalar(0.5 * s);
+        d.userData.a = i * Math.PI * 2 / 3;
+        g.add(d); return d;
+      });
+      g.add(dome);
+      update = t => {
+        const f = g.userData.fade ?? 1;
+        dome.material.opacity = 0.14 * f * (0.75 + 0.25 * Math.sin(t * 3));
+        discs.forEach((d, i) => {
+          const a = d.userData.a + t * 1.2;
+          d.position.set(Math.cos(a) * 0.62 * s, h * (0.55 + 0.12 * Math.sin(t * 2 + i)), Math.sin(a) * 0.62 * s);
+          d.rotation.y = Math.PI / 2 - a;
+        });
+      };
+    } else if (kind === 'protevil') {
+      // A holy cross of golden light turning above the member, with a soft dome and a ring of light on the ground.
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.75 * s, 20, 14), m(0xfff2c0, 0.1));
+      dome.scale.y = h / (1.5 * s); dome.position.y = h * 0.5;
+      const cross = new THREE.Group();
+      const bar = (w, hh) => new THREE.Mesh(new THREE.BoxGeometry(w * s, hh * s, 0.07 * s), m(0xffe38a, 0.95));
+      const vert = bar(0.1, 0.62), horiz = bar(0.36, 0.1);
+      horiz.position.y = 0.12 * s;
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.34 * s, 14, 10), m(0xfff0b0, 0.25));
+      glow.position.y = 0.1 * s;
+      cross.add(vert, horiz, glow);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6 * s, 0.03 * s, 6, 40).rotateX(Math.PI / 2), m(0xffe38a, 0.85));
+      ring.position.y = 0.05;
+      g.add(dome, cross, ring);
+      update = t => {
+        const f = g.userData.fade ?? 1;
+        cross.position.y = h + 0.5 * s + Math.sin(t * 1.8) * 0.05 * s;
+        cross.rotation.y = t * 0.9;
+        glow.material.opacity = 0.25 * f * (0.7 + 0.3 * Math.sin(t * 4));
+        ring.rotation.y = -t; ring.scale.setScalar(1 + 0.06 * Math.sin(t * 2));
+        dome.material.opacity = 0.1 * f * (0.7 + 0.3 * Math.sin(t * 2.5));
+      };
+    } else if (kind === 'rescold') {
+      // A frosty blue haze with snowflakes drifting down around the member.
+      const haze = new THREE.Mesh(new THREE.CylinderGeometry(0.5 * s, 0.5 * s, h * 1.1, 20, 1, true), m(0x9fe0ff, 0.14));
+      haze.position.y = h * 0.55;
+      const flakes = [];
+      for (let i = 0; i < 12; i++) {
+        const fl = icon('\u2744', '#dff6ff', 0.2);
+        fl.userData = { a: i * 0.9, k: Math.random() };
+        flakes.push(fl);
+      }
+      g.add(haze);
+      update = t => flakes.forEach(fl => {
+        const k = (fl.userData.k + t * 0.18) % 1;
+        const a = fl.userData.a + t * 0.5;
+        fl.position.set(Math.cos(a) * 0.45 * s, (1 - k) * h * 1.1, Math.sin(a) * 0.45 * s);
+        fl.material.opacity = fadeOf() * Math.sin(k * Math.PI);
+      });
+    }
+    const TOP = { bless: ['\u2726', '#ffe070'], barkskin: ['\uD83C\uDF33', '#7ac050'], strength: ['\uD83D\uDCAA', '#ff6040'], invis: ['\uD83D\uDC41', '#bfe4ff'], mirror: ['\uD83D\uDC65', '#9fe8ff'], rescold: ['\u2744', '#9fe0ff'] };
+    if (TOP[kind]) {
+      // A symbol above the head that says what the buff is.
+      const top = icon(TOP[kind][0], TOP[kind][1], 0.42);
+      const inner = update;
+      update = t => {
+        inner(t);
+        top.position.set(0, h + 0.62 * s + Math.sin(t * 2) * 0.05 * s, 0);
+        top.material.opacity = fadeOf();
+      };
     }
     return { group: g, mats, update };
   }
 
-  function setPartyOpacity(o, level, k) {
+  function setPartyOpacity(o, level, k, idx) {
     // Fades a figure to a ghostly see-through look (k 0..1); the originals are kept so the look is restored exactly.
-    let st = invisState.get(o);
+    let st = invisState.get(idx);
     if (!st) return;
-    const target = level >= 2 ? 0.1 : 0.24;
+    const target = level >= 2 ? 0.03 : 0.07;
     const now = performance.now() / 1000;
-    const op = 1 - (1 - target - 0.04 * Math.sin(now * 3)) * k;
+    const op = 1 - (1 - target - 0.015 * Math.sin(now * 3)) * k;
     st.saved.forEach(({ mesh, clone }) => {
       (Array.isArray(clone) ? clone : [clone]).forEach(c => { c.opacity = op; });
     });
@@ -1559,7 +1732,12 @@ export function createCombatFx(THREE, scene, lookup) {
     o.traverse(mesh => {
       if (!mesh.isMesh || !mesh.material) return;
       const orig = mesh.material;
-      const dup = x => { const c = x.clone(); c.transparent = true; c.depthWrite = false; return c; };
+      const dup = x => {
+        const c = x.clone(); c.transparent = true; c.depthWrite = false;
+        // clone() drops the custom shader patches (e.g. skin hidden under clothes), which made the party look naked
+        c.onBeforeCompile = x.onBeforeCompile; c.customProgramCacheKey = x.customProgramCacheKey;
+        return c;
+      };
       const clone = Array.isArray(orig) ? orig.map(dup) : dup(orig);
       mesh.material = clone;
       saved.push({ mesh, orig, clone });
@@ -1585,7 +1763,9 @@ export function createCombatFx(THREE, scene, lookup) {
   function syncPartyBuffs(dt, allowNew) {
     const wantedKeys = new Set();
     for (const [kind, set] of buffWanted) for (const i of set) wantedKeys.add(`${i}:${kind}`);
+    for (const [kind, set] of campWanted) for (const i of set) wantedKeys.add(`${i}:${kind}`);
     for (const [idx] of invisLevel) wantedKeys.add(`${idx}:invis`);
+    for (const idx of statusInvis) wantedKeys.add(`${idx}:invis`);
     for (const key of wantedKeys) {
       if (buffFx.has(key) || !allowNew) continue;
       const [idx, kind] = [Number(key.split(':')[0]), key.split(':')[1]];
@@ -1604,10 +1784,10 @@ export function createCombatFx(THREE, scene, lookup) {
       b.mats.forEach(x => { if (x.userData?.base !== undefined && b.kind !== 'strength' && b.kind !== 'mirror' && b.kind !== 'invis') x.opacity = x.userData.base * b.fade; });
       const p = b.o.getWorldPosition(new THREE.Vector3());
       b.group.position.set(p.x, p.y, p.z);
-      if (b.kind === 'mirror') b.group.userData.fade = b.fade;
+      b.group.userData.fade = b.fade;
       b.update(t);
       if (b.kind === 'strength') setArmBulk(b.o, b.fade);
-      if (b.kind === 'invis') setPartyOpacity(b.o, invisLevel.get(b.idx) ?? 1, b.fade);
+      if (b.kind === 'invis') setPartyOpacity(b.o, invisLevel.get(b.idx) ?? 1, b.fade, b.idx);
       if (!keep && b.fade <= 0) {
         if (b.kind === 'strength') setArmBulk(b.o, 0);
         scene.remove(b.group);
@@ -1809,6 +1989,12 @@ export function createCombatFx(THREE, scene, lookup) {
     pendingAge = 0;
   }
 
+  // list: [{ kind, members: [indices] }] of spells cast at camp that are still running; kept apart from the combat buffs.
+  function setCampBuffs(list) {
+    campWanted.clear();
+    list.forEach(b => campWanted.set(b.kind, new Set(b.members)));
+  }
+
   function clearLingering() {
     wanted.clear(); pendingKinds.clear(); blindWanted.clear();
     for (const b of blindBands.values()) scene.remove(b.mesh);
@@ -1880,7 +2066,7 @@ export function createCombatFx(THREE, scene, lookup) {
       atk: new THREE.Vector3(), rec: new THREE.Vector3(),
       yawGoal: null, roll: 0, pitch: 0, hop: 0, twist: 0, lean: 0,
       arm, armRest: arm ? { x: arm.shoulder.rotation.x, y: arm.shoulder.rotation.y, z: arm.shoulder.rotation.z, ex: arm.elbow ? arm.elbow.rotation.x : 0 } : null,
-      armPose: null,
+      armPose: null, kneel: 0, cer: null, armsRest: null, offArm: null, offRest: null, pose2: null,
       limbs: arm ? [] : [[ud.armR, 1], [ud.armL, -1]].filter(l => l[0]).map(([sh, mirror]) => ({ sh, mirror, pose: null, rest: { x: sh.rotation.x, y: sh.rotation.y, z: sh.rotation.z } })),
       kickLeg: null,
       twistObj, twistRest: twistObj ? { x: twistObj.rotation.x, y: twistObj.rotation.y } : null,
@@ -1903,6 +2089,15 @@ export function createCombatFx(THREE, scene, lookup) {
     if (a.twistObj) { a.twistObj.rotation.x = a.twistRest.x; a.twistObj.rotation.y = a.twistRest.y; }
     a.limbs.forEach(l => l.sh.rotation.set(l.rest.x, l.rest.y, l.rest.z));
     if (a.legs) a.legs.forEach(l => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
+    if (a.armsRest) {
+      (a.o.userData.arms ?? []).forEach((arm, j) => {
+        const r = a.armsRest[j];
+        if (!r) return;
+        arm.shoulder.rotation.set(r.x, r.y, r.z);
+        if (arm.elbow) arm.elbow.rotation.x = r.ex;
+      });
+      a.armsRest = null;
+    }
   }
 
   // Poses of the weapon arm over a swing; q runs 0..1 through wind-up, strike and recovery.
@@ -1934,22 +2129,166 @@ export function createCombatFx(THREE, scene, lookup) {
     return 1 - ease((q - 0.6) / 0.4) * 2;         // 1..-1: back to rest
   }
 
+  // The body being raised keeps lying where it is, so it is not driven like a fighter.
+  const corpseStub = o => ({ o, home: o.position.clone(), stay: new THREE.Vector3(), wander: new THREE.Vector3() });
+
+  // Thrown and shot weapons: returns { kind, always } or null. Daggers and spears are only thrown from a distance.
+  function rangedKind(step, o) {
+    const n = String(step.weapon || '').toLowerCase();
+    const wk = String(o?.userData?.weaponKind ?? '').toLowerCase();
+    if (/crossbow/.test(n)) return { kind: 'crossbow', always: true };
+    if (/sling/.test(n)) return { kind: 'sling', always: true };
+    if (/bow/.test(n)) return { kind: 'bow', always: true };
+    if (/dart/.test(n)) return { kind: 'dart', always: true };
+    if (/javelin/.test(n)) return { kind: 'spear', always: true };
+    if (/throwing|hand ?axe/.test(n)) return { kind: 'axe', always: true };
+    if (!n && wk === 'bow') return { kind: 'bow', always: true };
+    if (/dagger|knife/.test(n)) return { kind: 'dagger', always: false };
+    if (/spear|trident/.test(n)) return { kind: 'spear', always: false };
+    return null;
+  }
+
+  function projectileMesh(kind) {
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.8 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0xd0d8e0, metalness: 0.85, roughness: 0.25 });
+    const feather = new THREE.MeshStandardMaterial({ color: 0xe8e0d0, side: THREE.DoubleSide });
+    const g = new THREE.Group();
+    const part = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; g.add(m); return m; };
+    if (kind === 'sling') {
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8a8a84, roughness: 0.9 })));
+    } else if (kind === 'dagger') {
+      part(new THREE.BoxGeometry(0.05, 0.3, 0.012), metal, 0.05);
+      part(new THREE.ConeGeometry(0.025, 0.08, 4), metal, 0.24);
+      part(new THREE.BoxGeometry(0.12, 0.025, 0.03), wood, -0.11);
+      part(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 6), wood, -0.18);
+    } else if (kind === 'axe') {
+      part(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6), wood, 0);
+      part(new THREE.BoxGeometry(0.16, 0.14, 0.03), metal, 0.2);
+    } else if (kind === 'spear') {
+      part(new THREE.CylinderGeometry(0.018, 0.018, 1.5, 6), wood, 0);
+      part(new THREE.ConeGeometry(0.04, 0.2, 6), metal, 0.8);
+    } else {
+      const bolt = kind === 'crossbow';
+      const len = bolt ? 0.45 : kind === 'dart' ? 0.22 : 0.8;
+      part(new THREE.CylinderGeometry(0.008, 0.008, len, 5), wood, 0);
+      part(new THREE.ConeGeometry(0.02, 0.07, 6), metal, len / 2 + 0.03);
+      const f = part(new THREE.BoxGeometry(0.05, 0.1, 0.004), feather, -len / 2 + 0.04);
+      if (kind !== 'dart') { const f2 = f.clone(); f2.rotation.y = Math.PI / 2; g.add(f2); }
+    }
+    return g;
+  }
+
+  // Fires the projectile from the attacker's hand; returns when it lands via the impact trigger in update().
+  function launchProjectile(state, flight) {
+    const { step, from, to } = state;
+    const o0 = new THREE.Vector3();
+    const hand = from.o.userData.weaponArm?.hand;
+    if (hand) hand.getWorldPosition(o0); else { from.o.getWorldPosition(o0); o0.y += 1.2 * from.o.scale.y; }
+    const tgt = to.o.getWorldPosition(new THREE.Vector3());
+    tgt.y += 1.1 * Math.max(1, to.o.scale.y);
+    const dir0 = tgt.clone().sub(o0).normalize();
+    const end = tgt.clone();
+    if (step.t !== 'hit') {
+      const side = (Math.random() < 0.5 ? -1 : 1) * 0.7;
+      end.add(new THREE.Vector3(dir0.z * side, 0, -dir0.x * side)).addScaledVector(dir0, 2.2);
+      end.y = to.o.getWorldPosition(new THREE.Vector3()).y + 0.08;
+    }
+    const kind = state.ranged;
+    const mesh = projectileMesh(kind);
+    if (kind === 'bow' || kind === 'crossbow' || kind === 'dart') mesh.scale.setScalar(1.6);
+    const outer = new THREE.Group();
+    outer.add(mesh);
+    outer.position.copy(o0);
+    const tumble = kind === 'dagger' || kind === 'axe';
+    const arc = { spear: 0.5, dagger: 0.5, axe: 0.5, dart: 0.4, bow: 0.5, sling: 0.3, crossbow: 0.05 }[kind] ?? 0.3;
+    const total = flight + 1.0;
+    const prev = o0.clone();
+    const Yv = new THREE.Vector3(0, 1, 0);
+    const pos = new THREE.Vector3();
+    add(outer, total, p => {
+      const t = Math.min(1, (p * total) / flight);
+      pos.lerpVectors(o0, end, t);
+      pos.y += Math.sin(t * Math.PI) * arc;
+      if (t < 1) {
+        const v = pos.clone().sub(prev);
+        if (v.lengthSq() > 1e-8) outer.quaternion.setFromUnitVectors(Yv, v.normalize());
+        if (tumble) mesh.rotation.x = t * Math.PI * 6;
+        else mesh.rotation.x = 0;
+      }
+      outer.position.copy(pos);
+      prev.copy(pos);
+    });
+    if (kind === 'sling') flash(o0, 0xffffff, 1, 0.15);
+  }
+
+  function rangedPose(state, p) {
+    const { from } = state;
+    const a = from.armRest;
+    const kind = state.ranged;
+    if (kind === 'bow') {
+      const k = ease(clamp01(p / 0.2)) * (1 - ease(clamp01((p - 0.78) / 0.17)));
+      from.armPose = { x: lerp(a.x, -1.5, k), y: a.y, z: lerp(a.z, -0.12, k), e: lerp(a.ex, -0.05, k), tw: 0, lean: -0.04 * k };
+      from.twist += -0.35 * k;
+      const r = from.offRest;
+      if (r && from.offArm) {
+        const m = from.offArm === from.o.userData.arms?.[0] ? 1 : -1;
+        const stages = [
+          r,
+          { x: -2.9, y: 0, z: -m * 0.35, ex: -0.9 },      // reaches back over the shoulder to the quiver
+          { x: -1.5, y: 0, z: -m * 0.3, ex: -2.3 },       // nocks the arrow and draws to the cheek
+          { x: -1.5, y: 0, z: -m * 0.3, ex: -1.2 },       // lets go
+          r
+        ];
+        const w = [0, ease(clamp01((p - 0.1) / 0.15)), ease(clamp01((p - 0.27) / 0.2)), clamp01((p - state.launchAt) / 0.05), ease(clamp01((p - 0.78) / 0.17))];
+        let cur = stages[0];
+        for (let i = 1; i < stages.length; i++) {
+          const nx = stages[i];
+          cur = { x: lerp(cur.x, nx.x, w[i]), y: lerp(cur.y, nx.y, w[i]), z: lerp(cur.z, nx.z, w[i]), ex: lerp(cur.ex, nx.ex, w[i]) };
+        }
+        from.pose2 = cur;
+      }
+      if (state.handArrow) state.handArrow.visible = p > 0.24 && !state.launched;
+    } else if (kind === 'crossbow') {
+      const k = ease(clamp01(p / 0.3)) * (1 - ease(clamp01((p - 0.5) / 0.3)));
+      from.armPose = { x: lerp(a.x, -1.5, k), y: a.y, z: lerp(a.z, -0.1, k), e: lerp(a.ex, -0.1, k), tw: 0, lean: (kind === 'bow' ? -0.07 : 0.05) * k };
+      from.twist += -0.15 * k;
+    } else if (kind === 'sling') {
+      const k = ease(clamp01(p / 0.2)) * (1 - ease(clamp01((p - 0.48) / 0.25)));
+      from.armPose = { x: lerp(a.x, -2.9, k), y: a.y, z: lerp(a.z, -0.2, k), e: lerp(a.ex, -0.3, k), tw: 0, lean: -0.04 * k };
+      if (p < 0.45) from.twist += Math.sin(p * 45) * 0.18 * k;
+    } else {
+      const w = ease(clamp01(p / 0.4)), s = ease(clamp01((p - 0.4) / 0.1)), r = ease(clamp01((p - 0.62) / 0.3));
+      const x = lerp(lerp(lerp(a.x, -2.7, w), -1.2, s), a.x, r);
+      from.armPose = { x, y: a.y, z: lerp(a.z, -0.2, w * (1 - r)), e: lerp(a.ex, -0.3, w * (1 - s)), tw: 0, lean: (-0.12 * w + 0.4 * s) * (1 - r) };
+    }
+    from.lean += from.armPose.lean;
+  }
+
   function begin(step) {
     const fromO = step.fs === 'p' ? lookup.party(step.fi) : lookup.monster(step.fi);
     let toO = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti);
     const from = actorOf(fromO, step.fs);
-    let to = actorOf(toO, step.ts);
+    let rk = from && step.t !== 'spell' ? rangedKind(step, fromO) : null;
+    if (rk && !from.arm) rk = null;
+    if (rk && !rk.always) {
+      const tmpTo = step.ts === 'p' ? lookup.party(step.ti) : lookup.monster(step.ti);
+      const gap = tmpTo ? fromO.position.distanceTo(tmpTo.position) : 0;
+      if (gap < 2.2 && front.has(fromO)) rk = null;
+    }
+    const ceremony = step.t === 'spell' && step.fs === 'p' && step.ts === 'p' && step.ti >= 0 && step.fi !== step.ti
+      && /raise dead|resurrect/i.test(step.spell || '');
+    let to = ceremony ? corpseStub(toO) : actorOf(toO, step.ts);
     // Melee fighters (the front three of the party, and monsters facing them) hold one foe until it falls;
     // the rear rank and anyone with no foe to close on strike from where they stand.
     let still = false;
-    if (from && to && step.t !== 'spell') {
+    if (from && to && step.t !== 'spell' && !rk) {
       const canMove = step.fs === 'm' || front.has(fromO);
       const meleeFoe = step.fs === 'p' || front.has(toO);
       if (from.boundO && !aliveO(from.boundO, step.ts)) from.boundO = null;
       if (!from.boundO && canMove && meleeFoe) from.boundO = toO;
       if (from.boundO && canMove) { toO = from.boundO; to = actorOf(toO, step.ts); } else still = true;
     }
-    const state = { step, from, to, age: 0, duration: step.t === 'spell' ? STEP_SPELL : STEP_HIT + Math.random() * 0.3, triggered: false };
+    const state = { step, from, to, age: 0, duration: ceremony ? 5.5 : step.t === 'spell' ? STEP_SPELL : STEP_HIT + Math.random() * 0.3, triggered: false, ceremony };
     if (step.t === 'spell') {
       if (from) from.casting = true;
       state.touch = !!(from && to && from !== to && step.ts === step.fs);
@@ -1960,13 +2299,43 @@ export function createCombatFx(THREE, scene, lookup) {
         const gap = dir.length();
         dir.normalize();
         state.dir = dir;
-        state.goal = dir.clone().multiplyScalar(Math.max(0, gap - 1.15));
+        state.goal = dir.clone().multiplyScalar(Math.max(0, gap - (ceremony ? 1.0 : 1.15)));
+        if (ceremony) {
+          from.armsRest = (from.o.userData.arms ?? []).map(a => ({ x: a.shoulder.rotation.x, y: a.shoulder.rotation.y, z: a.shoulder.rotation.z, ex: a.elbow ? a.elbow.rotation.x : 0 }));
+        }
       } else {
         playSpell(step);
       }
       return state;
     }
     if (from) from.attacking = true;
+    if (from && to && rk) {
+      const now = x => x.home.clone().add(x.stay).add(x.wander);
+      const dir = now(to).sub(now(from)); dir.y = 0;
+      dir.normalize();
+      state.ranged = rk.kind;
+      state.style = 'shoot';
+      state.goal = new THREE.Vector3();
+      state.dir = dir;
+      const archer = rk.kind === 'bow';
+      state.duration = STEP_HIT + (archer ? 1.5 : rk.kind === 'crossbow' ? 0.4 : 0.8);
+      state.launchAt = archer ? 0.62 : rk.kind === 'crossbow' ? 0.42 : 0.5;
+      state.flight = 0.4;
+      state.impactAt = state.launchAt + state.flight / state.duration;
+      // The off hand fetches an arrow from the quiver, nocks it and draws.
+      const off = archer ? from.o.userData.arms?.find(a => a !== from.arm) : null;
+      if (off) {
+        from.offArm = off;
+        from.offRest = { x: off.shoulder.rotation.x, y: off.shoulder.rotation.y, z: off.shoulder.rotation.z, ex: off.elbow ? off.elbow.rotation.x : 0 };
+        const arrow = projectileMesh('bow');
+        arrow.scale.setScalar(1.3);
+        arrow.rotation.x = Math.PI / 2;
+        arrow.visible = false;
+        (off.hand ?? off.elbow ?? off.shoulder).add(arrow);
+        state.handArrow = arrow;
+      }
+      return state;
+    }
     if (from && to) {
       const weapon = String(from.o.userData.weaponKind ?? 'none').toLowerCase();
       const pierce = /spear|dagger|staff|lance|pike|rapier|dart/.test(weapon);
@@ -2013,6 +2382,7 @@ export function createCombatFx(THREE, scene, lookup) {
     } else {
       floatText(o, 'MISS', '#e8e8e8');
     }
+    if (state.ranged) return;
     // A streak shows the path of the weapon through the air.
     const hitMat = flameMat(step.t === 'hit' ? 0xfff0c0 : 0xb8c8e0);
     let trail;
@@ -2048,6 +2418,20 @@ export function createCombatFx(THREE, scene, lookup) {
     const p = Math.min(1, state.age / state.duration);
     const { step, from, to } = state;
 
+    if (step.t === 'spell' && state.touch && state.ceremony) {
+      // The healer walks up, goes down on one knee beside the body, holds both hands out over it, then lifts them
+      // to the sky while the light rises.
+      const near = p < 0.2 ? ease(p / 0.2) : p < 0.88 ? 1 : 1 - ease((p - 0.88) / 0.12);
+      from.atk.addScaledVector(state.goal, near);
+      from.yawGoal = Math.atan2(state.dir.x, state.dir.z);
+      from.kneel = ease((p - 0.14) / 0.14) * (1 - ease((p - 0.8) / 0.1));
+      const reach = ease((p - 0.28) / 0.1) * (1 - ease((p - 0.82) / 0.08));
+      const sky = ease((p - 0.52) / 0.12) * (1 - ease((p - 0.76) / 0.08));
+      from.cer = { reach, sky, t: state.age };
+      from.lean += 0.3 * from.kneel * (1 - sky);
+      if (!state.triggered && p >= 0.3) { state.triggered = true; playSpell(step); }
+      return p >= 1;
+    }
     if (step.t === 'spell' && state.touch) {
       // Walk up to the patient, reach out with the casting arm and touch while the light plays.
       const near = p < 0.22 ? ease(p / 0.22) : p < 0.85 ? 1 : 1 - ease((p - 0.85) / 0.15);
@@ -2079,7 +2463,14 @@ export function createCombatFx(THREE, scene, lookup) {
     from.yawGoal = Math.atan2(state.dir.x, state.dir.z);
 
     const q = clamp01((p - 0.22) / 0.4);
-    if (state.style === 'kick') {
+    if (state.ranged) {
+      rangedPose(state, p);
+      if (!state.launched && p >= state.launchAt) {
+        state.launched = true;
+        if (state.handArrow) { state.handArrow.removeFromParent(); state.handArrow = null; }
+        launchProjectile(state, state.flight);
+      }
+    } else if (state.style === 'kick') {
       if (q > 0 && q < 1) {
         const ph = swingPhase(q);
         const bl = (w, h) => (ph < 0 ? lerp(0, w, -ph) : lerp(w, h, ph));
@@ -2111,12 +2502,13 @@ export function createCombatFx(THREE, scene, lookup) {
       }
     }
 
-    if (!state.triggered && p >= 0.42) {
+    const impactAt = state.ranged ? state.impactAt : 0.42;
+    if (!state.triggered && p >= impactAt) {
       state.triggered = true;
       impact(state);
     }
     if (state.triggered) {
-      const r = clamp01((p - 0.42) / 0.3);
+      const r = clamp01((p - impactAt) / 0.3);
       const env = Math.sin(r * Math.PI);
       if (step.t === 'hit') {
         const force = 0.45 + Math.min(1.1, (step.dmg ?? 0) * 0.05);
@@ -2130,7 +2522,7 @@ export function createCombatFx(THREE, scene, lookup) {
         to.hop += env * 0.12;
       }
     }
-    if (p >= 1) from.stay.add(state.goal);
+    if (p >= 1) { from.stay.add(state.goal); if (state.handArrow) { state.handArrow.removeFromParent(); state.handArrow = null; } if (state.ranged) { from.pose2 = null; from.offArm = null; } }
     return p >= 1;
   }
 
@@ -2160,7 +2552,7 @@ export function createCombatFx(THREE, scene, lookup) {
     actors.clear();
     front = new Set();
     for (let i = 0; i < lookup.partyCount() && front.size < 3; i++) if (!lookup.partyDead?.(i)) front.add(lookup.party(i));
-    for (let i = 0; i < lookup.partyCount(); i++) actorOf(lookup.party(i), 'p');
+    for (let i = 0; i < lookup.partyCount(); i++) if (!lookup.partyDead?.(i)) actorOf(lookup.party(i), 'p');
     for (let i = 0; i < lookup.monsterCount(); i++) { const m = lookup.monster(i); if (m && m.visible) actorOf(m, 'm'); }
     queue = steps.slice();
     active.length = 0;
@@ -2183,7 +2575,7 @@ export function createCombatFx(THREE, scene, lookup) {
   function resetFrame() {
     for (const a of actors.values()) {
       a.atk.set(0, 0, 0); a.rec.set(0, 0, 0);
-      a.roll = 0; a.pitch = 0; a.hop = 0; a.twist = 0; a.lean = 0; a.armPose = null; a.yawGoal = null; a.kickLeg = null; a.limbs.forEach(l => { l.pose = null; });
+      a.roll = 0; a.pitch = 0; a.hop = 0; a.twist = 0; a.lean = 0; a.armPose = null; a.yawGoal = null; a.kickLeg = null; a.kneel = 0; a.cer = null; a.pose2 = null; a.limbs.forEach(l => { l.pose = null; });
     }
   }
 
@@ -2205,7 +2597,7 @@ export function createCombatFx(THREE, scene, lookup) {
       const z = a.home.z + a.stay.z + a.wander.z + a.atk.z + a.rec.z;
       const gy = lookup.ground ? lookup.ground(x, z) - lookup.ground(a.home.x, a.home.z) : 0;
       const o = a.o;
-      o.position.set(x, a.home.y + gy + a.hop, z);
+      o.position.set(x, a.home.y + gy + a.hop - 0.48 * (o.scale.y || 1) * a.kneel, z);
 
       const moved = Math.hypot(x - a.lastPos.x, z - a.lastPos.z) / Math.max(dt, 1e-4);
       a.speed = lerp(a.speed, moved, 0.25);
@@ -2231,6 +2623,12 @@ export function createCombatFx(THREE, scene, lookup) {
           kl.hip.rotation.x = a.kickLeg.hip; kl.knee.rotation.x = a.kickLeg.knee;
           if (other) { other.hip.rotation.x = 0.05; other.knee.rotation.x = 0.1; }
         }
+        if (a.kneel > 0 && a.legs.length === 2) {
+          // one knee on the ground: the front foot flat, the back shin lying along the floor
+          const [front, back] = a.legs, k = a.kneel;
+          front.hip.rotation.x = lerp(front.hip.rotation.x, -1.45, k); front.knee.rotation.x = lerp(front.knee.rotation.x, 1.5, k);
+          back.hip.rotation.x = lerp(back.hip.rotation.x, 0.1, k); back.knee.rotation.x = lerp(back.knee.rotation.x, 1.55, k);
+        }
       } else {
         o.position.y += Math.abs(Math.sin(a.stride)) * 0.05 * amp;
         a.stride += dt * (4 + a.speed * 3);
@@ -2250,6 +2648,26 @@ export function createCombatFx(THREE, scene, lookup) {
         l.sh.rotation.y = angleLerp(l.sh.rotation.y, pose ? pose.y : l.rest.y, 1 - Math.exp(-dt * 20));
         l.sh.rotation.z = angleLerp(l.sh.rotation.z, pose ? pose.z : l.rest.z, 1 - Math.exp(-dt * (pose ? 30 : 8)));
       });
+      if (a.offArm && a.offRest) {
+        const t = a.pose2 ?? a.offRest, k = 1 - Math.exp(-dt * (a.pose2 ? 18 : 8));
+        a.offArm.shoulder.rotation.x = angleLerp(a.offArm.shoulder.rotation.x, t.x, k);
+        a.offArm.shoulder.rotation.y = angleLerp(a.offArm.shoulder.rotation.y, t.y, k);
+        a.offArm.shoulder.rotation.z = angleLerp(a.offArm.shoulder.rotation.z, t.z, k);
+        if (a.offArm.elbow) a.offArm.elbow.rotation.x = angleLerp(a.offArm.elbow.rotation.x, t.ex, k);
+      }
+      if (a.cer && a.armsRest) {
+        const { reach, sky, t } = a.cer;
+        (a.o.userData.arms ?? []).forEach((arm, j) => {
+          const r = a.armsRest[j];
+          if (!r) return;
+          const m = j === 0 ? 1 : -1;
+          const sway = Math.sin(t * 5 + j * 1.7) * 0.05 * reach;
+          arm.shoulder.rotation.x = lerp(r.x, lerp(-1.3, -2.8, sky) + sway, reach);
+          arm.shoulder.rotation.y = lerp(r.y, 0, reach);
+          arm.shoulder.rotation.z = lerp(r.z, m * lerp(0.12, 0.3, sky), reach);
+          if (arm.elbow) arm.elbow.rotation.x = lerp(r.ex, lerp(-0.45, -0.2, sky), reach);
+        });
+      }
       if (a.twistObj) {
         a.twistObj.rotation.y = angleLerp(a.twistObj.rotation.y, a.twistRest.y + a.twist, 1 - Math.exp(-dt * 20));
         a.twistObj.rotation.x = angleLerp(a.twistObj.rotation.x, a.twistRest.x + a.lean, 1 - Math.exp(-dt * 20));
@@ -2392,5 +2810,6 @@ export function createCombatFx(THREE, scene, lookup) {
   // Forgets who stands where; called when an encounter ends or a new one starts.
   function reset() { engaged.clear(); }
 
-  return { play, tick, reset, fall, setLingering, clearLingering, trapFx, setPoisoned, skip, setSpeed, get speed() { return speed; }, get busy() { return playing; } };
+  function setInvisible(flags) { statusInvis = new Set((flags ?? []).map((v, i) => (v ? i : -1)).filter(i => i >= 0)); }
+  return { play, tick, reset, fall, setLingering, setCampBuffs, setInvisible, clearLingering, trapFx, setPoisoned, skip, setSpeed, get speed() { return speed; }, get busy() { return playing; } };
 }

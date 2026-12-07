@@ -20,11 +20,30 @@ public sealed class StrengthHandler : ISpellEffectHandler
         if (target == null)
             return SpellCastResult.Failure("No valid ally target selected.");
 
+        var rng = request.Rng ?? Random.Shared;
+
+        // Outside combat the caller (Eldoria camp) tracks the duration and takes the bonus away again.
+        if (request.Context == SpellUseContext.Exploration && request.CombatSession == null)
+        {
+            var campSides = GetDieSidesForClass(target.Class);
+            var campBonus = rng.Next(1, campSides + 1);
+            target.Abilities.Strength += campBonus;
+            target.TemporaryStrengthBonus = campBonus;
+            return new SpellCastResult
+            {
+                Success = true,
+                Events =
+                {
+                    $"{request.Caster.Name} casts {spell.Name}. {spell.EffectDescription}",
+                    $"{target.Name} gains +{campBonus} STR (1d{campSides})."
+                }
+            };
+        }
+
         if (request.Context != SpellUseContext.Combat || request.CombatSession == null)
-            return SpellCastResult.Failure("Strength can only be cast in combat.");
+            return SpellCastResult.Failure("Strength can only be cast in combat or at camp.");
 
         var session = request.CombatSession;
-        var rng = request.Rng ?? Random.Shared;
 
         var existingBonus = session.GetStrengthBuffBonus(target.Name);
         if (existingBonus > 0)

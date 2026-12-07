@@ -1,0 +1,13 @@
+{
+  "Id": "invisibility_10_radius_mu",
+  "Name": "Invisibility, 10' Radius",
+  "Class": "MagicUser",
+  "Level": 4,
+  "Description": "Makes a group invisible.",
+  "RangeType": "Self",
+  "Targeting": "Multiple",
+  "TargetingScope": "AllGroups",
+  "CastContext": "Both",
+  "EffectType": "Heal",
+  "EffectDescription": "Arcane veil hides everyone within 10' of the caster from sight."
+}

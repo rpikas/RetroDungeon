@@ -4,7 +4,9 @@ import { preloadHeads } from './realhead.js';
 preloadHeads();
 import { bridge } from './bridge.js';
 
-const PANEL = 400;
+const VIEW_ONLY = new URLSearchParams(location.search).has('view');
+if (VIEW_ONLY) document.body.classList.add('viewonly');
+const PANEL = VIEW_ONLY ? 0 : 400;
 const stageW = () => Math.max(200, window.innerWidth - PANEL);
 
 // ---- 3D stage: the same figure Eldoria draws, close up, on a turntable ------------------------------------
@@ -206,6 +208,12 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape') bridge.post({ 
 
 bridge.onMessage(m => {
   if (m.type !== 'state') return;
+  if (VIEW_ONLY) {
+    const first = !figure;
+    show(m.info);
+    if (first) setFocus(false);
+    return;
+  }
   const first = !state;
   state = m;
   renderPanel();

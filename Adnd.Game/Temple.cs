@@ -234,6 +234,7 @@ public static class Temple
         var chance = SystemShockSurvivalChance(target.Abilities.Constitution);
         var roll = Random.Shared.Next(1, 101);
         events.Add($"System Shock roll for {target.Name}: {roll} (needs {chance} or less)");
+        PublishRaiseRoll(target, fromAshes, cost, chance, roll);
 
         if (roll <= chance)
         {
@@ -337,6 +338,7 @@ public static class Temple
         var chance = SystemShockSurvivalChance(target.Abilities.Constitution);
         var roll = Random.Shared.Next(1, 101);
         events.Add($"System Shock roll for {target.Name}: {roll} (needs {chance} or less)");
+        PublishRaiseRoll(target, fromAshes, cost, chance, roll);
 
         if (roll <= chance)
         {
@@ -396,6 +398,15 @@ public static class Temple
             if (saved.Add(payer.Name))
                 repo.Save(payer);
         }
+    }
+
+    private static void PublishRaiseRoll(Character target, bool fromAshes, int cost, int chance, int roll)
+    {
+        var what = fromAshes ? "Resurrection" : "Raise Dead";
+        Adnd.Core.Diagnostics.RuleApplicationInfo.Publish("Temple", what,
+            $"{what} for {target.Name} ({cost} gp): system shock survival, Constitution {target.Abilities.Constitution}",
+            $"Succeeds on {chance} or less on 1d100.", "1", "100", roll.ToString(),
+            roll <= chance ? "Raised; loses 1 Constitution." : fromAshes ? "Failed: Lost forever." : "Failed: turned to ashes.");
     }
 
     /// <summary>Not the 1e table; the game's own curve, kept exactly as it was when this moved here.</summary>

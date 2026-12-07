@@ -10664,3 +10664,209 @@ the party heal 1 hp per hour, move the clock that number of hours. show an anima
 is resting, unmounted, laying down or sitting by a small fire
 
 in adnd when resting in camp, let the time pass instantly
+
+in adnd make an animation for raise dead and resurect where the cleric put one knee on the ground
+beside the dead person and do cermony
+
+In Eldoria introduce a calender, with year and date, show that beside the clock
+
+introduce a small mountain where the entrance to the dungeon is so the the entrance is in tha
+mountain wall
+
+if adnd is selected automaticly open the Eldorian when starting the game
+
+in Eldorina introduce animation for throwing daggers, darts, spears and simlial and shooting
+range bows, slings and crossbows
+
+when entering the shop ask who wants to enter. that did not happen when entering from Eldorian
+as expected
+
+in adnd and wizardy in shop if B)uy has been selected then also make it possible to seen next
+items in the list and also make it clear how to cancel the buying
+
+in adnd and wizardy after buying an item let the text about gold before and gold after be shown
+but do not show the press any key to continue, instead, informa the user thay they can continue
+to buy by seleting another item to buy
+
+the calender, dont show for example "16 FlockTime 575" instead show what is Year, what is Month
+and what is Date
+
+in adnd make they mountain where the dungeon entrance is bigger
+
+In Adnd, Eldorian, introduce a limited user settings panel where the user can choose to show or
+not show year, month and date. als in the panel it should be possible to show/hide a small name
+tag above the characters.
+
+In adnd Eldorian When using a bow to shoot an arrow i did not see teh animation of bow, arrow picked
+up from qugar and aiming and shooting the arrow and see the arrow miss or hit the monster
+
+in Adndn Eldorian when trowing something like spear, dart or dagger or similar, i expected the
+right hand to raised above the head and thrown, but i did not see that
+
+In eldorian if clicking on a charater in the party then show it as marked having a circle on the
+ground below it and open a new dialog show adnd stylded info about the charaters such as stats, what
+is equiped, have buttons for possible charater actions, start by implementing modern andn UIs for
+Show Inventory/Equip/Unequip UI, Read known spells and possible to Cast Spell UI, Inspect detailed
+stats=same as in the charater sheet UI but all in a modern style adnd UI
+
+when viewing a charater in eldoria, inventory tab, sort the backpack itmes so the equipable items
+are first. also show the ac in that view
+
+make the dialog for inspecting charaters in Eldoria resizarble
+
+When inspecting charaters in Eldoria, show relevant tooltips informing about the different fields,
+for example abilities like str. use the adnd rules implemented to give useful information to the
+user
+
+also show how much bonus the current stat gives in the tool tip, for example how much +thac0 and
++damage for str etc
+
+In adnd eldoria, inspecting charater the tooltip for armour class show how the current armor class is
+calculated with items equiped and dex bouns etc
+
+if showing year, month, date then have a tooltip explaning that the source of adnd and Gary Gygax and
+how it works.
+
+in eldoria inspect char, inventory, inform that buttons Body, Main hand etc can be pressed to equip
+item
+
+In Eldoira When camping and showing Cast buttons, make the "Enemy-target spells require combat."
+spells cast buttons inactive with that tooltip explanation
+
+continue to do unit tests and documenation for the updates we are doing if you think it is relevant.
+If you missed some lately please to it now
+
+if a spell with duration is cast during camp, then show a timer counting down for how long it lasts
+also show an animation for the buff, for example if the shield spell is cast show a shield animation
+for that charater as long as the spell lasts. When the duration is up, update the ac in the party
+list.
+
+let the how fast time travels factor that is default set to 100 be adjustable from the user settings
+
+if the ac has been adjusted with a buff, for example shield, let that also be reflected in the ac
+tooltip
+
+make the shield animation look like a shield
+
+make the protection from evil animation look like a wholy cross
+
+create other animations more concrete and context specific with symbols giving the users a chanse to understand what the buff does
+
+in adnd barkskin and all other buffs can be cast when not in battle but remember that duration many times is short 1 round = 1 minute follow the rules, ask me if you are not sure about duration for a buff
+
+In Adnd, animation of any invsibilty spell should be that you can barely see the charater invisible.`nInvsibilty spell is broken when the invisible person attacks in andn. the list of party members`nstatus should be updated as soon as a spell that affects the status is cast or something else`nhappends that affect the status, like a char with invisibilyt buff attacks. Barkskinn buff animation`nshould look like the charater is covered with tree bark. Goblins should look more like monsters then`nhumans. google goblins or look at this page with different goblins for insperation [image:`ncopilot-image-99074f.png]`n
+
+if not implemented, implement this in adnd Invisibility, 10' Radius (3rd-level Illusionist)
+
+Makes a group invisible
+
+Invisibility, 10' Radius is both level 3 illusionist spell and a level 4 magic user spell. make
+sure the existing charaters that should have it have it
+
+when i cast the invisibility 10 radius the whole grop look semi naked. that was not expected,
+they should look invisible
+
+still parts of the charaters the it equipment is visible, should not be
+
+in andn user setting offer the user to show/not show rewards and combat log in separate dialogs as
+shown now. and as an option instead have a new combant/reward log in Eldoira showing the exact same
+same info
+
+in adnd the combat log should be resizeable and movable
+
+remove the ring around the waist for some chars
+
+locate object should be possible to cast when inspectice hcaracter in Eldorian with options shown in
+modern ui
+
+in adnd illusionists should not be able to equip longbows and arrows, but they can. please fix
+that
+
+make it possible to show/hide Adnd Rule and Dice info from user settings
+
+combat log should be colapsable
+
+When selcting start party that is out but another party ia active, ask if you anet to diaband current party
+
+when reordering party in Eldorian also show hp
+
+it shows hp, i mean put a hp label beside the hp bar. when walking in the dungeon in Eldorian, the floor has strarted to flsh blue.
+
+when in eldorian and settings for oldstyleui is false and when selecitng a charater for example for inspecting, disarming a trap or opening a chest show a modern adnd ui
+
+if settings is oldstyleui=flase, then all dialogs that could be shown from Eldorian should be
+modern dialogs in dungeons and dragons style and as other dialogs
+
+Create modern adnd style UIs for church, adventues inn, boltacs, traning grounds and the rest of
+adnd old style UIs
+If oldstyleui in setting is false, then when playing adnd show the new modern uis with the same
+functions as the old ones.
+
+make it possible to switch to and from oldstyle ui in user settings
+
+in adnd Eldoria, the Combat log should be more condensed but with tooltips that explain the details,
+for example TO-HIT lines should be a tooltip on the following outcome line (e.g. "Dwarf #1 misses
+Bruce."). Keep the separate Combat Round as is for now.
+
+in user settings make it possible to turn on and off showing the decoration birds and animals
+
+in Combat log This message can also be shown in the tooltip instead of the Combat log: Lvl 1
+Magic-User #1 cannot cast spells in the surprise round.
+
+
+Introduce a user setting for spelltooltip that can choose to shown tooltips for spells
+-Shoe no tooltips for spells
+-Show picture from players handbook in tooltips for spells
+-Show implemenation and spell data of spell in RetroDrungeon in tooltips for spells
+-Show both picture from players handbook and implemenation and spell data of spell in
+RetroDrungeon in tooltips for spells
+Currenlty I only have pictures for druid spells from players handbook located at
+C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Spells\Druid
+the plan is to add picture for other classes soon.
+
+show tooltips for spells in combat log both when players and encounter cast spells
+
+create the magic user spells png files in
+C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Spells\Magic-User page from 64 to page 94
+at file:///C:/Users/rober/source/repos/RetroDungeon/Adnd.Game/Assets/Rules/tsr2010-players-handbook.pdf
+
+contineue with to fill C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Spells\Illusionist
+with content from page 94-100 in the same way
+
+Also do the cleric spells from page 43-54 into
+C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Spells\Cleric
+
+can you create a version of C:\Users\rober\source\repos\RetroDungeon\docs\Adnd-Monster-Manual.docx
+called Adnd-Monster-Manual-Eldorian.docx with only the level 1 monsters that could be encontered in
+the Eldorian dungeon and where there are two pictures of each monster one is the same as in
+Adnd-Monster-Manual.docx and the oter is the the 3d model of the monster in Eldorian.
+
+general rule: when i update 3d model that is used in [file: Adnd-Monster-Manual-Eldorian.docx] also
+update that doc.
+
+Use this C:\Users\rober\Downloads\mushroom__tree.glb as a 3d model in Eldorian for SHRIEKERs
+
+use this for rot grub in Eldorian C:\Users\rober\Downloads\larva_monster_low_poly.glb
+
+can you make the badger 3d model in Eldorian have black and white stripes in the face, have fur and
+replace all parts that currently pink with black
+
+can you make all 3d models in Eldorian  that cover the face to have holes for the eyes, such as bandit,
+assassin and thief
+
+Replace 3d model of Ear seeker in Eldorian with this C:\Users\rober\Downloads\larva_attack_01.glb
+
+make the gnome 3d model shorter and with a longer beard
+
+replace the existing 3d model in Eldorian with this one:
+C:\Users\rober\Downloads\dd_heroes_2003_-_hobgoblin.glb
+
+make Adnd-Monster-Manual-Eldorian complete with level 1-10 monsters and the monsters that could
+be encountred outside
+
+can you make a 3d model of a bird that look like this [image: copilot-image-f5f2f0.png]
+
+can you use this 3d model as trogoldyte
+C:\Users\rober\Downloads\baldurs_gate_da2_-_troglodyte.glb
+
+update the 3d model of giant weasle to look more like this [image: copilot-image-ff3429.png]

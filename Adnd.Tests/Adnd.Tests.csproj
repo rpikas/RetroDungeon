@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Adnd.Core\Adnd.Core.csproj" />
+    <ProjectReference Include="..\Adnd.Data\Adnd.Data.csproj" />
   </ItemGroup>
 
 </Project>

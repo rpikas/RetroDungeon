@@ -54,6 +54,31 @@ export function buildWeapon(T, kit, kind) {
       add(g, new T.SphereGeometry(0.03, 14, 12), gold(), 0, -0.175);
       break;
     }
+    case 'scimitar': {
+      // Broad, strongly curved blade that widens toward a swept tip, brass crenellated guard and flared pommel plate.
+      const L = 0.74;
+      const bend = t => -0.19 * t * t;                       // sideways sweep along the blade
+      const width = t => 0.026 + 0.034 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.62) * (t > 0.97 ? 0 : 1);
+      const blade = new T.Shape();
+      const N = 14;
+      blade.moveTo(bend(0) + 0.022, 0);
+      for (let i = 1; i <= N; i++) { const t = i / N; blade.lineTo(bend(t) + width(t) * 0.45, t * L); }   // back (spine)
+      blade.lineTo(bend(1) - 0.012, L + 0.05);                                                         // swept tip
+      for (let i = N; i >= 0; i--) { const t = i / N; blade.lineTo(bend(t) - width(t) * 1.05, t * L); }  // cutting edge
+      blade.closePath();
+      add(g, extrude(T, blade, 0.009), steel(0xaeb4bb), 0, 0.03);
+      const ridge = new T.Shape();
+      ridge.moveTo(0, 0);
+      for (let i = 1; i <= N - 3; i++) { const t = i / N; ridge.lineTo(bend(t) - 0.004, t * L); }
+      for (let i = N - 3; i >= 0; i--) { const t = i / N; ridge.lineTo(bend(t) + 0.004, t * L); }
+      add(g, extrude(T, ridge, 0.014), steel(0x8a929c), 0, 0.03);                                      // central bevel
+      add(g, new T.BoxGeometry(0.075, 0.034, 0.06), gold(), 0, 0.02);                                  // brass guard block
+      for (let i = 0; i < 5; i++) add(g, new T.BoxGeometry(0.01, 0.012, 0.062), gold(), -0.032 + i * 0.016, 0.043);   // teeth
+      
+      grip(0.17, -0.075);
+      add(g, new T.BoxGeometry(0.06, 0.02, 0.05), gold(), 0, -0.175);                                  // flared pommel plate
+      break;
+    }
     case 'dagger': {
       const blade = new T.Shape();
       blade.moveTo(-0.022, 0); blade.lineTo(-0.02, 0.24); blade.lineTo(0, 0.32); blade.lineTo(0.02, 0.24); blade.lineTo(0.022, 0); blade.closePath();
@@ -131,9 +156,9 @@ export function buildShield(T, kit, color, plain) {
 export function buildHelm(T, kit, style) {
   const g = new T.Group();
   const { add, steel, gold } = kit;
-  const dome = add(g, new T.SphereGeometry(0.122, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.58), steel(), 0, 0.01);
+  const dome = add(g, new T.SphereGeometry(0.122, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.43), steel(), 0, 0.01);   // rim stays above the eyes
   dome.scale.set(1.06, 1.32, 1.12);
-  add(g, new T.TorusGeometry(0.12, 0.011, 8, 32), gold(), 0, -0.02).rotation.x = Math.PI / 2;
+  add(g, new T.TorusGeometry(0.126, 0.011, 8, 32), gold(), 0, 0.045).rotation.x = Math.PI / 2;
   add(g, new T.BoxGeometry(0.022, 0.1, 0.012), steel(), 0, -0.04, 0.128);                  // nasal
   for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.012, 0.09, 0.07), steel(), s * 0.12, -0.07, 0.02); // cheek plates
   if (style === 'crest') {

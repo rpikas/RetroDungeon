@@ -3589,7 +3589,7 @@ public sealed class EncounterForm : Form
     /// answer and two searches of the same folders would drift apart. This still does the loading, since
     /// only this window wants a System.Drawing bitmap.
     /// </summary>
-    private static System.Drawing.Image? TryLoadMonsterImage(string monsterName, int? dungeonLevel = null, bool useWizardrySuffix = false)
+    internal static System.Drawing.Image? TryLoadMonsterImage(string monsterName, int? dungeonLevel = null, bool useWizardrySuffix = false)
     {
         var path = MonsterArt.FindPath(monsterName, dungeonLevel, useWizardrySuffix);
         if (path is null)

@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+using System.Drawing;
 using System.Windows.Forms;
 using Adnd.Core.Characters;
 using Adnd.Core.Config;
@@ -27,12 +27,13 @@ public sealed class CampCharacterInspectForm : Form
     private readonly ItemRepository _itemRepository = new("Data/Items");
     private readonly SpellCastingService _spellCastingService;
 
-    private readonly TextBox _detailsBox;
-    private readonly FlowLayoutPanel _buttonsPanel;
-    private readonly Label _oldStyleFooterLabel;
-    private readonly Button _showLooksButton;
-    private readonly Button _layOnHandsButton;
-    private readonly Button _monkBodyHealButton;
+    private TextBox _detailsBox;
+    private FlowLayoutPanel _buttonsPanel;
+    private Label _oldStyleFooterLabel;
+    private Button _showLooksButton;
+    private CharacterPreviewPanel? _preview;
+    private Button _layOnHandsButton;
+    private Button _monkBodyHealButton;
 
     /// <summary>
     /// Where this screen puts its questions so the tabletop can answer them. Null when nobody is watching the
@@ -76,6 +77,13 @@ public sealed class CampCharacterInspectForm : Form
         _partyMembers = partyMembers;
         _publish = publish;
 
+        _spellCastingService = BuildSpellCastingService(_spellRepository);
+        InitUi(characterName);
+    }
+
+    /// <summary>The spell casting service with every effect handler; shared with Eldoria's character dialog.</summary>
+    internal static SpellCastingService BuildSpellCastingService(SpellRepository repo)
+    {
         var resolver = new SpellResolver(new ISpellEffectHandler[]
         {
             new CureLightWoundsHandler(),
@@ -156,7 +164,11 @@ public sealed class CampCharacterInspectForm : Form
             new ParalyzationHandler(),
             new PhantasmalForceHandler()
         });
-        _spellCastingService = new SpellCastingService(resolver, _spellRepository.LoadAll());
+        return new SpellCastingService(resolver, repo.LoadAll());
+    }
+
+    private void InitUi(string characterName)
+    {
 
         Text = $"Inspect - {characterName}";
         StartPosition = FormStartPosition.CenterParent;
@@ -466,6 +478,78 @@ public sealed class CampCharacterInspectForm : Form
             Controls.Add(frame);
             frame.BringToFront();
         }
+        else
+        {
+            // Modern layout: resizable window, details fill the space, buttons sit in a padded bar at the bottom.
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimumSize = new Size(760, 480);
+            Padding = new Padding(12);
+
+            _detailsBox.Font = new Font("Consolas", 11f, FontStyle.Regular);
+            _detailsBox.Dock = DockStyle.Fill;
+            _detailsBox.BorderStyle = BorderStyle.None;
+            _detailsBox.BackColor = ModernUi.PanelColor;
+            _detailsBox.ForeColor = Color.FromArgb(236, 224, 190);
+
+            // AD&D look: dark card with gold trim, a gold title banner and flat gold-edged buttons.
+            BackColor = ModernUi.Background;
+            ForeColor = ModernUi.Text;
+            var banner = new Label
+            {
+                Dock = DockStyle.Top,
+                Height = 44,
+                Text = _characterName,
+                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = ModernUi.Accent,
+                BackColor = ModernUi.Background,
+                Font = new Font("Georgia", 18f, FontStyle.Bold)
+            };
+            var trim = new Panel { Dock = DockStyle.Fill, Padding = new Padding(2), BackColor = ModernUi.Accent };
+            _detailsBox.Parent = null;
+            trim.Controls.Add(_detailsBox);
+
+            _buttonsPanel.BackColor = ModernUi.Background;
+            foreach (Button b in _buttonsPanel.Controls)
+            {
+                b.FlatStyle = FlatStyle.Flat;
+                b.FlatAppearance.BorderColor = ModernUi.Accent;
+                b.FlatAppearance.BorderSize = 1;
+                b.FlatAppearance.MouseOverBackColor = Color.FromArgb(78, 66, 40);
+                b.UseVisualStyleBackColor = false;
+                b.BackColor = ModernUi.Row;
+                b.ForeColor = Color.FromArgb(245, 226, 170);
+                b.Font = new Font("Georgia", 10f, FontStyle.Bold);
+                b.Cursor = Cursors.Hand;
+            }
+            Controls.Add(trim);
+            Controls.Add(banner);
+
+            // Picture of the character; RefreshView redraws it whenever equipment changes.
+            if (GetCharacter() is { } who && who.Ruleset != Adnd.Core.Config.Ruleset.Wizardry)
+            {
+                _preview = new CharacterPreviewPanel { Dock = DockStyle.Left, Width = 320 };
+                Controls.Add(_preview);
+                ClientSize = new Size(1280, 760);
+            }
+
+            _buttonsPanel.Dock = DockStyle.Bottom;
+            _buttonsPanel.AutoSize = true;
+            _buttonsPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            _buttonsPanel.Padding = new Padding(0, 8, 0, 0);
+            foreach (Button b in _buttonsPanel.Controls)
+            {
+                b.AutoSize = true;
+                b.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+                b.MinimumSize = new Size(96, 34);
+                b.Padding = new Padding(6, 0, 6, 0);
+                b.Margin = new Padding(0, 0, 8, 8);
+            }
+
+            banner.BringToFront();
+            _preview?.BringToFront();
+            trim.BringToFront();
+        }
     }
 
     /// <summary>Says something on both surfaces, then puts this screen's menu back up.</summary>
@@ -637,14 +721,16 @@ public sealed class CampCharacterInspectForm : Form
             return;
         }
 
+        // AD&D: the old-style stat block on top, then what is worn and carried.
+        var adndStyle = c.Ruleset != Adnd.Core.Config.Ruleset.Wizardry;
         var lines = new List<string>
         {
-            c.ToString(),
+            adndStyle ? BuildOldStyleInspectView(c) : c.ToString(),
             string.Empty,
             "=== EQUIPPED ITEMS ==="
         };
 
-        var dualClassSummary = FormatDualClassSummary(c);
+        var dualClassSummary = adndStyle ? string.Empty : FormatDualClassSummary(c);
         if (!string.IsNullOrWhiteSpace(dualClassSummary))
         {
             lines.Insert(1, dualClassSummary);
@@ -699,6 +785,7 @@ public sealed class CampCharacterInspectForm : Form
         lines.Add($"XP to next level: {GetXpToNextLevelDisplay(c)}");
 
         _detailsBox.Text = string.Join(Environment.NewLine, lines);
+        _preview?.Update(c);
     }
 
     private void LayOnHandsAction()
@@ -908,7 +995,7 @@ public sealed class CampCharacterInspectForm : Form
         return sb.ToString().TrimEnd();
     }
 
-    private static string GetXpToNextLevelDisplay(Character c)
+    internal static string GetXpToNextLevelDisplay(Character c)
     {
         c.EnsureClassProgressions();
 
@@ -1142,7 +1229,7 @@ public sealed class CampCharacterInspectForm : Form
     private static EquipmentSlot? SlotFor(Item item) =>
         item.Type == ItemType.Misc && item.Quantity > 0 && !string.IsNullOrWhiteSpace(item.AmmoType) ? EquipmentSlot.Ammo : null;
 
-    private static bool FitsSlot(Item item, EquipmentSlot slot)
+    internal static bool FitsSlot(Item item, EquipmentSlot slot)
     {
         if (item.Type == ItemType.Weapon)
         {
@@ -2219,7 +2306,7 @@ public sealed class CampCharacterInspectForm : Form
         }
     }
 
-    private static bool IsAutoMemorizedClass(SpellClass spellClass)
+    internal static bool IsAutoMemorizedClass(SpellClass spellClass)
     {
         if (spellClass is SpellClass.Cleric or SpellClass.Druid)
             return true;

@@ -28,10 +28,26 @@ public sealed class BarkskinHandler : ISpellEffectHandler
             return SpellCastResult.Failure($"{spell.Name} cannot protect {target.Name} in current condition.");
         }
 
-        if (request.Context != SpellUseContext.Combat || request.CombatSession == null)
-            return SpellCastResult.Failure("Barkskin can only be cast in combat.");
-
         var acBonus = GetArmorClassImprovement(request.Caster.Level);
+
+        // Outside combat the caller (Eldoria camp) tracks the duration and takes the bonus away again.
+        if (request.Context == SpellUseContext.Exploration && request.CombatSession == null)
+        {
+            target.ArmorClass -= acBonus;
+            return new SpellCastResult
+            {
+                Success = true,
+                Events =
+                {
+                    $"{request.Caster.Name} casts {spell.Name}. {spell.EffectDescription}",
+                    $"{target.Name} gains {acBonus} AC improvement from Barkskin."
+                }
+            };
+        }
+
+        if (request.Context != SpellUseContext.Combat || request.CombatSession == null)
+            return SpellCastResult.Failure("Barkskin can only be cast in combat or at camp.");
+
         var rounds = 4 + Math.Max(1, request.Caster.Level);
 
         var existingBonus = request.CombatSession.GetBarkskinBonus(target.Name);

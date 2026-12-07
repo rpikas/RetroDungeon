@@ -7,6 +7,8 @@ using System.Windows.Forms;
 using Adnd.Core.Characters;
 using Adnd.Core.Combat.Sessions;
 using Adnd.Core.Config;
+using Adnd.Core.Diagnostics;
+using Adnd.Core.Dices;
 using Adnd.Core.Items;
 using Adnd.Core.Monsters;
 using Adnd.Data.Characters;
@@ -24,12 +26,15 @@ namespace Adnd.Game;
 public sealed class EldoriaForm : Form
 {
     private const string Host = "eldoria.local";
+    private const string SpellHost = "spells.eldoria.local";
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private readonly List<Character> _members;
     private readonly int _seed;
     private readonly Random _random = new();
     private readonly CharacterRepository _characterRepository = new("Data/Characters");
     private CombatCoordinator? _combat;
+    private EldoriaCharacterSheet? _sheetInstance;
+    private EldoriaCharacterSheet _sheet => _sheetInstance ??= new EldoriaCharacterSheet(_characterRepository, _partyRepository);
     private OutdoorEncounterTable? _table;
 
     // Chance in percent that a check (made every 20 units walked) leads to an encounter.
@@ -51,6 +56,8 @@ public sealed class EldoriaForm : Form
         KeyPreview = false;
         Controls.Add(_web);
         Load += async (_, _) => await InitializeAsync();
+        Shown += (_, _) => ModernUi.Enter();
+        FormClosed += (_, _) => ModernUi.Leave();
     }
 
     public System.Drawing.PointF LastPosition { get; private set; }
@@ -72,6 +79,9 @@ public sealed class EldoriaForm : Form
 
             var folder = Path.Combine(AppContext.BaseDirectory, "Eldoria", "web");
             _web.CoreWebView2.SetVirtualHostNameToFolderMapping(Host, folder, CoreWebView2HostResourceAccessKind.Allow);
+            var spellPictures = Path.Combine(AppContext.BaseDirectory, "Assets", "Spells");
+            if (Directory.Exists(spellPictures))
+                _web.CoreWebView2.SetVirtualHostNameToFolderMapping(SpellHost, spellPictures, CoreWebView2HostResourceAccessKind.Allow);
             _web.CoreWebView2.Settings.AreDevToolsEnabled = true;
             _web.CoreWebView2.WebMessageReceived += OnMessage;
             _web.CoreWebView2.Navigate($"https://{Host}/index.html");
@@ -93,6 +103,7 @@ public sealed class EldoriaForm : Form
         {
             case "ready":
                 SendParty();
+                SendSpellTips();
                 break;
             case "position":
                 LastPosition = new System.Drawing.PointF(
@@ -110,6 +121,22 @@ public sealed class EldoriaForm : Form
                 var trapKind = root.GetProperty("kind").GetString() ?? "pit";
                 var trapLevel = root.TryGetProperty("level", out var tl) && tl.ValueKind == JsonValueKind.Number ? tl.GetInt32() : 1;
                 BeginInvoke(() => HandleTrap(trapKind, trapLevel));
+                break;
+            case "settings":
+                _combatDialogs = !root.TryGetProperty("combatDialogs", out var cd) || cd.ValueKind != JsonValueKind.False;
+                _combatLogPanel = root.TryGetProperty("combatLog", out var cl) && cl.ValueKind == JsonValueKind.True;
+                break;
+            case "oldstyleui":
+                GameRulesProvider.Current.UIOldStyle = root.TryGetProperty("value", out var os) && os.ValueKind == JsonValueKind.True;
+                GameRulesProvider.Save();
+                break;
+            case "minimapui":
+                GameRulesProvider.Current.AdndMinimap = root.TryGetProperty("value", out var mm) && mm.ValueKind == JsonValueKind.True;
+                GameRulesProvider.Save();
+                break;
+            case "ruleinfo":
+                var showRuleInfo = root.TryGetProperty("show", out var sr) && sr.ValueKind == JsonValueKind.True;
+                BeginInvoke(() => RuleApplicationInfoRuntime.SetEnabled(showRuleInfo));
                 break;
             case "roundDone":
                 _roundDone = true;
@@ -150,6 +177,18 @@ public sealed class EldoriaForm : Form
                 if (_encounterOpen) break;
                 var horseIndex = root.TryGetProperty("index", out var hi) && hi.ValueKind == JsonValueKind.Number ? hi.GetInt32() : -1;
                 BeginInvoke(() => HandleBuyHorse(horseIndex));
+                break;
+            case "charOpen":
+            case "charAction":
+                if (_encounterOpen) break;
+                var charMsg = root.Clone();
+                BeginInvoke(() => HandleCharacterMessage(charMsg));
+                break;
+            case "buffEnd":
+                var endName = root.TryGetProperty("name", out var en) ? en.GetString() ?? "" : "";
+                var endKind = root.TryGetProperty("kind", out var ek) ? ek.GetString() ?? "" : "";
+                var endAc = root.TryGetProperty("restoreAc", out var ea) && ea.ValueKind == JsonValueKind.Number ? ea.GetInt32() : 10;
+                BeginInvoke(() => HandleBuffEnd(endName, endKind, endAc));
                 break;
             case "exit":
                 if (_encounterOpen) break;
@@ -304,6 +343,41 @@ public sealed class EldoriaForm : Form
     private void Post(object message) =>
         _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
 
+    // Spell names, data and Player's Handbook pictures (Assets\Spells\<Class>\<Name>.png) for the combat log tooltips.
+    private void SendSpellTips()
+    {
+        var pictures = Path.Combine(AppContext.BaseDirectory, "Assets", "Spells");
+        var rules = GameRulesProvider.Current.Rules;
+        var spells = new Adnd.Data.Spells.SpellRepository().LoadAll()
+            .Where(s => s.Ruleset == rules && !string.IsNullOrWhiteSpace(s.Name))
+            .Select(s =>
+            {
+                var folder = s.SpellClass == Adnd.Core.Spells.SpellClass.MagicUser ? "Magic-User" : s.SpellClass.ToString();
+                var fileName = string.Concat(s.Name.Select(ch => ch == ':' ? ',' : ch)); // "Power Word: Stun" -> "Power Word, Stun.png"
+                var file = Path.Combine(pictures, folder, fileName + ".png");
+                var info = new List<string>
+                {
+                    $"{s.SpellClass} level {s.Level}",
+                    $"Cast context: {s.CastContext}",
+                    $"Range: {s.RangeType}; targeting: {s.Targeting} ({s.TargetingScope})",
+                    $"Effect type: {s.EffectType}",
+                    s.Description
+                };
+                if (!string.IsNullOrWhiteSpace(s.EffectDescription)) info.Add($"Effect: {s.EffectDescription}");
+                return new
+                {
+                    name = s.Name,
+                    cls = s.SpellClass.ToString(),
+                    info = string.Join("\n", info.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    img = File.Exists(file)
+                        ? $"https://{SpellHost}/{Uri.EscapeDataString(folder)}/{Uri.EscapeDataString(fileName)}.png"
+                        : null
+                };
+            })
+            .ToList();
+        Post(new { type = "spells", spells });
+    }
+
     private bool _inCamp;
 
     // C in Eldoria: the page shows its own camp screen; this sends it the party table.
@@ -409,6 +483,8 @@ public sealed class EldoriaForm : Form
 
     private static readonly System.Text.RegularExpressions.Regex AttackVerb = new(
         @"\b(?<verb>hits|misses)\b", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex WeaponText = new(
+        @"\bwith (?<w>[^(.,!]+?)(?= \(| for |[.,!]|$)", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex CastVerb = new(
         @"\bcasts (?<spell>[A-Za-z' \-]+?)(?=[!.,:(]|$| but\b| on\b| at\b)", System.Text.RegularExpressions.RegexOptions.Compiled);
     private static readonly System.Text.RegularExpressions.Regex DamageText = new(
@@ -604,18 +680,23 @@ public sealed class EldoriaForm : Form
             if (from == null || to == null)
                 continue;
             var damage = DamageText.Match(message);
+            var weapon = WeaponText.Match(message);
             seconds += 1.2;
             steps.Add(new
             {
                 t = verb.Groups["verb"].Value == "hits" ? "hit" : "miss",
                 fs = from.Value.side, fi = from.Value.index,
                 ts = to.Value.side, ti = to.Value.index,
-                dmg = damage.Success ? int.Parse(damage.Groups["dmg"].Value) : 0
+                dmg = damage.Success ? int.Parse(damage.Groups["dmg"].Value) : 0,
+                weapon = weapon.Success ? weapon.Groups["w"].Value.Trim() : ""
             });
         }
 
         if (steps.Count == 0)
+        {
+            SendStatus();
             return;
+        }
 
         _roundDone = false;
         _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
@@ -632,6 +713,9 @@ public sealed class EldoriaForm : Form
             System.Windows.Forms.Application.DoEvents();
             System.Threading.Thread.Sleep(15);
         }
+
+        // Spells and attacks change HP, AC and statuses (Invisible, Asleep...): update the party table now.
+        SendStatus();
     }
 
     private readonly CharacterSavingThrowService _saves = new();
@@ -644,6 +728,13 @@ public sealed class EldoriaForm : Form
             var alive = _members.Where(m => !IsDown(m)).ToList();
             if (alive.Count == 0) { Resume(); return; }
             var mult = Math.Max(1, level);
+
+            // Trap messages go to both the page log and the combat log panel.
+            void Log(string text)
+            {
+                this.Log(text);
+                Post(new { type = "combatlog", title = "Trap", text });
+            }
 
             void Fx(string fxKind, IEnumerable<Character> who)
             {
@@ -659,8 +750,22 @@ public sealed class EldoriaForm : Form
                 var roll = _random.Next(1, 21);
                 var ok = roll >= target;
                 Log($"  {c.Name} saves vs {label}: d20={roll} (needs {target}) - {(ok ? "saved" : "failed")}.");
+                RuleApplicationInfo.Publish("AD&D", "Trap", $"{c.Name} saves vs {label}", $"Needs {target} or more on 1d20.",
+                    "1", "20", roll.ToString(), ok ? "Saved." : "Failed.");
                 return ok;
             }
+
+            // Rolls n dice of the given sides plus a bonus and shows the roll in the rule and dice info.
+            int Dmg(string trapName, int n, int sides, int bonus = 0)
+            {
+                var total = bonus;
+                for (var i = 0; i < n; i++) total += _random.Next(1, sides + 1);
+                RuleApplicationInfo.Publish("AD&D", "Trap", $"{trapName}: damage", $"{n}d{sides}" + (bonus > 0 ? $"+{bonus} (+1 per dungeon level above 1)" : ""),
+                    n.ToString(), bonus > 0 ? $"{sides}+{bonus}" : sides.ToString(), total.ToString(), $"{total} damage.");
+                return total;
+            }
+
+            RuleApplicationInfo.Publish("AD&D", "Trap", "Trap sprung", "The party walks into a trap.", "", "", "", $"{kind} trap (dungeon level {mult}).");
 
             void Hurt(Character c, int damage)
             {
@@ -679,7 +784,8 @@ public sealed class EldoriaForm : Form
                 {
                     var victim = alive[_random.Next(alive.Count)];
                     Log($"[Trap] The floor gives way! {victim.Name} falls into a pit.");
-                                        Fx("pit", new[] { victim });                    Hurt(victim, _random.Next(1, 7) + (mult - 1));
+                    Fx("pit", new[] { victim });
+                    Hurt(victim, Dmg("Pit", 1, 6, mult - 1));
                     break;
                 }
                 case "spikes":
@@ -687,13 +793,13 @@ public sealed class EldoriaForm : Form
                     var victim = alive[_random.Next(alive.Count)];
                     Log($"[Trap] The floor gives way! {victim.Name} falls into a pit lined with spikes.");
                     Fx("spikes", new[] { victim });
-                    Hurt(victim, _random.Next(1, 7) + _random.Next(1, 7) + (mult - 1));
+                    Hurt(victim, Dmg("Spiked pit", 2, 6, mult - 1));
                     break;
                 }
                 case "block":
                 {
                     var victim = alive[_random.Next(alive.Count)];
-                    var dmg = _random.Next(1, 7) + _random.Next(1, 7) + (mult - 1);
+                    var dmg = Dmg("Falling block", 2, 6, mult - 1);
                     Log($"[Trap] A huge stone block drops from the ceiling onto {victim.Name}! ({dmg} damage, half on a save)");
                     Fx("block", new[] { victim });
                     Hurt(victim, Saves(victim, SaveThrowType.BreathWeapon, "dodging") ? Math.Max(1, dmg / 2) : dmg);
@@ -704,17 +810,18 @@ public sealed class EldoriaForm : Form
                     var victim = alive[_random.Next(alive.Count)];
                     Fx("dart", new[] { victim });
                     Log($"[Trap] A hidden dart shoots from the wall and hits {victim.Name}.");
-                    Hurt(victim, _random.Next(1, 4));
+                    Hurt(victim, Dmg("Poison dart", 1, 3));
                     if (!IsDown(victim) && !Saves(victim, SaveThrowType.ParalyzationPoisonDeath, "poison"))
                     {
                         victim.AddStatus(CharacterStatus.Poisoned);
                         Log($"  {victim.Name} is poisoned.");
+                        RuleApplicationInfo.Publish("Poison dart: effect, " + victim.Name + " is poisoned.");
                     }
                     break;
                 }
                 case "fire":
                 {
-                    var dmg = _random.Next(1, 7) + mult;
+                    var dmg = Dmg("Jet of flame", 1, 6, mult);
                     Log($"[Trap] A jet of flame roars across the corridor! ({dmg} damage, half on a save)");
                                         Fx("flame", alive);
                     foreach (var c in alive)
@@ -729,6 +836,7 @@ public sealed class EldoriaForm : Form
                         if (Saves(c, SaveThrowType.ParalyzationPoisonDeath, "poison")) continue;
                         c.AddStatus(CharacterStatus.Poisoned);
                         Log($"  {c.Name} is poisoned.");
+                        RuleApplicationInfo.Publish("Poison gas: effect, " + c.Name + " is poisoned.");
                     }
                     break;
                 }
@@ -757,6 +865,37 @@ public sealed class EldoriaForm : Form
     private void Resume() =>
         _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "resume" }));
 
+    private static readonly Dictionary<string, string?> ArtCache = new();
+
+    // The encounter dialog's picture of each monster as a PNG data URL; Eldoria stands it up for monsters without a 3D model.
+    private static Dictionary<string, string> ArtFor(IEnumerable<string> names, int? level)
+    {
+        var result = new Dictionary<string, string>();
+        foreach (var name in names.Distinct())
+        {
+            var key = $"{level}|{name}";
+            if (!ArtCache.TryGetValue(key, out var url))
+            {
+                try
+                {
+                    using var image = EncounterForm.TryLoadMonsterImage(name, level, false);
+                    if (image != null)
+                    {
+                        var scale = Math.Min(1.0, 512.0 / Math.Max(image.Width, image.Height));
+                        using var small = new System.Drawing.Bitmap(image, Math.Max(1, (int)(image.Width * scale)), Math.Max(1, (int)(image.Height * scale)));
+                        using var ms = new MemoryStream();
+                        small.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                        url = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+                    }
+                }
+                catch { url = null; }
+                ArtCache[key] = url;
+            }
+            if (url != null) result[name] = url;
+        }
+        return result;
+    }
+
     private async void HandleEncounterCheck(string terrain, int dungeonLevel = 0, bool lair = false)
     {
         try
@@ -780,6 +919,7 @@ public sealed class EldoriaForm : Form
             var dungeonCount = 0;
             if (dungeon)
             {
+                _characterGroups = null;
                 var rolled = RollDungeonMonster(dungeonLevel, monsters);
                 if (rolled != null)
                 {
@@ -818,9 +958,15 @@ public sealed class EldoriaForm : Form
             var max = Math.Max(min, found.NumberOfAppearancesMax);
             // Outdoor groups never exceed 9: a larger range is rolled as 1-9 instead.
             var count = dungeon ? Math.Max(1, dungeonCount) : max > 9 ? _random.Next(1, 10) : _random.Next(min, max + 1);
+            var charGroups = dungeon ? _characterGroups : null;
             Log($"  {count} x {found.Name} (group size {min}-{max}).");
 
-            _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "monsters", name = found.Name, count }));
+            _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "monsters", name = found.Name, count,
+                art = ArtFor(charGroups?.Select(g => g.Name) ?? new[] { found.Name }, dungeon ? dungeonLevel : null),
+                groups = charGroups?.Select(g => new { name = g.Name, count = g.Count }).ToList()
+            }));
             await System.Threading.Tasks.Task.Delay(2000);
 
             var party = _members.Where(m => !m.HasStatus(CharacterStatus.Dead) && !m.HasStatus(CharacterStatus.Ashes)).ToList();
@@ -862,7 +1008,7 @@ public sealed class EldoriaForm : Form
                     seconds
                 });
             };
-            Action<string, int> onAppeared = (name, n) => Post(new { type = "monsters", name, count = n });
+            Action<string, int> onAppeared = (name, n) => Post(new { type = "monsters", name, count = n, art = ArtFor(new[] { name }, dungeon ? dungeonLevel : null) });
             _combat.MonstersAppeared += onAppeared;
             _combat.ChestPresenceChanged += onChest;
             _combat.ChestLoot += onLoot;
@@ -871,7 +1017,9 @@ public sealed class EldoriaForm : Form
             BeginEncounterView();
             try
             {
-                outcome = _combat.StartEncounter(this, found.Name, count, party, _characterRepository, dungeon ? dungeonLevel : null);
+                outcome = charGroups != null
+                    ? _combat.StartEncounterWithGroupCounts(this, charGroups, party, _characterRepository, dungeonLevel)
+                    : _combat.StartEncounter(this, found.Name, count, party, _characterRepository, dungeon ? dungeonLevel : null);
             }
             finally
             {
@@ -932,19 +1080,58 @@ public sealed class EldoriaForm : Form
     }
 
     private const int DungeonCheckChance = 12;
-    private static readonly string[] HumanFoes = { "Bandit", "Berserker", "Brigand" };
+
+    // Set when the last dungeon roll was a party of characters of mixed classes (class name and count per group).
+    private List<(string Name, int Count)>? _characterGroups;
+
+    // Same class table as the maze: 1d100 per character, preferring at least two different classes.
+    private List<(string Name, int Count)> RollCharacterGroups(IReadOnlyList<Monster> adnd, int dungeonLevel, int size)
+    {
+        var level = Math.Max(1, dungeonLevel);
+        string? Pick()
+        {
+            var roll = _random.Next(1, 101);
+            var cls = roll <= 17 ? "Cleric" : roll <= 20 ? "Druid" : roll <= 60 ? "Fighter" : roll <= 62 ? "Paladin" : roll <= 65 ? "Ranger"
+                : roll <= 86 ? "Magic-User" : roll <= 88 ? "Illusionist" : roll <= 98 ? "Thief" : roll == 99 ? "Assassin" : _random.Next(2) == 0 ? "Monk" : "Bard";
+            var names = new List<string> { $"Lvl {level} {cls}", $"Lvl {level} {cls.Replace("-", " ")}" };
+            if (cls == "Magic-User") names.Add($"Lvl {level} Mage");
+            if (cls == "Cleric") names.Add($"Lvl {level} Priest");
+            return names.Select(n => adnd.FirstOrDefault(m => m.Name.Equals(n, StringComparison.OrdinalIgnoreCase))?.Name).FirstOrDefault(n => n != null);
+        }
+
+        List<string> best = new();
+        for (var reroll = 0; reroll < 100; reroll++)
+        {
+            var set = new List<string>();
+            for (var i = 0; i < size; i++)
+            {
+                string? name = null;
+                for (var a = 0; a < 40 && name == null; a++) name = Pick();
+                if (name == null) return new();
+                set.Add(name);
+            }
+
+            if (best.Count == 0) best = set;
+            if (size < 2 || set.Distinct(StringComparer.OrdinalIgnoreCase).Count() >= 2) { best = set; break; }
+        }
+
+        return best.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.Count())).ToList();
+    }
 
     // Level-1 maze flow: 1d20 on MonsterEncounter.json gives the monster level, 1d100 on MonsterLevels.json the creature and count.
     private (Monster Monster, int Count)? RollDungeonMonster(int dungeonLevel, IReadOnlyList<Monster> monsters)
     {
         var encounterPath = Path.Combine("Data", "Encounters", "MonsterEncounter.json");
         var levelsPath = Path.Combine("Data", "Encounters", "MonsterLevels.json");
+        if (!File.Exists(encounterPath)) encounterPath = Path.Combine(AppContext.BaseDirectory, encounterPath);
+        if (!File.Exists(levelsPath)) levelsPath = Path.Combine(AppContext.BaseDirectory, levelsPath);
         if (!File.Exists(encounterPath) || !File.Exists(levelsPath))
         {
             Log("  Dungeon encounter tables not found.");
             return null;
         }
 
+        _characterGroups = null;
         using var encounterDoc = JsonDocument.Parse(File.ReadAllText(encounterPath));
         using var levelsDoc = JsonDocument.Parse(File.ReadAllText(levelsPath));
         var adnd = monsters.Where(m => m.Source == Sources.Adnd).ToList();
@@ -960,7 +1147,12 @@ public sealed class EldoriaForm : Form
                 {
                     var parts = (row.GetProperty("roll").GetString() ?? "").Split('-');
                     if (!int.TryParse(parts[0], out var lo) || !int.TryParse(parts[^1], out var hi)) continue;
-                    if (lvlRoll >= lo && lvlRoll <= hi) { monsterLevel = row.GetProperty("monsterLevel").GetInt32(); break; }
+                    if (lvlRoll >= lo && lvlRoll <= hi)
+                    {
+                        monsterLevel = row.GetProperty("monsterLevel").GetInt32();
+                        RuleApplicationInfo.Publish("DMG", "174", $"Roll monster level for dungeon level {dungeonLevel}", "", "1", "20", lvlRoll.ToString(), $"Monster level {monsterLevel}.");
+                        break;
+                    }
                 }
             }
 
@@ -975,28 +1167,142 @@ public sealed class EldoriaForm : Form
                     || roll < mn.GetInt32() || roll > mx.GetInt32()) continue;
 
                 var creature = (e.GetProperty("Creature").GetString() ?? "").Trim();
-                if (creature.Equals("Human", StringComparison.OrdinalIgnoreCase)) creature = HumanFoes[_random.Next(HumanFoes.Length)];
-                var found = MazeForm.FindMonsterByName(adnd, creature);
-                var comma = creature.IndexOf(',');
-                if (found == null && comma > 0)
-                    found = MazeForm.FindMonsterByName(adnd, creature[(comma + 1)..].Trim() + " " + creature[..comma].Trim());
+                var tableCreature = creature;
+                Monster? found;
+                if (creature.Equals("Human", StringComparison.OrdinalIgnoreCase) || creature.Equals("Humans", StringComparison.OrdinalIgnoreCase)
+                    || creature.StartsWith("Character", StringComparison.OrdinalIgnoreCase))
+                {
+                    // DMG: Humans are 01-25 Bandit, 26-30 Berserker, 31-45 Brigand, 46-100 a class-based character party.
+                    var humanRoll = creature.StartsWith("Character", StringComparison.OrdinalIgnoreCase) ? 100 : _random.Next(1, 101);
+                    creature = humanRoll <= 25 ? "Bandit" : humanRoll <= 30 ? "Berserker" : humanRoll <= 45 ? "Brigand" : "Character";
+                    RuleApplicationInfo.Publish("DMG", "175", "Resolve Humans encounter",
+                        "If Humans are encountered, roll 1d100: 01-25 Bandit, 26-30 Berserker, 31-45 Brigand, 46-100 Character.",
+                        "1", "100", humanRoll.ToString(), $"Selected {creature}.");
+                    if (creature == "Character")
+                    {
+                        var cMinC = e.TryGetProperty("CountMin", out var ca) && ca.ValueKind == JsonValueKind.Number ? ca.GetInt32() : 2;
+                        var cMaxC = e.TryGetProperty("CountMax", out var cb) && cb.ValueKind == JsonValueKind.Number ? cb.GetInt32() : cMinC;
+                        var partySize = _random.Next(Math.Max(1, cMinC), Math.Max(cMinC, cMaxC) + 1);
+                        var groups = RollCharacterGroups(adnd, dungeonLevel, partySize);
+                        if (groups.Count > 0)
+                        {
+                            _characterGroups = groups;
+                            found = MazeForm.FindMonsterByName(adnd, groups[0].Name);
+                            var summary = string.Join(", ", groups.Select(g => $"{g.Name} x{g.Count}"));
+                            RuleApplicationInfo.Publish("DMG", "175", "Resolve Humans encounter", "A party of characters of mixed classes.", "1", "100",
+                                humanRoll.ToString(), $"Selected Character: {summary}.");
+                            Log($"  Roll {attempt}: monster level {monsterLevel}, d100={roll} = Character party: {summary}.");
+                            return (found!, groups.Sum(g => g.Count));
+                        }
+                        found = MazeForm.FindMonsterByName(adnd, $"Lvl {dungeonLevel} Fighter");
+                        creature = found?.Name ?? creature;
+                    }
+                    else found = MazeForm.FindMonsterByName(adnd, creature);
+                }
+                else
+                {
+                    found = MazeForm.FindMonsterByName(adnd, creature);
+                    var comma = creature.IndexOf(',');
+                    if (found == null && comma > 0)
+                        found = MazeForm.FindMonsterByName(adnd, creature[(comma + 1)..].Trim() + " " + creature[..comma].Trim());
+                }
                 Log($"  Roll {attempt}: monster level {monsterLevel}, d100={roll} = {creature}" + (found == null ? " - not available, reroll." : $" -> {found.Name}."));
                 if (found == null) break;
 
                 var cMin = e.TryGetProperty("CountMin", out var a) && a.ValueKind == JsonValueKind.Number ? a.GetInt32() : 1;
                 var cMax = e.TryGetProperty("CountMax", out var b) && b.ValueKind == JsonValueKind.Number ? b.GetInt32() : cMin;
-                return (found, _random.Next(Math.Max(1, cMin), Math.Max(cMin, cMax) + 1));
+                var count = _random.Next(Math.Max(1, cMin), Math.Max(cMin, cMax) + 1);
+                var page = MazeForm.GetDMGpageForMonsterEncounterTable(monsterLevel);
+                RuleApplicationInfo.Publish("DMG", page, $"Encounter table level {monsterLevel})", "", "1", "100", roll.ToString(), tableCreature);
+                var dice = DiceFormulas.GetDiceFormula(Math.Max(1, cMin), Math.Max(cMin, cMax));
+                var sides = (dice?.DiceSides ?? 1).ToString();
+                var extra = dice?.Extra ?? (Math.Max(1, cMin) - 1);
+                if (extra > 0) sides += "+" + extra;
+                RuleApplicationInfo.Publish("DMG", page, $"Number of '{found.Name}s'", "", (dice?.DiceCount ?? count).ToString(), sides, count.ToString(), $"{count} {found.Name}s");
+                return (found, count);
             }
         }
 
         return null;
     }
 
+    // User settings sent by the page: the combat/reward texts can be separate dialogs, a log panel in Eldoria, both or neither.
+    private bool _combatDialogs = true;
+    private bool _combatLogPanel;
+
     private CombatCoordinator CreateCombat()
     {
         var combat = new CombatCoordinator();
         combat.RoundNarrated += OnRoundNarrated;
+        combat.CombatTextFilter = (title, text) =>
+        {
+            if (_combatLogPanel) Post(new { type = "combatlog", title, text });
+            return _combatDialogs;
+        };
         return combat;
+    }
+
+    private void HandleCharacterMessage(JsonElement msg)
+    {
+        var who = msg.TryGetProperty("who", out var w) && w.ValueKind == JsonValueKind.Number ? w.GetInt32() : -1;
+        if (who < 0 || who >= _members.Count) return;
+        var c = _members[who];
+        string? note = null;
+        var buffs = new List<EldoriaCharacterSheet.ActiveBuff>();
+        var allBuffs = new List<(string Name, string Kind, int Undo)>();
+        if (msg.TryGetProperty("buffs", out var bs) && bs.ValueKind == JsonValueKind.Array)
+            foreach (var b in bs.EnumerateArray())
+            {
+                var buffName = b.TryGetProperty("name", out var bn) ? bn.GetString() ?? "" : "";
+                var undo = b.TryGetProperty("restoreAc", out var ra) && ra.ValueKind == JsonValueKind.Number ? ra.GetInt32() : 10;
+                allBuffs.Add((buffName, b.GetProperty("kind").GetString() ?? "", undo));
+                if (!string.Equals(buffName, c.Name, StringComparison.OrdinalIgnoreCase)) continue;
+                buffs.Add(new EldoriaCharacterSheet.ActiveBuff(
+                    b.GetProperty("kind").GetString() ?? "", b.GetProperty("label").GetString() ?? "",
+                    b.GetProperty("left").GetDouble(), undo));
+            }
+
+        if (msg.GetProperty("type").GetString() == "charAction")
+        {
+            string Str(string key) => msg.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            var index = msg.TryGetProperty("index", out var ix) && ix.ValueKind == JsonValueKind.Number ? ix.GetInt32() : -1;
+            var twoHanded = msg.TryGetProperty("twoHanded", out var th) && th.ValueKind == JsonValueKind.True;
+            switch (Str("action"))
+            {
+                case "equip": note = _sheet.Equip(c, index, Str("slot"), twoHanded); break;
+                case "unequip": note = _sheet.Unequip(c, Str("slot")); break;
+                case "cast":
+                    note = _sheet.Cast(c, _members, Str("spell"), Str("target"), allBuffs);
+                    foreach (var buff in _sheet.LastBuffs)
+                    {
+                        Post(new { type = "buff", name = buff.Name, kind = buff.Kind, label = buff.Label, seconds = buff.Seconds, restoreAc = buff.RestoreAc });
+                        if (string.Equals(buff.Name, c.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var old = buffs.FirstOrDefault(b => b.Kind == buff.Kind);
+                            buffs.RemoveAll(b => b.Kind == buff.Kind);
+                            buffs.Add(new EldoriaCharacterSheet.ActiveBuff(buff.Kind, buff.Label, buff.Seconds,
+                                buff.Kind == "shield" ? old?.RestoreAc ?? buff.RestoreAc : buff.RestoreAc));
+                        }
+                    }
+                    break;
+            }
+            SendStatus();
+        }
+
+        Post(new
+        {
+            type = "charsheet", who, sheet = _sheet.Build(c, buffs), note,
+            party = _members.Select(m => new { name = m.Name, hp = m.CurrentHitPoints, maxHp = m.MaxHitPoints }).ToList()
+        });
+    }
+
+    // A camp spell ran out (the page counts the time down): end its effect and refresh the party table (AC).
+    private void HandleBuffEnd(string name, string kind, int restoreAc)
+    {
+        var c = _members.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (c == null) return;
+        _sheet.ExpireBuff(c, kind, restoreAc);
+        SendStatus();
     }
 
     private static bool IsDown(Character m) =>
@@ -1008,6 +1314,7 @@ public sealed class EldoriaForm : Form
             type = "status",
             dead = _members.Select(IsDown).ToList(),
             poisoned = _members.Select(m => !IsDown(m) && m.HasStatus(CharacterStatus.Poisoned)).ToList(),
+            invisible = _members.Select(m => !IsDown(m) && m.HasStatus(CharacterStatus.Invisible)).ToList(),
             rows = PartyRows()
         }));
 
@@ -1077,7 +1384,8 @@ public sealed class EldoriaForm : Form
                 shield = offHand?.Type == ItemType.Shield ? offHand.Name : null,
                 body = Worn(EquipmentSlot.Body),
                 head = Worn(EquipmentSlot.Head),
-                back = Worn(EquipmentSlot.Back)
+                back = Worn(EquipmentSlot.Back),
+                range = Worn(EquipmentSlot.Range)
             }
         };
     }
@@ -1091,6 +1399,8 @@ public sealed class EldoriaForm : Form
             seed = _seed,
             minimap = GameRulesProvider.Current.AdndMinimap,
             timeScale = GameRulesProvider.Current.EldoriaTimeScale,
+            ruleInfo = GameRulesProvider.Current.ShowDiceRollAndRuleApplicationInfo,
+            oldStyleUi = GameRulesProvider.Current.UIOldStyle,
             start = _startAt is { } s ? new { x = s.X, z = s.Y, heading = _startHeading } : null,
             ignore = _ignorePlace,
             flySeconds = _partyRepository.Load().FlySecondsRemaining,

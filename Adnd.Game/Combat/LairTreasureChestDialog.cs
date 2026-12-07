@@ -31,7 +31,7 @@ internal sealed class LairTreasureChestDialog : Form
 
     public LairChestChoice Choice { get; private set; } = LairChestChoice.Back;
 
-    public LairTreasureChestDialog(Action<ViewerPrompt?>? publish)
+    public LairTreasureChestDialog(Action<ViewerPrompt?>? publish, bool modern = false)
     {
         _publish = publish;
 
@@ -97,6 +97,11 @@ internal sealed class LairTreasureChestDialog : Form
         {
             BuildWizardryLayout(picture.Image);
         }
+        else if (modern)
+        {
+            BuildModernLayout(picture.Image);
+            picture.Dispose();
+        }
         else
         {
             frame.Controls.Add(title);
@@ -107,6 +112,84 @@ internal sealed class LairTreasureChestDialog : Form
 
         KeyDown += (_, e) => HandleChoiceKey(e.KeyCode);
         DialogDrag.Enable(this);
+    }
+
+    // Eldoria look: a dark card with the chest picture on top and one button per choice.
+    private void BuildModernLayout(Image? chest)
+    {
+        var bg = Color.FromArgb(24, 26, 34);
+        var panelColor = Color.FromArgb(36, 39, 50);
+        var accent = Color.FromArgb(232, 182, 72);
+        BackColor = bg;
+        ForeColor = Color.White;
+        ClientSize = new Size(560, 520);
+
+        var card = new Panel { Left = 12, Top = 12, Width = ClientSize.Width - 24, Height = ClientSize.Height - 24, BackColor = panelColor };
+        card.Paint += (_, e) =>
+        {
+            using var pen = new Pen(accent, 2);
+            e.Graphics.DrawRectangle(pen, 1, 1, card.Width - 3, card.Height - 3);
+        };
+
+        card.Controls.Add(new Label
+        {
+            Left = 0,
+            Top = 14,
+            Width = card.Width,
+            Height = 38,
+            Text = "Treasure Chest",
+            TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = panelColor,
+            ForeColor = accent,
+            Font = new Font("Segoe UI Semibold", 20f)
+        });
+
+        card.Controls.Add(new PictureBox
+        {
+            Left = 40,
+            Top = 60,
+            Width = card.Width - 80,
+            Height = 200,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = panelColor,
+            Image = chest
+        });
+
+        var choices = new (string Label, string Key, LairChestChoice Choice, Color Color)[]
+        {
+            ("Open", "O", LairChestChoice.Open, Color.FromArgb(46, 125, 80)),
+            ("Cast Find Traps", "C", LairChestChoice.CastFindTraps, Color.FromArgb(52, 96, 150)),
+            ("Inspect", "I", LairChestChoice.Inspect, Color.FromArgb(52, 96, 150)),
+            ("Leave alone", "L", LairChestChoice.LeaveAlone, Color.FromArgb(140, 60, 60)),
+            ("Back", "B", LairChestChoice.Back, Color.FromArgb(70, 74, 90)),
+        };
+
+        const int gap = 10;
+        var buttonWidth = (card.Width - 2 * 24 - gap) / 2;
+        for (var i = 0; i < choices.Length; i++)
+        {
+            var c = choices[i];
+            var wide = i == choices.Length - 1;
+            var button = new Button
+            {
+                Left = 24 + (wide ? 0 : i % 2 * (buttonWidth + gap)),
+                Top = 276 + i / 2 * 56,
+                Width = wide ? card.Width - 48 : buttonWidth,
+                Height = 46,
+                Text = $"{c.Label}   [{c.Key}]",
+                FlatStyle = FlatStyle.Flat,
+                BackColor = c.Color,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI Semibold", 12f),
+                TabStop = false,
+                Cursor = Cursors.Hand
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.Click += (_, _) => CloseWith(c.Choice);
+            card.Controls.Add(button);
+        }
+
+        Controls.Add(card);
     }
 
     // Proving Grounds look: options in a frame on top, the corridor below with a small chest where a monster would stand.

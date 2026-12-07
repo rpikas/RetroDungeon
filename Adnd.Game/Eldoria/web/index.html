@@ -9,11 +9,31 @@
   #hud { position: absolute; left: 12px; top: 12px; padding: 8px 12px; background: rgba(20, 14, 6, 0.65);
          border: 1px solid #8a7340; border-radius: 4px; font-size: 14px; line-height: 1.5; min-width: 220px; }
   #hud h1 { margin: 0 0 4px; font-size: 18px; letter-spacing: 2px; color: #e8cf86; }
+  #buffs { margin-top: 4px; font-size: 12px; }
+  #buffs .buff { padding: 1px 6px; margin-top: 2px; border-left: 3px solid #8ac8ff; background: rgba(60, 90, 130, 0.35); }
+  #buffs .buff b { color: #ffe38a; font-variant-numeric: tabular-nums; }
+  #buffs .buff-protevil { border-left-color: #ffe38a; }
+  #buffs .buff-rescold { border-left-color: #bfefff; }
   .ptable { border-collapse: collapse; font-size: 13px; line-height: 1.35; }
   .ptable th { text-align: left; color: #e8cf86; font-weight: normal; border-bottom: 1px solid #8a7340; padding: 0 8px 1px 0; }
   .ptable td { padding: 0 8px 0 0; white-space: nowrap; }
   #log { position: absolute; left: 12px; bottom: 12px; width: 420px; max-height: 40%; overflow-y: auto; padding: 6px 10px;
          background: rgba(20, 14, 6, 0.7); border: 1px solid #8a7340; border-radius: 4px; font: 12px/1.4 Consolas, monospace; }
+  #combatLog { display: none; position: absolute; right: 12px; top: 54px; width: 420px; height: 300px; min-width: 220px; min-height: 90px;
+               max-width: 95vw; max-height: 95vh; resize: both; overflow: hidden; flex-direction: column; z-index: 9;
+               background: rgba(20, 14, 6, 0.8); border: 1px solid #8a7340; border-radius: 4px; font: 12px/1.4 Consolas, monospace; }
+  #combatLog .chead { padding: 4px 10px; color: #e3c874; border-bottom: 1px solid #8a7340; display: flex; justify-content: space-between; align-items: center; cursor: move; user-select: none; }
+  #combatLog.collapsed { height: auto !important; min-height: 0; resize: none; }
+  #combatLog.collapsed #combatLogBody { display: none; }
+  #combatLog.collapsed .chead { border-bottom: none; }
+  #combatLogBody { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 10px; white-space: pre-wrap; }
+  #combatLog .chead button { padding: 0 8px; cursor: pointer; background: #3a2c12; color: #f0e6c8; border: 1px solid #8a7340; border-radius: 3px; font: inherit; }
+  #combatLogBody { overflow-y: auto; padding: 6px 10px; white-space: pre-wrap; }
+  #combatLogBody div[title] { text-decoration: underline dotted #8a7340; }
+  #combatLogBody .spell { color: #e3c874; text-decoration: underline dotted #e3c874; cursor: help; }
+  #spellTip { display: none; position: fixed; z-index: 50; max-width: 620px; max-height: 80vh; overflow: hidden; padding: 6px; background: #1c1608; color: #f0e6c8; border: 1px solid #8a7340; border-radius: 4px; white-space: pre-wrap; pointer-events: none; }
+  #spellTip img { display: block; max-width: 600px; background: #fff; margin-bottom: 4px; }
+  #combatLogBody .ctitle { color: #e3c874; margin-top: 6px; }
   #help { position: absolute; right: 12px; bottom: 12px; padding: 6px 10px; background: rgba(20, 14, 6, 0.55);
           border: 1px solid #8a7340; border-radius: 4px; font-size: 12px; }
   #help.withMap { right: 352px; }
@@ -36,6 +56,69 @@
   #fxbar button { background: #3a2c12; color: #f0e6c8; border: 1px solid #8a7340; border-radius: 3px; padding: 3px 10px; cursor: pointer; font: inherit; }
   #fxbar button:hover { background: #55411a; }
   #fxbar.idle { opacity: 0.55; }
+  #settingsBtn { position: absolute; right: 12px; top: 12px; z-index: 12; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 18px;
+                 background: rgba(20, 14, 6, 0.8); color: #f0e6c8; border: 1px solid #8a7340; }
+  #settingsBtn:hover { background: #55411a; }
+  #settingsPanel { display: none; position: absolute; right: 12px; top: 54px; z-index: 12; min-width: 220px; padding: 12px 16px; border-radius: 8px;
+                   background: rgba(20, 14, 6, 0.92); border: 1px solid #8a7340; color: #f0e6c8; font: 14px Georgia, serif; }
+  #settingsPanel h3 { margin: 0 0 8px; font-size: 15px; color: #e3c874; }
+  #settingsPanel label { display: block; margin: 5px 0; cursor: pointer; }
+  #settingsPanel .sub { margin: 8px 0 2px; color: #b8a878; font-size: 12px; }
+  #settingsPanel button { margin-top: 8px; padding: 3px 12px; cursor: pointer; background: #3a2c12; color: #f0e6c8; border: 1px solid #8a7340; border-radius: 3px; font: inherit; }
+  #chr { display: none; position: fixed; inset: 0; z-index: 32; align-items: center; justify-content: center;
+          background: radial-gradient(ellipse at center, rgba(10, 8, 16, 0.4), rgba(4, 3, 8, 0.8)); backdrop-filter: blur(2px);
+          font-family: 'Segoe UI', system-ui, sans-serif; color: #ece4d0; }
+  #chr .card { width: min(940px, 96vw); height: min(640px, 92vh); min-width: 520px; min-height: 360px; max-width: 98vw; max-height: 98vh; resize: both; overflow: hidden;
+          display: flex; flex-direction: column; padding: 18px 24px 12px; border-radius: 14px;
+          background: linear-gradient(160deg, #241c2c 0%, #17131d 55%, #1d1612 100%); border: 1px solid #6a5530;
+          box-shadow: 0 0 0 1px #0008, 0 18px 60px #000c, inset 0 0 40px #0006, 0 0 0 4px #17131d, 0 0 0 5px #8a7340; }
+  #chr .head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 1px solid #5a4a2c; }
+  #chr .portrait { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font: 700 26px Georgia, serif; color: #fff;
+          background: radial-gradient(circle at 35% 30%, hsl(var(--h) 55% 55%), hsl(var(--h) 55% 25%)); border: 2px solid #e8c66a; }
+  #chr .who { flex: 1; min-width: 0; }
+  #chr .title { font: 700 24px/1 Georgia, 'Palatino Linotype', serif; letter-spacing: 4px; text-transform: uppercase; color: #e8c66a; }
+  #chr .sub { margin: 4px 0 7px; font-size: 12.5px; letter-spacing: 1px; color: #a89a7c; }
+  #chr .hp { position: relative; height: 15px; border-radius: 7px; background: #0007; overflow: hidden; border: 1px solid #ffffff18; max-width: 420px; }
+  #chr .hpfill { height: 100%; }
+  #chr .hp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+  #chr button { padding: 5px 11px; border-radius: 7px; cursor: pointer; font: 600 12.5px 'Segoe UI', sans-serif; color: #ece4d0;
+          background: #ffffff10; border: 1px solid #ffffff26; }
+  #chr button:hover:not(:disabled) { background: #ffffff22; }
+  #chr button:disabled { opacity: .4; cursor: default; }
+  #chr button.x { font-size: 22px; line-height: 1; padding: 2px 10px; }
+  #chr .tabs { display: flex; gap: 6px; margin: 12px 0 8px; }
+  #chr .tabs button { padding: 7px 18px; font-size: 13.5px; letter-spacing: 1px; }
+  #chr .tabs button.on { background: linear-gradient(#b8892f, #8a621c); border-color: #e8c66a; color: #fff6dc; }
+  #chr .note { min-height: 18px; margin-bottom: 6px; padding: 5px 10px; border-radius: 6px; background: #e8c66a1a; border: 1px solid #e8c66a44; font-size: 12.5px; color: #f2e2b0; }
+  #chr .body { flex: 1; overflow-y: auto; padding-right: 6px; }
+  #chr .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  #chr h4 { margin: 12px 0 8px; font: 600 14px Georgia, serif; letter-spacing: 2px; text-transform: uppercase; color: #e8c66a; border-bottom: 1px solid #5a4a2c; padding-bottom: 3px; }
+  #chr .abil { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  #chr .abil div { text-align: center; padding: 6px 2px; border-radius: 8px; background: #0004; border: 1px solid #ffffff14; }
+  #chr .abil b { display: block; font: 700 18px Georgia, serif; color: #fff2cf; }
+  #chr .abil span { font-size: 10.5px; color: #a89a7c; letter-spacing: 1px; }
+  #chr .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
+  #chr .kv span { color: #a89a7c; } #chr .kv b { text-align: right; color: #fff2cf; font-weight: 600; }
+  #chr .status em { display: inline-block; margin: 8px 6px 0 0; padding: 2px 9px; border-radius: 10px; background: #c0404055; color: #ffb0a0; font-style: normal; font-size: 12px; }
+  #chr .slot { display: flex; align-items: center; gap: 10px; padding: 5px 8px; margin-bottom: 4px; border-radius: 7px; background: #0003; border: 1px solid #ffffff12; font-size: 13px; }
+  #chr .slot.empty { opacity: .55; }
+  #chr .sn { flex: none; width: 82px; color: #a89a7c; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1px; }
+  #chr .si { flex: 1; min-width: 0; } #chr small { display: block; color: #a89a7c; font-size: 11px; }
+  #chr .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; margin-bottom: 4px; border-radius: 7px; background: #0003; border: 1px solid #ffffff12; }
+  #chr .item.restricted { opacity: .5; }
+  #chr .iname { font-size: 13px; } #chr .ibtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+  #chr .none { color: #a89a7c; font-style: italic; }
+  #chr .pips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  #chr .pip { padding: 2px 9px; border-radius: 10px; background: #5a4a8a44; border: 1px solid #8a7bc455; font-size: 12px; } #chr .pip b { color: #fff2cf; }
+  #chr .lvl { margin: 10px 0 4px; font: 600 12px Georgia, serif; letter-spacing: 2px; color: #b8a878; text-transform: uppercase; }
+  #chr .spell { padding: 4px 8px; margin-bottom: 3px; border-radius: 7px; background: #0003; border: 1px solid #ffffff10; }
+  #chr .spell.dim .sline a { opacity: .6; }
+  #chr .sline { display: flex; align-items: center; gap: 10px; } #chr .sline a { flex: 1; cursor: pointer; color: #e8dcc0; font-size: 13.5px; }
+  #chr .sline a:hover { color: #e8c66a; text-decoration: underline; } #chr .sline small { display: inline; }
+  #chr .sdesc { margin: 6px 2px 4px; font-size: 12.5px; line-height: 1.5; color: #c8bca0; }
+  #chr .target { position: sticky; bottom: 0; margin-top: 10px; padding: 8px 12px 12px; border-radius: 10px; background: #1d1612; border: 1px solid #e8c66a; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #chr .target h4 { flex: 1 0 100%; margin: 0 0 4px; }
+  #chr .foot { margin-top: 6px; text-align: right; font-size: 11px; color: #7f735c; }
   #camp { display: none; position: fixed; inset: 0; z-index: 30; align-items: center; justify-content: center;
           background: radial-gradient(ellipse at center, rgba(10, 8, 16, 0.55), rgba(4, 3, 8, 0.85)); backdrop-filter: blur(3px);
           font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -58,6 +141,9 @@
   #camp .mnum { display: inline-block; width: 16px; margin-right: 6px; color: #e8c66a; font-size: 12px; opacity: .8; }
   #camp .msub { font-size: 11.5px; color: #a89a7c; margin: 2px 0 6px; }
   #camp .msub em { color: #e07a6a; font-style: normal; }
+  #camp .hprow { display: flex; align-items: center; gap: 8px; }
+  #camp .hprow .hp { flex: 1; }
+  #camp .hplabel { color: #e8c66a; font-size: 12px; white-space: nowrap; }
   #camp .hp { position: relative; height: 14px; border-radius: 7px; background: #0007; overflow: hidden; border: 1px solid #ffffff18; }
   #camp .hpfill { height: 100%; transition: width .3s; }
   #camp .hp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10.5px; font-weight: 600; text-shadow: 0 1px 2px #000; }
@@ -90,8 +176,37 @@
 </style>
 </head>
 <body>
-  <div id="hud"><h1>ELDORIA</h1><div id="clock"></div><div id="party"></div><div id="pos"></div></div>
+  <div id="hud"><h1>ELDORIA</h1><div id="clock"></div><div id="party"></div><div id="buffs"></div><div id="pos"></div></div>
 <div id="log"></div>
+<div id="combatLog"><div class="chead"><span id="combatLogTitle">Combat log</span> <span><button id="combatLogClear" title="Clear the log">Clear</button> <button id="combatLogToggle" title="Collapse or expand the log">&#9650;</button></span></div><div id="combatLogBody"></div></div>
+<button id="settingsBtn" title="Settings">&#9881;</button>
+<div id="settingsPanel">
+  <h3>Settings</h3>
+  <div class="sub">Calendar</div>
+  <label><input type="checkbox" data-setting="showYear"> Show year</label>
+  <label><input type="checkbox" data-setting="showMonth"> Show month</label>
+  <label><input type="checkbox" data-setting="showDate"> Show date</label>
+  <div class="sub">Time</div>
+  <label title="How many game seconds pass per real second. Blank = the game default (EldoriaTimeScale).">Time speed <input type="number" id="timeScaleInput" min="1" max="5000" step="1" style="width:70px"> &times; <button id="timeScaleReset" style="margin:0 0 0 4px;padding:1px 6px">Default</button></label>
+  <div class="sub">Combat and rewards</div>
+  <label title="Show the combat rounds, results and rewards as separate dialogs."><input type="checkbox" data-setting="combatDialogs"> Show in separate dialogs</label>
+  <label title="Show the same combat and reward text in a log inside Eldoria."><input type="checkbox" data-setting="combatLog"> Show in Eldoria combat log</label>
+  <label title="Hover a spell name in the combat log to see it. Pictures exist only for spells that have a Player's Handbook image."> Spell tooltips
+    <select id="spellTipSelect">
+      <option value="none">None</option>
+      <option value="picture">Player's Handbook picture</option>
+      <option value="data">RetroDungeon implementation and spell data</option>
+      <option value="both">Picture and spell data</option>
+    </select></label>
+  <div class="sub">Diagnostics</div>
+  <label title="Show the AD&amp;D Rule and Dice Info window."><input type="checkbox" id="ruleInfoBox"> Show Rule and Dice Info</label>
+  <label title="Off: dialogs use the modern AD&amp;D look. On: the classic black-and-green look."><input type="checkbox" id="oldStyleBox"> Old-style UI</label>
+  <label title="Show the overland minimap and the dungeon map."><input type="checkbox" id="minimapBox"> Show minimap</label>
+  <div class="sub">Characters</div>
+  <label><input type="checkbox" data-setting="nameTags"> Show name tags</label>
+  <label><input type="checkbox" data-setting="wildlife"> Show decoration birds and animals</label>
+  <button id="settingsClose">Close</button>
+</div>
 <div id="fxbar" class="idle">Battle simulation
   <button id="fxSlow" title="Slower ( [ )">&#9664;&#9664; Slower</button>
   <span id="fxSpeed">1x</span>
@@ -100,10 +215,11 @@
   <button id="fxToggle" title="Show or hide the simulation ( V )">Show: on</button>
 </div>
 <div id="help">W/A/S/D move<br>Shift run<br>drag mouse to look<br>wheel zoom<br>C camp (rest, equip, reorder)<br>H mount/dismount horses<br>Fly spell: Space climb, X / Ctrl descend, W/A/S/D fly<br>M world map<br>Dragonfly roosts: step on one to fly (10 gp each)<br>Stables beside the roosts: horses 10 gp each<br>Underground: F search for secret doors<br>+/- or wheel over a map to zoom<br>Esc leave Eldoria</div>
+<div id="spellTip"></div>
 <script type="module" src="./panels.js"></script>
 <script type="module" src="./main.js"></script>
 <div id="flyBox"><div id="flyTitle"></div><div id="flyInfo"></div><div id="flyDest"></div><button id="flyNo">No thanks (N)</button></div>
 <div id="stableBox"><div id="stableTitle"></div><div id="stableInfo"></div><div id="stableList"></div><button id="stableNo">Leave (N)</button></div>
-<div id="enterPrompt"><div id="enterName"></div><button id="enterYes">Enter (Y)</button><button id="enterNo">Not now (N)</button></div>
+<div id="enterPrompt"><div id="enterName"></div><div id="enterLevels" style="display:none;max-width:340px;margin-top:10px"></div><button id="enterYes">Enter (Y)</button><button id="enterAlt" style="display:none"></button><button id="enterNo">Not now (N)</button></div>
 </body>
 </html>

@@ -290,6 +290,13 @@ function realize(T, head, ctx) {
       const geo = kind === 'hair' && url.includes('/hair_') ? trimFringeSheet(T, o.geometry) : o.geometry;
       const m = new T.Mesh(geo, o.material);
       if (url.includes('/hair_')) { m.scale.setScalar(1.03); m.position.y = -(top - 0.1) * 0.03; }
+      if (url.includes('/beard_') && (ctx.beardLength ?? 1) !== 1) {
+        // stretch the beard downwards from just below the mouth
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox, pivot = bb.max.y - (bb.max.y - bb.min.y) * 0.25;
+        m.scale.y = ctx.beardLength;
+        m.position.y = pivot * (1 - ctx.beardLength);
+      }
       prep(m, kind);
       group.add(m);
     });

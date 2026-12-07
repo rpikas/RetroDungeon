@@ -1417,6 +1417,18 @@ public class PartyMenu
 
         var original = members.ToList();
 
+        if (!GameRulesProvider.Current.UIOldStyle)
+        {
+            using var form = new PartyOrderForm(members, rosterDict, "Change party order");
+            if (form.ShowDialog() != DialogResult.OK || form.Result == null
+                || form.Result.SequenceEqual(original, StringComparer.OrdinalIgnoreCase))
+                return false;
+
+            members.Clear();
+            members.AddRange(form.Result);
+            return true;
+        }
+
         while (true)
         {
             Console.Clear();

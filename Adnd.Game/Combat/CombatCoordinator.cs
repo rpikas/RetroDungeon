@@ -1,4 +1,4 @@
-﻿using Adnd.Core.Assassination;
+using Adnd.Core.Assassination;
 using Adnd.Core.Characters;
 using Adnd.Core.Characters.Progression;
 using Adnd.Core.Combat.Actions;
@@ -98,6 +98,11 @@ public sealed class CombatCoordinator
     /// </summary>
     public event Action<CombatSession, IReadOnlyList<Adnd.Core.Combat.Events.CombatEvent>>? RoundNarrated;
 
+    /// <summary>
+    /// Offered the text of the "Combat Round", "Combat Rewards" and "Combat Result" dialogs (title, text) before they
+    /// are shown. Returns whether the dialog should still be shown; null (the default) always shows it.
+    /// </summary>
+    public Func<string, string, bool>? CombatTextFilter { get; set; }
     /// <summary>
     /// Raised when the open choice inside a fight changes -- a different character is up, or the legal
     /// actions differ. Forwarded straight from the encounter dialog, so whoever publishes snapshots
@@ -1989,12 +1994,13 @@ public sealed class CombatCoordinator
 
         var allSpells = _spellRepository.LoadAll();
 
+        // One class is rolled per scroll; all its spells come from that class.
+        var classRoll = _random.Next(1, 101);
+        var spellClass = ResolveScrollSpellClassByRoll(classRoll);
+        RuleApplicationInfo.Publish($"Scroll class roll: 1d100={classRoll} => {spellClass}.");
+
         for (var i = 1; i <= spellCount; i++)
         {
-            var classRoll = _random.Next(1, 101);
-            var spellClass = ResolveScrollSpellClassByRoll(classRoll);
-            RuleApplicationInfo.Publish($"Scroll spell #{i} class roll: 1d100={classRoll} => {spellClass}.");
-
             var (minLevel, maxLevel) = ResolveScrollLevelRangeForClass(
                 spellClass,
                 primaryMinLevel,
@@ -3482,7 +3488,29 @@ public sealed class CombatCoordinator
         framePanel.Controls.Add(titleLabel);
         framePanel.Controls.Add(questionLabel);
         framePanel.Controls.Add(hintLabel);
-        form.Controls.Add(framePanel);
+        if (ModernUi.Enabled)
+        {
+            form.FormBorderStyle = FormBorderStyle.None;
+            form.ClientSize = new Size(560, 210);
+            var card = ModernUi.Card(form, title);
+            card.Controls.Add(new Label
+            {
+                Left = 24, Top = 56, Width = card.Width - 48, Height = 60, Text = question,
+                TextAlign = ContentAlignment.MiddleCenter, BackColor = ModernUi.PanelColor, ForeColor = Color.White,
+                Font = ModernUi.Body(12f)
+            });
+            var half = (card.Width - 48 - 10) / 2;
+            var yes = ModernUi.ActionButton("Yes   [Y]", ModernUi.Good, 24, card.Height - 58, half);
+            var no = ModernUi.ActionButton("No   [N]", ModernUi.Neutral, 34 + half, card.Height - 58, half);
+            yes.Click += (_, _) => { form.DialogResult = DialogResult.Yes; form.Close(); };
+            no.Click += (_, _) => { form.DialogResult = DialogResult.No; form.Close(); };
+            card.Controls.Add(yes);
+            card.Controls.Add(no);
+        }
+        else
+        {
+            form.Controls.Add(framePanel);
+        }
 
         var prompt = new ViewerPrompt("choice", question, null, new[]
         {
@@ -3569,6 +3597,11 @@ public sealed class CombatCoordinator
         {
             RuleApplicationInfo.Publish($"{title}:\n{text}");
         }
+
+        if (CombatTextFilter != null
+            && title is "Combat Round" or "Combat Rewards" or "Combat Result"
+            && !CombatTextFilter(title, text))
+            return;
 
         ViewerPromptChanged?.Invoke(session, ViewerMessage.Prompt(Summarise(text)));
         ViewerMessage.Show(owner, title, text);
@@ -4145,7 +4178,7 @@ public sealed class CombatCoordinator
             }
             else
             {
-                using var dialog = new LairTreasureChestDialog(p => ViewerPromptChanged?.Invoke(session, p));
+                using var dialog = new LairTreasureChestDialog(p =>                 ViewerPromptChanged?.Invoke(session, p), modern: ModernUi.Enabled);
                 dialog.ShowDialog(owner);
                 choice = dialog.Choice;
             }
@@ -4696,6 +4729,7 @@ public sealed class CombatCoordinator
         }
 
         var oldStyle = GameRulesProvider.Current.UIOldStyle;
+        var modern = ModernUi.Enabled;
         using var form = new Form
         {
             Text = title,
@@ -4704,10 +4738,10 @@ public sealed class CombatCoordinator
             MinimizeBox = false,
             MaximizeBox = false,
             ShowInTaskbar = false,
-            BackColor = Color.Black,
+            BackColor = modern ? Color.FromArgb(24, 26, 34) : Color.Black,
             ForeColor = GameRulesProvider.Current.DefaultColor,
             KeyPreview = true,
-            ClientSize = oldStyle ? new Size(1000, 440) : new Size(820, 360),
+            ClientSize = modern ? new Size(520, 150 + selectable.Count * 64 + 70) : oldStyle ? new Size(1000, 440) : new Size(820, 360),
         };
 
         var framePanel = new OldStyleFramePanel
@@ -4784,9 +4818,97 @@ public sealed class CombatCoordinator
             }
         };
 
-        framePanel.Controls.Add(titleLabel);
-        framePanel.Controls.Add(body);
-        form.Controls.Add(framePanel);
+        if (modern)
+        {
+            var panelColor = Color.FromArgb(36, 39, 50);
+            var accent = Color.FromArgb(232, 182, 72);
+            var card = new Panel { Left = 12, Top = 12, Width = form.ClientSize.Width - 24, Height = form.ClientSize.Height - 24, BackColor = panelColor };
+            card.Paint += (_, e) =>
+            {
+                using var pen = new Pen(accent, 2);
+                e.Graphics.DrawRectangle(pen, 1, 1, card.Width - 3, card.Height - 3);
+            };
+            card.Controls.Add(new Label
+            {
+                Left = 0, Top = 12, Width = card.Width, Height = 34, Text = title,
+                TextAlign = ContentAlignment.MiddleCenter, BackColor = panelColor, ForeColor = accent,
+                Font = new Font("Segoe UI Semibold", 18f)
+            });
+            card.Controls.Add(new Label
+            {
+                Left = 20, Top = 50, Width = card.Width - 40, Height = 26, Text = promptText,
+                TextAlign = ContentAlignment.MiddleCenter, BackColor = panelColor, ForeColor = Color.Gainsboro,
+                Font = new Font("Segoe UI", 11f)
+            });
+
+            for (var i = 0; i < selectable.Count; i++)
+            {
+                var c = selectable[i];
+                var index = i;
+                var detail = string.Join("/", c.Classes.Select(cls => cls.ToDisplayString())) + $"  -  Lv {c.Level}";
+                var pct = c.MaxHitPoints > 0 ? Math.Clamp(c.CurrentHitPoints / (double)c.MaxHitPoints, 0, 1) : 0;
+                var barColor = pct > 0.6 ? Color.FromArgb(90, 176, 90) : pct > 0.3 ? Color.FromArgb(216, 166, 58) : Color.FromArgb(192, 64, 64);
+                var row = new Panel { Left = 20, Top = 86 + i * 64, Width = card.Width - 40, Height = 56, BackColor = Color.FromArgb(52, 56, 72), Cursor = Cursors.Hand };
+                row.Paint += (_, e) =>
+                {
+                    var g = e.Graphics;
+                    using var nameFont = new Font("Segoe UI Semibold", 12f);
+                    using var subFont = new Font("Segoe UI", 9.5f);
+                    g.DrawString($"{index + 1}", nameFont, Brushes.Goldenrod, 10, 14);
+                    g.DrawString(c.Name, nameFont, Brushes.White, 38, 5);
+                    g.DrawString(detail, subFont, Brushes.Silver, 38, 31);
+                    var barRect = new Rectangle(row.Width - 170, 14, 150, 14);
+                    g.FillRectangle(Brushes.Black, barRect);
+                    using var fill = new SolidBrush(barColor);
+                    g.FillRectangle(fill, barRect.X, barRect.Y, (int)(barRect.Width * pct), barRect.Height);
+                    g.DrawString($"HP {c.CurrentHitPoints}/{c.MaxHitPoints}", subFont, Brushes.White, barRect.X, barRect.Bottom + 1);
+                };
+                row.MouseClick += (_, _) =>
+                {
+                    selectedIndex = index;
+                    form.DialogResult = DialogResult.OK;
+                    form.Close();
+                };
+                card.Controls.Add(row);
+            }
+
+            Button ActionButton(string text, int left, int width, Color color, DialogResult result, bool leave)
+            {
+                var b = new Button
+                {
+                    Left = left, Top = card.Height - 56, Width = width, Height = 40, Text = text,
+                    FlatStyle = FlatStyle.Flat, BackColor = color, ForeColor = Color.White,
+                    Font = new Font("Segoe UI Semibold", 11f), TabStop = false, Cursor = Cursors.Hand
+                };
+                b.FlatAppearance.BorderSize = 0;
+                b.Click += (_, _) =>
+                {
+                    leaveSelected = leave;
+                    form.DialogResult = result;
+                    form.Close();
+                };
+                return b;
+            }
+
+            if (allowLeaveOption)
+            {
+                var half = (card.Width - 40 - 10) / 2;
+                card.Controls.Add(ActionButton("Back   [B]", 20, half, Color.FromArgb(70, 74, 90), DialogResult.Cancel, false));
+                card.Controls.Add(ActionButton("Leave   [L]", 30 + half, half, Color.FromArgb(140, 60, 60), DialogResult.Abort, true));
+            }
+            else
+            {
+                card.Controls.Add(ActionButton("Back   [B]", 20, card.Width - 40, Color.FromArgb(70, 74, 90), DialogResult.Cancel, false));
+            }
+
+            form.Controls.Add(card);
+        }
+        else
+        {
+            framePanel.Controls.Add(titleLabel);
+            framePanel.Controls.Add(body);
+            form.Controls.Add(framePanel);
+        }
 
         var options = selectable
             .Select((c, i) => new ViewerPromptOption($"pick:{i + 1}", c.Name))

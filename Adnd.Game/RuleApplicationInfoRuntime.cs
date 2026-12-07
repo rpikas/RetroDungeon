@@ -14,6 +14,18 @@ internal static class RuleApplicationInfoRuntime
     private static Thread? _uiThread;
     private static ManualResetEventSlim? _ready;
 
+    /// <summary>Shows or hides the info window from user settings and remembers the choice.</summary>
+    public static void SetEnabled(bool enabled)
+    {
+        GameRulesProvider.Current.ShowDiceRollAndRuleApplicationInfo = enabled;
+        try { GameRulesProvider.Save(); } catch { /* the setting still applies for this session */ }
+
+        if (enabled)
+            StartIfEnabled();
+        else
+            Stop();
+    }
+
     public static void StartIfEnabled()
     {
         if (!GameRulesProvider.Current.ShowDiceRollAndRuleApplicationInfo)

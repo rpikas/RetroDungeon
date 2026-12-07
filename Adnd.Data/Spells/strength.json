@@ -6,7 +6,7 @@
   "Description": "Bolsters a companion with magical might.",
   "RangeType": "Ally",
   "Targeting": "Single",
-  "CastContext": "Combat",
+  "CastContext": "Both",
   "EffectType": "Heal",
   "EffectDescription": "Increases target Strength for 10 rounds based on class-specific die."
 }
