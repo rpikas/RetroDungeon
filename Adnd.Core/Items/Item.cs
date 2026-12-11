@@ -10,6 +10,7 @@ public class Item
     public EquipmentSlot? Slot { get; set; } // null = cannot equip (potions etc.)
     public int Cost { get; set; } = 0;
     public int CostSilverPieces { get; set; } = 0; // optional explicit SP cost; when 0, Cost is treated as GP
+    public int CostCopperPieces { get; set; } = 0; // optional explicit CP cost (for items cheaper than 1 sp); wins over the other costs when above 0
     public int Weight { get; set; } = 0;
     public int ToHitBonus { get; set; } = 0;
     public bool IsShopBuyable { get; set; } = true;
@@ -45,6 +46,15 @@ public class Item
     public bool RequiresAmmo { get; set; } = false;
     public string AmmoType { get; set; } = ""; // e.g. Arrow, BoltLight, BoltHeavy, SlingBullet, SlingStone
     public int Quantity { get; set; } = 0; // for ammo items kept in Ammo slot
+    public int StackSize { get; set; } = 1; // how many of this item share one inventory entry: 20 for ammo, oil flasks, torches and candles
+
+    // Light sources (torch, candle, lantern): burn time of one unit (a lantern burns this long per flask of oil), how far the
+    // light reaches in Eldoria (metres), and what a lantern burns. Torches and candles are used up; BurnMinutesLeft null = unused.
+    public int BurnMinutes { get; set; } = 0;
+    public int LightRadius { get; set; } = 0;
+    public string FuelItem { get; set; } = "";
+    public bool IsLit { get; set; } = false;
+    public double? BurnMinutesLeft { get; set; } = null;
     /*
 Intervall	Avstånd	            Modifiering
 Short Range	upp till 10 fot	+0  (ingen penalty)

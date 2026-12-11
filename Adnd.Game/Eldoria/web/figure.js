@@ -236,11 +236,16 @@ export function buildFigure(T, info, index) {
     add(body, new T.TorusGeometry(0.19 * w, 0.01, 8, 32), gold(), 0, 1.5).rotation.x = Math.PI / 2;
   }
   if (armor === 'chain') {
-    for (let i = 0; i < 4; i++) {                                                                   // ring bands
-      const band = add(body, new T.TorusGeometry((0.185 + (i % 2) * 0.006) * w, 0.008, 6, 32), mat('mail', 0x8a9098, { metalness: 0.8, roughness: 0.5 }), 0, 1.0 + i * 0.11);
-      band.rotation.x = Math.PI / 2; band.scale.y = 0.72;
+    const mail = mat('mail', 0x8a9098, { metalness: 0.8, roughness: 0.5 });
+    const tunic = add(body, lathe(prof.slice(1), 1.05), mail, 0, 0.93);                             // mail shirt over the whole torso
+    tunic.scale.z = 0.76;
+    for (let i = 0; i < 2; i++) {                                                                   // ring bands
+      const band = add(body, new T.TorusGeometry((0.2 + i * 0.01) * w, 0.008, 6, 32), mail, 0, 1.06 + i * 0.22);
+      band.rotation.x = Math.PI / 2; band.scale.y = 0.76;
     }
-    const skirt = add(body, new T.CylinderGeometry(0.2 * w, 0.25 * w, 0.3, 28, 4, true), torsoMat, 0, 0.82);
+    // hauberk skirt starts inside the shirt so it hangs from the body
+    const skirt = add(body, new T.CylinderGeometry(0.2 * w, 0.25 * w, 0.4, 28, 4, true), torsoMat, 0, 0.87);
+    skirt.scale.z = 0.8;
     skirt.material = skirt.material.clone(); skirt.material.side = T.DoubleSide;
   }
   if (armor === 'leather') {
@@ -868,6 +873,61 @@ export function buildFigure(T, info, index) {
       rightArm.hand.add(weapon);
     }
   }
+  // A torch, candle or lantern held in the left fist. Lit, it has a flame and a flickering point light that lights up the
+  // surroundings (a lantern reaches further than a torch); unlit it is just carried. The host sends `held` updates when it changes.
+  let heldGroup = null;
+  const setHeld = (name, lit, radius) => {
+    if (heldGroup) { leftArm.hand.remove(heldGroup); heldGroup = null; }
+    const kind = /lantern/i.test(name || '') ? 'lantern' : /candle/i.test(name || '') ? 'candle' : /torch/i.test(name || '') ? 'torch' : null;
+    if (!kind) return;
+    const g = new T.Group();
+    const flameMat = new T.MeshBasicMaterial({ color: 0xffa030 });
+    const coreMat = new T.MeshBasicMaterial({ color: 0xfff0b0 });
+    let flame = null, core = null, flameY = 0.46, scaleF = 1;
+    if (kind === 'torch') {
+      add(g, new T.CylinderGeometry(0.024, 0.03, 0.4, 8), mat(null, 0x9a6a38, { roughness: 0.9 }), 0, 0.12, 0);
+      add(g, new T.CylinderGeometry(0.04, 0.026, 0.1, 10), mat(null, lit ? 0x2a1a0e : 0x15100a, { roughness: 0.8 }), 0, 0.34, 0);
+      flameY = 0.46;
+      g.rotation.set(0.65, 0, -0.45);
+      g.position.set(0, -0.06, 0.04);
+    } else if (kind === 'candle') {
+      add(g, new T.CylinderGeometry(0.02, 0.022, 0.17, 10), mat(null, 0xf2e6c0, { roughness: 0.8 }), 0, 0.06, 0);
+      flameY = 0.2; scaleF = 0.4;
+      g.rotation.set(0.65, 0, -0.45);
+      g.position.set(0, -0.04, 0.04);
+    } else {
+      const metal = mat(null, 0x3a3a3e, { roughness: 0.5, metalness: 0.7 });
+      add(g, new T.TorusGeometry(0.05, 0.007, 6, 14, Math.PI), metal, 0, 0.0, 0);                       // carrying handle
+      add(g, new T.CylinderGeometry(0.05, 0.065, 0.02, 10), metal, 0, -0.12, 0);                        // base
+      add(g, new T.ConeGeometry(0.07, 0.06, 10), metal, 0, 0.0, 0);                                      // top cap
+      const glass = new T.MeshBasicMaterial({ color: lit ? 0xffd890 : 0x70808a, transparent: true, opacity: lit ? 0.75 : 0.35 });
+      add(g, new T.CylinderGeometry(0.058, 0.058, 0.11, 10, 1, true), glass, 0, -0.06, 0);
+      flameY = -0.08; scaleF = 0.55;
+      g.rotation.set(0.1, 0, -0.15);
+      g.position.set(0, -0.04, 0.05);
+    }
+    if (lit) {
+      flame = add(g, new T.ConeGeometry(0.05 * scaleF, 0.17 * scaleF, 8), flameMat, 0, flameY, 0);
+      core = add(g, new T.ConeGeometry(0.028 * scaleF, 0.1 * scaleF, 8), coreMat, 0, flameY - 0.02, 0);
+      const reach = radius > 0 ? radius : kind === 'torch' ? 14 : kind === 'candle' ? 6 : 70;
+      const base = reach * (kind === 'lantern' ? 1.1 : 0.43);
+      const light = new T.PointLight(0xffa850, base, reach, 1.6);
+      light.position.set(0, flameY + 0.04, 0);
+      g.add(light);
+      const phase = seed % 7;
+      flame.onBeforeRender = () => {
+        const t = performance.now() / 1000 + phase;
+        const amp = kind === 'lantern' ? 0.4 : 1;
+        const f = 1 + (Math.sin(t * 9) * 0.16 + Math.sin(t * 17) * 0.1) * amp;
+        flame.scale.set(1, f, 1);
+        core.scale.set(1, f, 1);
+        light.intensity = base * (0.92 + (f - 1) * 0.8);
+      };
+    }
+    leftArm.hand.add(g);
+    heldGroup = g;
+  };
+  setHeld(eq.offHand, !!eq.offHandLit, eq.lightRadius ?? 0);
   if (eq.shield) {
     const shield = buildShield(T, kit, cls === 'Paladin' ? '#f2f2f6' : '#7a2a2a', false);
     shield.position.set(0.1, -0.12, 0.02);
@@ -885,6 +945,7 @@ export function buildFigure(T, info, index) {
     body, legs, arms, proc, mats: { torso: torsoMat, sleeve: sleeveMat, pants }, belt: { belt, buckle, pouches, waistR },
     debug: !!globalThis.__bodyDebug
   });
-  fig.userData = { legs, arms, body, head, armed: wKind === 'staff' || wKind === 'spear' || wKind === 'bow', weaponArm: rightArm, weaponKind: wKind };
+  fig.userData = { legs, arms, body, head, armed: wKind === 'staff' || wKind === 'spear' || wKind === 'bow', weaponArm: rightArm, weaponKind: wKind,
+    setHeld: h => setHeld(h?.offHand, !!h?.lit, h?.radius ?? 0) };
   return fig;
 }

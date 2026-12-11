@@ -150,6 +150,14 @@ public class WizardryCharacterCreation
                 return true;
             }
 
+            var cls = System.Text.RegularExpressions.Regex.Match(text, @"││[► ]([A-H])\) ");
+            if (cls.Success && column > cls.Index)
+            {
+                if (Done())
+                    TermConsole.EnqueueText(cls.Groups[1].Value);
+                return true;
+            }
+
             for (var i = 0; i < StatKeys.Length; i++)
             {
                 if (!text.Contains($"│ {StatKeys[i].Label.ToUpperInvariant(),9}", StringComparison.Ordinal))
@@ -159,14 +167,6 @@ public class WizardryCharacterCreation
                     TermConsole.EnqueueText($"{i + 1}-");
                 else if (column >= 20 && column <= 24)
                     TermConsole.EnqueueText($"{i + 1}+");
-                return true;
-            }
-
-            var cls = System.Text.RegularExpressions.Regex.Match(text, @"││[► ]([A-H])\) ");
-            if (cls.Success && column >= 24)
-            {
-                if (Done())
-                    TermConsole.EnqueueText(cls.Groups[1].Value + "*");
                 return true;
             }
 

@@ -422,7 +422,9 @@ public sealed partial class CombatResolver
                 return FinalizeRound(session, events);
             }
 
-            events.Add(new CombatEvent(ResolveRunAttempt(session, out var escaped)));
+            var runMessage = ResolveRunAttempt(session, out var escaped);
+            if (runMessage.Length > 0)
+                events.Add(new CombatEvent(runMessage));
             if (escaped)
             {
                 session.Outcome = CombatOutcome.Escaped;
@@ -757,6 +759,17 @@ public sealed partial class CombatResolver
             return "The party escapes! No enemy is able to pursue.";
         }
 
+        if (session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry) && !session.PyrotechnicsCast)
+        {
+            var wizChance = GetWizardryEscapeChance(party, session.AliveMonsters.Where(m => !m.HasFled), out var partyAvg, out var monsterLevel);
+            var wizRoll = _dice.Roll(100);
+            escaped = wizRoll <= wizChance;
+            RuleApplicationInfo.Publish(
+                $"Wizardry Run: average party level {partyAvg:0.##}, highest monster level {monsterLevel}: escape chance {wizChance}% "
+                + $"(rolled {wizRoll}). {(escaped ? "The party escapes." : "The party fails to escape.")}");
+            return string.Empty;
+        }
+
         var fastest = pursuers[0];
         var summary = $"Run speeds: slowest party member {slowest.Name} {slowest.Speed}\", fastest pursuer {fastest.Name} {fastest.Speed}\".";
         if (session.PyrotechnicsCast)
@@ -781,6 +794,16 @@ public sealed partial class CombatResolver
         return escaped
             ? $"{summary} Equal speed: 50% chance to escape (rolled {roll}). The party escapes!"
             : $"{summary} Equal speed: 50% chance to escape (rolled {roll}). The party fails to escape!";
+    }
+
+    // Wizardry: 50% +/- 5% per level the average party level exceeds/falls below the highest monster level, kept within 25-75%.
+    internal static int GetWizardryEscapeChance(IEnumerable<Character> party, IEnumerable<MonsterInstance> monsters,
+        out double partyAverageLevel, out int highestMonsterLevel)
+    {
+        var members = party.ToList();
+        partyAverageLevel = members.Count == 0 ? 1 : members.Average(c => c.Level);
+        highestMonsterLevel = monsters.Select(m => Math.Max(1, m.InstanceHitDice)).DefaultIfEmpty(1).Max();
+        return Adnd.Core.Wizardry.WizardryRules.EscapeChancePercent(partyAverageLevel, highestMonsterLevel);
     }
 
     private static int GetPartyRunSpeed(CombatSession session, Character member)

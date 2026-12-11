@@ -46,6 +46,19 @@ export function modelFor(rawName, spec) {
     case 'modeled':
       if (has(n, 'owlbear')) return { file: 'owlbear.glb', h: 1.9, idle: 'Take 001', walk: 'Take 001', run: 'Take 001' };
       if (/\bimps?\b/.test(n)) return { file: 'imp.glb', h: 0.9, idle: '', walk: '', run: '' };
+      if (has(n, 'lemure')) return { file: 'mud_worm.glb', h: 1.0, drop: ['Object_9'], static: true, idle: '', walk: '', run: '' };
+      if (has(n, 'yellow mold', 'mold, yellow')) return { file: 'stump_now_with_bigger_mushrooms.glb', h: 0.45, idle: '', walk: '', run: '' };
+      if (has(n, 'su-monster', 'su monster')) return { file: 'low_poly_curious_monkey_3d_model_free.glb', h: 1.3, wash: { color: 0x9a8a84, emissive: 0xb08a7e, strength: 0.55 }, idle: '', walk: '', run: '' };
+      if (has(n, 'toad')) {
+        const size = has(n, 'giant') ? 1.1 : has(n, 'ice') ? 1.0 : 0.9;
+        const wash = has(n, 'ice') ? { color: 0xa8c8e8, emissive: 0x6a98d0, strength: 0.55 }
+          : has(n, 'poison') ? { color: 0xb8a0c8, emissive: 0x55207a, strength: 0.35 } : undefined;
+        return { file: 'toad_2.glb', h: size, wash, idle: '', walk: '', run: '' };
+      }
+      if (has(n, 'hell hound', 'hellhound')) return { file: 'nightmare_creatures_1_-_hell_hound.glb', h: 1.1, idle: '', walk: '', run: '' };
+      if (has(n, 'carnivorous ape', 'ape, carni')) return { file: 'great_ape_dbsz.glb', h: 1.9, idle: '', walk: '', run: '' };
+      if (has(n, 'violet fung')) return { file: 'mushroom.glb', h: 1.2, idle: '', walk: '', run: '' };
+      if (has(n, 'wererat')) return { file: 'bipedal_rat_creature.glb', h: 1.7, idle: '', walk: '', run: '' };
       if (has(n, 'golem')) return { file: 'metal_golem__maplestory.glb', h: 2.6, idle: '', walk: '', run: '' };
       if (has(n, 'centaur')) return { file: 'centaur.glb', h: 2.3, idle: '', walk: '', run: '' };
       if (has(n, 'manticore')) return { file: 'manticore.glb', h: 1.9, idle: '', walk: '', run: '' };
@@ -225,6 +238,20 @@ export function attachModel(THREE, group, rawName, spec, onReady) {
     const holder = new THREE.Group();
     holder.add(model);
 
+    // Stray meshes (e.g. a mis-skinned disc) are removed before measuring.
+    for (const name of def.drop ?? []) { const o = model.getObjectByName(name); o?.parent?.remove(o); }
+
+    // A model whose skin does not hold together without its animation is shown in its bind pose as plain meshes.
+    if (def.static) {
+      const skinned = [];
+      model.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+      for (const s of skinned) {
+        const m = new THREE.Mesh(s.geometry, s.material);
+        s.parent.add(m);
+        s.parent.remove(s);
+      }
+    }
+
     // Normalise the size: stand it on the ground at the wanted height, centred on its feet.
     const box = new THREE.Box3().setFromObject(model);
     if (!Number.isFinite(box.min.y + box.max.y + box.min.x + box.max.x + box.min.z + box.max.z)) {
@@ -237,7 +264,7 @@ export function attachModel(THREE, group, rawName, spec, onReady) {
         box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
       });
     }
-    const height = Math.max(0.01, box.max.y - box.min.y);
+    const height = Math.max(1e-6, box.max.y - box.min.y);
     const k = def.h / height;
     holder.scale.setScalar(k);
     model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
@@ -254,6 +281,16 @@ export function attachModel(THREE, group, rawName, spec, onReady) {
       }
     });
     if (def.badger) badgerize(THREE, model, def.badger === 'weasel');
+    if (def.wash) {
+      // Washes the texture out towards a bare, pale skin tone while keeping its detail.
+      model.traverse(o => {
+        if (!o.isMesh) return;
+        o.material = o.material.clone();
+        o.material.color.set(def.wash.color);
+        o.material.emissive = new THREE.Color(def.wash.emissive);
+        o.material.emissiveIntensity = def.wash.strength ?? 0.6;
+      });
+    }
     if (def.badger === 'weasel') {
       holder.scale.z *= 1.45; holder.scale.y *= 0.85; holder.scale.x *= 0.9;
       addFangs(THREE, model);

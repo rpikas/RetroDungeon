@@ -270,7 +270,6 @@ public sealed class CampCharacterInspectForm : Form
         };
 
         ApplyUiStyleMode();
-        CheckUnreadScrollFadeForCurrentCharacter();
         RefreshView();
 
         KeyPreview = true;
@@ -571,18 +570,6 @@ public sealed class CampCharacterInspectForm : Form
 
     private Character? GetCharacter() => _characterRepository.GetAll().FirstOrDefault(c => string.Equals(c.Name, _characterName, StringComparison.OrdinalIgnoreCase));
 
-    private void CheckUnreadScrollFadeForCurrentCharacter()
-    {
-        var c = GetCharacter();
-        if (c == null || c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
-            return;
-
-        var messages = new List<string>();
-        ApplyUnreadScrollFadeForCharacter(c, messages);
-        if (messages.Count > 0)
-            SayOnBoth("Scrolls", string.Join(Environment.NewLine, messages));
-    }
-
     private static bool IsArcaneReader(Character c)
     {
         return c.Spellcasting.Any(s => s.SpellClass is SpellClass.MagicUser or SpellClass.Illusionist)
@@ -640,7 +627,7 @@ public sealed class CampCharacterInspectForm : Form
         return d6 * 5;
     }
 
-    private void ApplyUnreadScrollFadeForCharacter(Character c, List<string> messages)
+    internal static void ApplyUnreadScrollFadeForCharacter(Character c, List<string> messages, CharacterRepository repository)
     {
         if (c.Inventory.Count == 0)
             return;
@@ -674,7 +661,7 @@ public sealed class CampCharacterInspectForm : Form
         }
 
         if (changed)
-            _characterRepository.Save(c);
+            repository.Save(c);
 
         if (removed.Count > 0)
         {
@@ -1732,9 +1719,10 @@ public sealed class CampCharacterInspectForm : Form
                 isPotionOfHealing = string.Equals(item.Name, "Potion of Healing", StringComparison.OrdinalIgnoreCase),
                 isWerdnaAmulet = string.Equals(item.Name, "Amulet of Werdna", StringComparison.OrdinalIgnoreCase),
                 isDumapic = Adnd.Core.Items.ItemSpecialAbilityParser.HasCastsAbility(item, "DUMAPIC"),
+                isTinderBox = LightSources.IsTinderBox(item),
                 isMalor = MalorTeleport != null && Adnd.Core.Items.ItemSpecialAbilityParser.HasCastsAbility(item, "Malor")
             })
-            .Where(x => x.spell != null || x.isFigurine || x.grantsRegeneration || x.grantsFireResistancePotion || x.grantsGiantStrengthPotion || x.grantsAnimalControlPotion || x.grantsHumanControlPotion || x.grantsHeroismPotion || x.grantsSuperHeroismPotion || x.grantsInvulnerabilityPotion || x.grantsProtectionFromMagicScroll || x.grantsLevitationPotion || x.grantsSpeedPotion || x.grantsTreasureFindingPotion || x.isPotionOfHealing || x.isWerdnaAmulet || x.isDumapic || x.isMalor)
+            .Where(x => x.isTinderBox || x.spell != null || x.isFigurine || x.grantsRegeneration || x.grantsFireResistancePotion || x.grantsGiantStrengthPotion || x.grantsAnimalControlPotion || x.grantsHumanControlPotion || x.grantsHeroismPotion || x.grantsSuperHeroismPotion || x.grantsInvulnerabilityPotion || x.grantsProtectionFromMagicScroll || x.grantsLevitationPotion || x.grantsSpeedPotion || x.grantsTreasureFindingPotion || x.isPotionOfHealing || x.isWerdnaAmulet || x.isDumapic || x.isMalor)
             .ToList();
 
         var updatedHumanControlMetadata = false;
@@ -1785,6 +1773,8 @@ public sealed class CampCharacterInspectForm : Form
                 ? disguisedName
                 : x.item.Type == ItemType.Scroll && !x.item.ScrollContentsKnown
                 ? $"{x.item.Name} (unread magical scroll)"
+                : x.isTinderBox
+                    ? $"{x.item.Name} (lights the torch, candle or lantern in the off hand)"
                 : x.isWerdnaAmulet
                     ? $"{x.item.Name} (casts Malor: teleport to town)"
                 : x.isDumapic
@@ -1822,6 +1812,17 @@ public sealed class CampCharacterInspectForm : Form
                                 : $"{x.item.Name} (heals 2d4+2)").ToList());
         if (!itemIdx.HasValue)
             return;
+
+        if (usableItems[itemIdx.Value].isTinderBox)
+        {
+            var held = LightSources.Held(user);
+            SayOnBoth("Use Item", held == null ? $"{user.Name} holds no torch, candle or lantern in the off hand."
+                : held.IsLit ? $"The {held.Name} is already lit."
+                : LightSources.Toggle(user));
+            _characterRepository.Save(user);
+            RefreshView();
+            return;
+        }
 
         if (hasEquippedRingInvisibility)
         {

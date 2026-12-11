@@ -1,5 +1,5 @@
 import { buildFigure } from './figure.js';
-import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp, buildStirge, buildShrieker, buildMindFlayer, buildChimera, buildOoze } from './beasts.js';
+import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp, buildStirge, buildManes, buildShadow, buildRustMonster, buildShrieker, buildMindFlayer, buildChimera, buildOoze } from './beasts.js';
 import { attachModel } from './animals.js';
 import { buildArtCreature } from './artsprite.js';
 
@@ -101,7 +101,7 @@ export function createCreature(THREE, name, art) {
   const group = ({
     dragon: buildDragon, quad: buildQuadruped, horse: buildHorse, bird: buildQuadruped, humanoid: buildHumanoid, undead: buildHumanoid,
     insect: buildInsect, spider: buildInsect, serpent: buildSerpent, beholder: buildBeholder, blob: buildBlob, otyugh: buildBlob, pitfiend: buildBlob, gargoyle: buildBlob, piercer: buildBlob, modeled: buildBlob,
-    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp, stirge: buildStirge, shrieker: buildShrieker, mindflayer: buildMindFlayer, chimera: buildChimera, ooze: buildOoze,
+    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp, stirge: buildStirge, manes: buildManes, shadow: buildShadow, rustmonster: buildRustMonster, shrieker: buildShrieker, mindflayer: buildMindFlayer, chimera: buildChimera, ooze: buildOoze,
   }[spec.kind])(ctx);
   // Flyers hover well above the ground and bob gently; main.js lifts the whole creature by userData.flyHeight.
   const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1, wasp: 1.3, stirge: 1.2 }[spec.kind];
@@ -159,12 +159,13 @@ function classify(rawName) {
     return { kind: 'beetle', beetle: v, color: { stag: 0x3a2214, rhino: 0x2a2018, fire: 0x6a2a18, giant: 0x1f3a2a }[v], size: has(n, 'giant', 'huge') ? 1.2 : 1, tex: 'skin' };
   }
   if (has(n, 'scorpion')) return { kind: 'scorpion', color: has(n, 'giant', 'huge') ? 0x7a5a24 : 0x8a6a2a, size: 1.1, tex: 'skin' };
+  if (has(n, 'rust monster')) return { kind: 'rustmonster', color: 0x8a5a3a, size: 1, tex: 'skin' };
   if (has(n, 'shrieker')) return { kind: 'shrieker', color: 0xb8a888, size: 1, tex: 'skin' };
   if (has(n, 'otyugh')) return { kind: 'otyugh', color: 0x6a5a3a, size: 1.3, tex: 'skin' };
   if (has(n, 'pit fiend')) return { kind: 'pitfiend', color: 0x7a2a22, size: 1.5, tex: 'skin' };
   if (has(n, 'gargoyle')) return { kind: 'gargoyle', color: 0x8a8a86, size: 1.1, tex: 'skin' };
   if (has(n, 'piercer')) return { kind: 'piercer', color: 0x7a7468, size: has(n, 'giant', 'huge') ? 1.4 : 1, tex: 'skin' };
-  if (has(n, 'owlbear', 'golem', 'centaur', 'manticore', 'treant') || /\bimps?\b/.test(n)) return { kind: 'modeled', color: 0x7a6a52, size: has(n, 'golem') ? 1.3 : 1.2, tex: 'skin' };
+  if (has(n, 'owlbear', 'golem', 'centaur', 'manticore', 'treant') || /\bimps?\b/.test(n) || has(n, 'lemure', 'yellow mold', 'mold, yellow', 'su-monster', 'su monster', 'toad', 'hell hound', 'hellhound', 'wererat', 'violet fungus', 'violet fungi', 'carnivorous ape', 'ape, carni')) return { kind: 'modeled', color: 0x7a6a52, size: has(n, 'golem') ? 1.3 : 1.2, tex: 'skin' };
   if (has(n, 'pudding', 'ooze', 'slime', 'jelly', 'gelatinous', 'protoplasm', 'ochre')) {
     const o = has(n, 'gelatinous') ? 'cube' : has(n, 'pudding') ? 'pudding' : has(n, 'jelly', 'ochre') ? 'jelly' : has(n, 'slime') ? 'slime' : 'ooze';
     return { kind: 'ooze', ooze: o, color: { cube: 0x88d8a8, pudding: 0x17151c, jelly: 0xc89028, slime: 0x4a9a3a, ooze: 0x7c7c74 }[o], size: 1.1, tex: 'skin' };
@@ -172,12 +173,14 @@ function classify(rawName) {
   if (has(n, 'chimera', 'chimaera')) return { kind: 'chimera', cat: 'lion', chimera: true, color: 0xc19a55, size: 1.35, tex: 'fur' };
   if (has(n, 'mind flayer', 'mindflayer', 'illithid')) return { kind: 'mindflayer', color: 0x5a4a6a, size: 1, tex: 'skin' };
   if (has(n, 'centipede')) return { kind: 'centipede', color: 0x8a3a1c, size: 1, tex: 'skin' };
+  if (/\bmanes\b/.test(n)) return { kind: 'manes', color: 0x9aa08a, size: 1, tex: 'skin' };
   if (has(n, 'stirge')) return { kind: 'stirge', color: 0x9a5a38, size: 0.8, tex: 'skin' };
   if (has(n, 'wasp', 'hornet') || /\bbees?\b/.test(n)) return { kind: 'wasp', wasp: /\bbees?\b/.test(n) ? 'bee' : 'wasp', color: 0xe8c820, size: 0.9, tex: 'skin' };
   if (/\bants?\b/.test(n) || has(n, 'insect', 'mantis') || /\b(fly|flies)\b/.test(n)) {
     return { kind: 'insect', color: /\bants?\b/.test(n) ? 0x3a1c12 : 0x2f3a22, size: 0.9, tex: 'skin', legs: 6 };
   }
   if (has(n, 'snake', 'serpent', 'worm', 'eel', 'naga', 'asp', 'viper', 'cobra', 'python', 'hydra')) return { kind: 'serpent', color: has(n, 'green') ? 0x3a7a3a : 0x6a5a2a, size: 1.1, tex: 'scale' };
+  if (/^shadows?\b(?!\s+(mastiff|dragon|demon))/.test(n)) return { kind: 'shadow', color: 0x0b0b10, size: 1, tex: 'skin' };
   if (has(n, 'skeleton', 'zombie', 'ghoul', 'wight', 'wraith', 'ghost', 'mummy', 'undead', 'vampire', 'lich', 'shadow', 'spectre', 'ghast')) {
     const bone = has(n, 'skeleton', 'lich');
     return { kind: 'undead', color: bone ? 0xd8d2bc : 0x7d8a72, cloth: 0x2a2a30, size: 1, tex: bone ? 'bone' : 'skin', bone, eyes: 0x60ff90, h: 1.8, bulk: bone ? 0.55 : 0.9, weapon: bone ? 'sword' : 'none', hunch: !bone, helm: bone ? 'nasal' : null, shield: bone ? 'round' : null, shieldColor: 0x5a4a3a, metal: 0x7a756a, armor: bone ? null : 'leather' };

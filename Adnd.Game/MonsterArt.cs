@@ -57,6 +57,10 @@ public static class MonsterArt
         if (useWizardrySuffix && WizardryPriest.IsMatch(monsterName.Trim()))
             monsterName = "Priest";
 
+        // The Poisonous Toad is drawn with its own picture (PoisonousToad.jpg), not the older Toad, Poisonous one.
+        if (!useWizardrySuffix && string.Equals(monsterName.Trim(), "Toad, Poisonous", StringComparison.OrdinalIgnoreCase))
+            monsterName = "Poisonous Toad";
+
         var trimmedName = monsterName.Trim();
         var slug = trimmedName.ToLowerInvariant().Replace(" ", "_");
         var camelCase = trimmedName.Replace(" ", "");

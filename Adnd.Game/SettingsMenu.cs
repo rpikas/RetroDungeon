@@ -50,7 +50,28 @@ public class SettingsMenu
             Console.WriteLine("L↵eave");
 
             Console.Write("Choose #: ");
-            var input = Console.ReadLine();
+            var previousClickHandler = Console.ClickHandler;
+            Console.ClickHandler = (text, _) =>
+            {
+                var line = text.Trim();
+                if (line.StartsWith("L↵eave", StringComparison.Ordinal))
+                {
+                    Console.EnqueueText("\r");
+                    return true;
+                }
+
+                var dot = line.IndexOf(". ", StringComparison.Ordinal);
+                if (dot > 0 && int.TryParse(line[..dot], out int n) && n >= 1 && n <= properties.Length)
+                {
+                    Console.EnqueueText(n + "\r");
+                    return true;
+                }
+
+                return previousClickHandler?.Invoke(text, 0) ?? false;
+            };
+            string? input;
+            try { input = Console.ReadLine(); }
+            finally { Console.ClickHandler = previousClickHandler; }
 
             if (string.IsNullOrWhiteSpace(input))
                 break;

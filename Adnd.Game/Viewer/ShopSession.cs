@@ -92,7 +92,7 @@ public sealed class ShopSession
 
         foreach (var it in Shop.Stock(_items))
         {
-            var note = Shop.CostInSilverPieces(it) > (shopper.CopperPieces / 10 + shopper.SilverPieces + shopper.ElectrumPieces * 5 + shopper.GoldPieces * 10 + shopper.PlatinumPieces * 50) ? "too dear"
+            var note = Shop.CostInCopperPieces(it) > Shop.TotalCopperPieces(shopper) ? "too dear"
                      : !shopper.CanCarry(Shop.CopyOf(it)) ? "too heavy"
                      : !Shop.IsUsableBy(shopper, it) ? "cannot use"
                      : "";
@@ -143,8 +143,7 @@ public sealed class ShopSession
 
         foreach (var it in Shop.Stock(_items))
         {
-            var availableSp = shopper.CopperPieces / 10 + shopper.SilverPieces + shopper.ElectrumPieces * 5 + shopper.GoldPieces * 10 + shopper.PlatinumPieces * 50;
-            if (Shop.CostInSilverPieces(it) > availableSp) continue;
+            if (Shop.CostInCopperPieces(it) > Shop.TotalCopperPieces(shopper)) continue;
             if (!shopper.CanCarry(Shop.CopyOf(it))) continue;
 
             var statText = Shop.FormatBoltacItemStat(it);

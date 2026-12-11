@@ -75,6 +75,7 @@ export function createCharUi({ post, onClose }) {
     return `<div class="slots">${d.equipment.map(e => `<div class="slot ${e.item ? '' : 'empty'}">
       <span class="sn">${esc(slotName(e.slot))}</span>
       <span class="si">${e.item ? esc(e.item) : '&mdash;'}${e.info ? `<small>${esc(e.info)}</small>` : ''}</span>
+      ${withButtons && e.light ? `<button data-lit="1" ${e.light.can ? '' : 'disabled title="Needs a Tinder Box"'}>${e.light.lit ? 'Unlit' : 'Lit'}</button>` : ''}
       ${withButtons && e.item ? `<button data-un="${esc(e.slot)}" ${e.cursed ? 'disabled title="Cursed"' : ''}>Unequip</button>` : ''}</div>`).join('')}</div>`;
   }
 
@@ -93,9 +94,10 @@ export function createCharUi({ post, onClose }) {
       const btns = it.slots.map(s => it.versatile && s === 'MainHand'
         ? `<button data-eq="${it.i}" data-slot="${s}" data-two="0">Main 1H</button><button data-eq="${it.i}" data-slot="${s}" data-two="1">Main 2H</button>`
         : `<button data-eq="${it.i}" data-slot="${esc(s)}" data-two="0">${esc(slotName(s))}</button>`).join('');
+      const use = it.canLight ? '<button data-lit="1">Light</button>' : '';
       return `<div class="item ${it.restricted ? 'restricted' : ''}"><div class="iname">${esc(it.name)}${it.qty > 1 ? ` &times;${it.qty}` : ''}
         <small>${esc(it.type)}${it.info ? ' · ' + esc(it.info) : ''}${it.weight ? ` · ${it.weight} wt` : ''}${it.restricted ? ' · cannot be used by this character' : ''}</small></div>
-        <div class="ibtns">${btns}</div></div>`;
+        <div class="ibtns">${use}${btns}</div></div>`;
     }).join('');
     const pct = d.maxWeight > 0 ? Math.min(100, Math.round((d.weight / d.maxWeight) * 100)) : 0;
     const over = d.weight > d.maxWeight;
@@ -167,6 +169,7 @@ export function createCharUi({ post, onClose }) {
     const ds = t.dataset;
     if ('close' in ds) close();
     else if (ds.tab) { tab = ds.tab; pending = null; render(); }
+    else if (ds.lit) act('light', {});
     else if (ds.un) act('unequip', { slot: ds.un });
     else if (ds.eq) act('equip', { index: +ds.eq, slot: ds.slot, twoHanded: ds.two === '1' });
     else if (ds.info) { openSpell = openSpell === ds.info ? null : ds.info; render(); }

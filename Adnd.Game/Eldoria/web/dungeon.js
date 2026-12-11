@@ -20,6 +20,52 @@ function mulberry(seed) {
   };
 }
 
+// Smooth 3D value noise (hash lattice) for rock surfaces.
+function hash3(x, y, z) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const fx = x - xi, fy = y - yi, fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const l = (a, b, t) => a + (b - a) * t;
+  return l(
+    l(l(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), u), l(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), u), v),
+    l(l(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), u), l(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), u), v), w) * 2 - 1;
+}
+const fbm = (x, y, z) => vnoise(x, y, z) + 0.5 * vnoise(x * 2.1 + 5, y * 2.1, z * 2.1) + 0.25 * vnoise(x * 4.3, y * 4.3 + 9, z * 4.3);
+
+// Roughens a mesh geometry into craggy rock: a position-only displacement field (so duplicated vertices stay joined),
+// layered strata colours, dark mossy bases and snow on the high, upward-facing facets. baseY is the mesh's height above
+// the ground so every piece shades consistently.
+function craggy(T, geo, { amp, scale = 0.12, seed = 0, baseY = 0, snowFrom = 27, sx = 1 }) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    p.setXYZ(i,
+      x + fbm(x * scale + seed, y * scale, z * scale) * amp,
+      y + fbm(x * scale, y * scale + seed + 31, z * scale) * amp * 0.8,
+      z + fbm(x * scale, y * scale, z * scale + seed + 67) * amp);
+  }
+  geo.computeVertexNormals();
+  const nrm = geo.attributes.normal;
+  const col = new Float32Array(p.count * 3);
+  const c = new T.Color();
+  const dark = new T.Color(0x4f4a44), mid = new T.Color(0x77716a), light = new T.Color(0x9a948a), moss = new T.Color(0x4a5638), snow = new T.Color(0xeef2f4);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wy = y + baseY;
+    const band = Math.sin(wy * 1.3 + fbm(x * 0.2, 0, z * 0.2) * 3) * 0.5 + 0.5;
+    c.copy(dark).lerp(mid, 0.4 + band * 0.6).lerp(light, Math.max(0, fbm(x * 0.35, wy * 0.35, z * 0.35)) * 0.5);
+    if (wy < 5) c.lerp(moss, (1 - wy / 5) * 0.55);
+    if (wy > snowFrom && nrm.getY(i) > 0.35) c.lerp(snow, Math.min(1, (wy - snowFrom) / 4 + (nrm.getY(i) - 0.35)));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  return geo;
+}
+
 function canvasTexture(T, w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -700,25 +746,25 @@ export function createEntrance(T, scene, world, e) {
     return m;
   };
 
-  // A small mountain with the doorway set into its cliff face: stone wall flanking and above the door, with tiers of
-  // rock rising behind it.
-  const rockMats = [0x77726a, 0x6a665f, 0x85807a].map(c => new T.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
+  // A craggy mountain with the doorway set into its cliff face: rough stone cliffs flanking and above the door, with
+  // tiers of strata-banded rock and a snowy peak rising behind it.
+  const rockMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
   const rnd = mulberry(2024);
-  const rockBox = (w, h, d, x, yy, z) => {
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), rockMats[1]);
+  const rockBox = (w, h, d, x, yy, z, seed) => {
+    const m = new T.Mesh(craggy(T, new T.BoxGeometry(w, h, d, 14, 16, 12), { amp: 1.1, scale: 0.16, seed, baseY: yy }), rockMat);
     m.position.set(x, yy, z);
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
   };
-  rockBox(16, 18, 13, -11.3, 8, 6);
-  rockBox(16, 18, 13, 11.3, 8, 6);
-  rockBox(6.8, 11, 13, 0, 11.6, 6);
-  const rock = (r, x, yy, z, sy = 0.9) => {
-    const m = new T.Mesh(new T.IcosahedronGeometry(r, 1), rockMats[Math.floor(rnd() * rockMats.length)]);
+  rockBox(16, 18, 13, -11.3, 8, 6, 3);
+  rockBox(16, 18, 13, 11.3, 8, 6, 11);
+  rockBox(6.8, 11, 13, 0, 11.6, 6, 19);
+  const rock = (r, x, yy, z, sy = 1.15) => {
+    const m = new T.Mesh(craggy(T, new T.IcosahedronGeometry(r, 3), { amp: r * 0.28, scale: 0.9 / r * 2, seed: rnd() * 50, baseY: yy }), rockMat);
     m.position.set(x, yy, z);
     m.scale.set(1, sy, 1);
-    m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+    m.rotation.y = rnd() * 6;
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
@@ -730,7 +776,11 @@ export function createEntrance(T, scene, world, e) {
       rock(r * (0.85 + rnd() * 0.3), x, yy + (rnd() - 0.5) * 2, 14 + rnd() * 4 + (yy > 10 ? 2 : 0));
     }
   }
-  rock(6, 0, 34, 17, 1.1);
+  // The summit: a tall jagged spire.
+  const peak = new T.Mesh(craggy(T, new T.CylinderGeometry(1.2, 9, 24, 18, 14), { amp: 1.6, scale: 0.18, seed: 5, baseY: 38 }), rockMat);
+  peak.position.set(0, 38, 17);
+  peak.castShadow = true;
+  g.add(peak);
   for (const x of [-21, -18, 19, 22]) rock(1.4 + rnd() * 1.2, x, 0.8, -0.5 - rnd() * 2, 0.8);
   box(1.4, 6, 1.6, mats.stone, -2.6, 3, -0.2);
   box(1.4, 6, 1.6, mats.stone, 2.6, 3, -0.2);

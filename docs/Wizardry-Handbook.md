@@ -151,6 +151,8 @@ Monster XP: a Wizardry monster is worth its fixed XP value from the monster list
 
 Monster fleeing: in Wizardry only monsters with the "May Run Away" (Run) ability ever flee. Monsters are demoralized when the party's total level exceeds the combined morale of all monster groups (each group's morale = monster level * number of healthy monsters in it). While demoralized, each monster with Run has a 65% chance per turn to flee (`CombatSession.AreMonstersDemoralized`, `CombatResolver.TryResolveWizardryRun`). This replaces the earlier "flees at 25% HP" rule.
 
+Running away: in Wizardry the chance to escape is 50% plus or minus 5% for every level the party's average level is above or below the highest monster level, but never below 25% or above 75% (`WizardryRules.EscapeChancePercent`). Chance and roll are written only to the rule log; no message is shown to the player.
+
 Matu (Priest 2) lowers the whole party's AC by 2 and Bamatu (Priest 3) by 4, and Kalki (Priest 1) by 1, for the rest of the battle only. Repeated casts add up. Implemented as `CombatSession.WizardryPartyArmorClassBonus`, applied when monsters attack.
 
 Mogref (Mage 1, caster AC -2) and Sopic (Mage 2, caster AC -4) improve only the caster's AC for the battle (`CombatSession.WizardryCasterArmorClassBonus`). Dilto (Mage 2) hits an enemy group with darkness: their AC worsens by 2 for the battle. Dumapic (Mage 1, camp) reports the level, coordinates and facing.

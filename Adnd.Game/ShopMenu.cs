@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Adnd.Data.Items;
 using Adnd.Data.Party;
@@ -372,16 +372,39 @@ public class ShopMenu
 
     private static ShopFilter ChooseFilter(ShopFilter current)
     {
-        Console.WriteLine("\nFilter items: N)o filter, A)rmor and shields, W)eapons, O)ther");
+        Console.WriteLine("\nFilter items:");
+        Console.WriteLine("N) No filter");
+        Console.WriteLine("A) Armor and shields");
+        Console.WriteLine("W) Weapons");
+        Console.WriteLine("O) Other");
         Console.Write("Choose: ");
-        return Console.ReadKey(true).Key switch
+        var previousClickHandler = Console.ClickHandler;
+        Console.ClickHandler = (text, _) =>
         {
-            ConsoleKey.N => ShopFilter.None,
-            ConsoleKey.A => ShopFilter.ArmorAndShields,
-            ConsoleKey.W => ShopFilter.Weapons,
-            ConsoleKey.O => ShopFilter.Other,
-            _ => current
+            var line = text.Trim();
+            if (line.Length >= 2 && line[1] == ')' && "NAWO".Contains(char.ToUpperInvariant(line[0])))
+            {
+                Console.EnqueueText(line[0].ToString());
+                return true;
+            }
+
+            return false;
         };
+        try
+        {
+            return Console.ReadKey(true).Key switch
+            {
+                ConsoleKey.N => ShopFilter.None,
+                ConsoleKey.A => ShopFilter.ArmorAndShields,
+                ConsoleKey.W => ShopFilter.Weapons,
+                ConsoleKey.O => ShopFilter.Other,
+                _ => current
+            };
+        }
+        finally
+        {
+            Console.ClickHandler = previousClickHandler;
+        }
     }
 
     private void BuyItems(int startIndex, int numberOfItems, ShopFilter filter)
@@ -402,7 +425,7 @@ public class ShopMenu
         while (true)
         {
             Console.Clear();
-            Console.WriteLine($"=== BUY ITEMS ===\nShopper: {buyer.Name} - Gold: {buyer.GoldPieces} gp\n");
+            Console.WriteLine($"=== BUY ITEMS ===\nShopper: {buyer.Name} - Money: {Shop.FormatMoney(buyer)}\n");
             if (note != null)
                 Console.WriteLine($"{note}\nYou can keep buying: choose another item below.\n");
 
@@ -412,18 +435,28 @@ public class ShopMenu
                 var notEquipableTag = !Shop.IsUsableBy(buyer, it) ? " (Not Usable)" : string.Empty;
                 var stockText = GetStockDisplay(it);
                 var label = GetShopLabel(i - startIndex);
-                Console.WriteLine($"{label}. {it.Name}{notEquipableTag} ({it.Cost} gp) - Stock: {stockText}");
+                Console.WriteLine($"{label}. {it.Name}{notEquipableTag} ({Shop.FormatCost(it)}) - Stock: {stockText}");
             }
 
             var hasNext = startIndex + numberOfItems < items.Count;
             var hasPrev = startIndex > 0;
-            var hints = new List<string> { "A-Z buy that item" };
-            if (hasNext) hints.Add("> next page");
-            if (hasPrev) hints.Add("< previous page");
-            hints.Add("Enter/Esc cancel (leave without buying)");
-            Console.WriteLine($"\n{string.Join(" | ", hints)}");
+            Console.WriteLine();
+            Console.WriteLine("A-Z buy that item");
+            if (hasNext) Console.WriteLine("> Next page");
+            if (hasPrev) Console.WriteLine("< Previous page");
+            Console.WriteLine("Enter Leave (without buying)");
             Console.Write("Choose: ");
             Console.ClickableLetters = true;
+            var previousClickHandler = Console.ClickHandler;
+            Console.ClickHandler = (text, _) =>
+            {
+                var line = text.Trim();
+                if (line.StartsWith("> Next page", StringComparison.Ordinal)) Console.EnqueueText(">");
+                else if (line.StartsWith("< Previous page", StringComparison.Ordinal)) Console.EnqueueText("<");
+                else if (line.StartsWith("Enter Leave", StringComparison.Ordinal)) Console.EnqueueText("\r");
+                else return false;
+                return true;
+            };
             try
             {
                 var key = Console.ReadKey(true);
@@ -456,6 +489,7 @@ public class ShopMenu
             finally
             {
                 Console.ClickableLetters = false;
+                Console.ClickHandler = previousClickHandler;
             }
         }
     }
@@ -463,54 +497,21 @@ public class ShopMenu
     /// <summary>Tries to buy one item and returns the text to show about it.</summary>
     private string BuyOne(Item it, Character buyer, Party party)
     {
-        var text = new System.Text.StringBuilder();
-        text.AppendLine($"Gold before: {buyer.GoldPieces} gp");
-
-        if (!Shop.InStock(it))
+        var quantity = 1;
+        if (LightSources.IsBoughtInQuantity(it))
         {
-            text.Append("This item is out of stock.");
-        }
-        else if (buyer.GoldPieces < it.Cost)
-        {
-            text.Append("Not enough gold to buy this item.");
-        }
-        else
-        {
-            var purchased = new Item
-            {
-                Name = it.Name,
-                Type = it.Type,
-                Slot = it.Slot,
-                Cost = it.Cost,
-                Weight = it.Weight,
-                ToHitBonus = it.ToHitBonus,
-                Status = it.Status,
-                IsShopBuyable = it.IsShopBuyable,
-                StockQuantity = it.StockQuantity,
-                ArmorClassBonus = it.ArmorClassBonus,
-                Damage = it.Damage,
-                DamageVsLarge = it.DamageVsLarge,
-                IsTwoHanded = it.IsTwoHanded,
-                AllowedClasses = new System.Collections.Generic.List<CharacterClass>(it.AllowedClasses),
-                SpecialAbilities = new System.Collections.Generic.List<string>(it.SpecialAbilities)
-            };
-
-            if (!buyer.CanCarry(purchased))
-                text.Append(buyer.CannotCarryMessage);
-            else if (!_itemRepo.TryAdjustStock(it.Name, -1))
-                text.Append("Unable to update stock for this item.");
-            else
-            {
-                buyer.GoldPieces -= it.Cost;
-                buyer.TryReceiveItem(purchased);
-                text.AppendLine($"Bought {it.Name} for {it.Cost} gp.");
-                text.Append($"Gold after: {buyer.GoldPieces} gp");
-                _charRepo.Save(buyer);
-                _partyRepo.Save(party);
-            }
+            Console.Write($"\nHow many {it.Name}? (1-99, Enter = 1): ");
+            var raw = (Console.ReadLine() ?? string.Empty).Trim();
+            if (raw.Length > 0 && !int.TryParse(raw, out quantity))
+                return "Invalid quantity.";
+            if (quantity < 1)
+                return "Nothing bought.";
+            quantity = Math.Min(quantity, 99);
         }
 
-        return text.ToString();
+        var before = Shop.FormatMoney(buyer);
+        var result = Shop.Buy(buyer, it, _itemRepo, _charRepo, _partyRepo, party, quantity);
+        return $"Money before: {before}{Environment.NewLine}{result}{Environment.NewLine}Money after: {Shop.FormatMoney(buyer)}";
     }
 
     /// <summary>
@@ -585,6 +586,13 @@ public class ShopMenu
         {
             Console.WriteLine("No valid party members found.");
             Console.ReadKey(true);
+            return true;
+        }
+
+        if (resolvedMembers.Count == 1)
+        {
+            party.CurrentShopperIndex = party.Members.IndexOf(resolvedMembers[0].Name);
+            _partyRepo.Save(party);
             return true;
         }
 

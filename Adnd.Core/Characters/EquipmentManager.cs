@@ -325,12 +325,10 @@ public static class EquipmentManager
             return;
         }
 
-        if ((slot == EquipmentSlot.Ring1 || slot == EquipmentSlot.Ring2)
-            && IsRingOfInvisibility(equipped))
-        {
-            c.DeactivateRingInvisibility();
-        }
+        equipped.IsLit = false;
 
+        if ((slot == EquipmentSlot.Ring1 || slot == EquipmentSlot.Ring2) && IsRingOfInvisibility(equipped))
+            c.DeactivateRingInvisibility();
         // For two-handed occupancy mirrored in both hand slots, ensure AC/inventory are adjusted once.
         if (movedItems.Add(equipped))
         {

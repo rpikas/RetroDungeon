@@ -357,7 +357,7 @@ export function buildOoze(ctx) {
   const cube = spec.ooze === 'cube';
   const m = new T.MeshPhysicalMaterial({
     color: spec.color, roughness: spec.ooze === 'pudding' ? 0.15 : 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
-    transparent: cube || spec.ooze === 'jelly', opacity: cube ? 0.6 : spec.ooze === 'jelly' ? 0.85 : 1
+    transparent: cube || spec.ooze === 'jelly',     opacity: cube ? 0.38 : spec.ooze === 'jelly' ? 0.85 : 1, depthWrite: !cube
   });
   const blob = (rx, ry, rz, x, y, z) => {
     const mesh = new T.Mesh(new T.SphereGeometry(1, 28, 20), m);
@@ -371,15 +371,96 @@ export function buildOoze(ctx) {
     const box = new T.Mesh(new T.BoxGeometry(1.5, 1.5, 1.5), m);
     box.position.y = 0.78;
     g.add(box);
-    const debris = new T.MeshStandardMaterial({ color: 0xd8d0b8, roughness: 0.8 });
-    for (let i = 0; i < 5; i++) {
-      const b = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 0.4, 6), debris);
-      b.position.set((Math.random() - 0.5) * 0.9, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 0.9);
-      b.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-      g.add(b);
-      parts.push(b);
-    }
-    g.userData.tick = t => { box.scale.set(1 + Math.sin(t * 1.6) * 0.02, 1 - Math.sin(t * 1.6) * 0.03, 1 + Math.sin(t * 1.3) * 0.02); parts.forEach((b, i) => { b.rotation.x += 0.002 * (i + 1); }); };
+    // Everything the cube has swallowed hangs inside it: bones, skulls and the gear of dead adventurers.
+    const boneM = new T.MeshStandardMaterial({ color: 0xd8d0b8, roughness: 0.8 });
+    const darkM = new T.MeshStandardMaterial({ color: 0x1a1612, roughness: 1 });
+    const steelM = new T.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.35, metalness: 0.8 });
+    const woodM = new T.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.85 });
+    const leatherM = new T.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 });
+    const goldM = new T.MeshStandardMaterial({ color: 0xe8c040, roughness: 0.3, metalness: 0.9 });
+    const glassM = new T.MeshStandardMaterial({ color: 0xc03050, roughness: 0.1, transparent: true, opacity: 0.8 });
+    const place = (obj, x, y, z, rx = 0, ry = 0, rz = 0) => { obj.position.set(x, y, z); obj.rotation.set(rx, ry, rz); g.add(obj); parts.push(obj); return obj; };
+    const mk = (geo, mt, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, mt); o.position.set(x, y, z); return o; };
+
+    const bone = len => {
+      const b = new T.Group();
+      b.add(mk(new T.CylinderGeometry(0.03, 0.03, len, 6), boneM));
+      for (const s of [-1, 1]) for (const k of [-1, 1]) b.add(mk(new T.SphereGeometry(0.045, 8, 6), boneM, k * 0.03, s * len / 2, 0));
+      return b;
+    };
+    const skull = () => {
+      const s = new T.Group();
+      s.add(mk(new T.SphereGeometry(0.15, 14, 12), boneM, 0, 0.02, 0));
+      s.add(mk(new T.BoxGeometry(0.15, 0.07, 0.14), boneM, 0, -0.13, 0.03));
+      for (const k of [-1, 1]) s.add(mk(new T.SphereGeometry(0.04, 8, 6), darkM, k * 0.06, 0.03, 0.13));
+      s.add(mk(new T.BoxGeometry(0.03, 0.04, 0.03), darkM, 0, -0.05, 0.14));
+      return s;
+    };
+    const sword = () => {
+      const s = new T.Group();
+      s.add(mk(new T.BoxGeometry(0.07, 0.62, 0.015), steelM, 0, 0.2, 0));
+      s.add(mk(new T.BoxGeometry(0.26, 0.04, 0.04), goldM, 0, -0.12, 0));
+      s.add(mk(new T.CylinderGeometry(0.022, 0.022, 0.16, 6), leatherM, 0, -0.22, 0));
+      return s;
+    };
+    const shield = () => {
+      const s = new T.Group();
+      const disc = mk(new T.CylinderGeometry(0.28, 0.28, 0.04, 20), woodM);
+      disc.rotation.x = Math.PI / 2;
+      const boss = mk(new T.SphereGeometry(0.07, 10, 8), steelM, 0, 0, 0.03);
+      const rim = mk(new T.TorusGeometry(0.28, 0.018, 6, 24), steelM);
+      s.add(disc, boss, rim);
+      return s;
+    };
+    const helmet = () => {
+      const h = new T.Group();
+      h.add(mk(new T.SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), steelM));
+      const rim = mk(new T.TorusGeometry(0.17, 0.02, 6, 16));
+      rim.material = steelM;
+      rim.rotation.x = Math.PI / 2;
+      h.add(rim);
+      return h;
+    };
+    const pack = () => {
+      const p = new T.Group();
+      p.add(mk(new T.BoxGeometry(0.26, 0.32, 0.14), leatherM));
+      p.add(mk(new T.BoxGeometry(0.2, 0.1, 0.16), woodM, 0, 0.1, 0));
+      return p;
+    };
+    const potion = () => {
+      const p = new T.Group();
+      p.add(mk(new T.SphereGeometry(0.075, 10, 8), glassM, 0, 0, 0));
+      p.add(mk(new T.CylinderGeometry(0.025, 0.03, 0.09, 8), glassM, 0, 0.09, 0));
+      p.add(mk(new T.CylinderGeometry(0.03, 0.03, 0.03, 8), woodM, 0, 0.16, 0));
+      return p;
+    };
+    const coins = () => {
+      const c = new T.Group();
+      for (let i = 0; i < 6; i++) c.add(mk(new T.CylinderGeometry(0.035, 0.035, 0.008, 10), goldM, (i % 3) * 0.06 - 0.06, 0, Math.floor(i / 3) * 0.06 - 0.03));
+      return c;
+    };
+    const torch = () => {
+      const t = new T.Group();
+      t.add(mk(new T.CylinderGeometry(0.02, 0.026, 0.4, 6), woodM));
+      t.add(mk(new T.CylinderGeometry(0.035, 0.022, 0.08, 8), darkM, 0, 0.22, 0));
+      return t;
+    };
+
+    // Fixed spread so every item stays inside the cube and is readable from the front; the idle tick only turns them.
+    const spots = [
+      [-0.35, 0.45, 0.1], [0.3, 0.55, -0.2], [0, 0.35, 0.3], [0.35, 1.1, 0.25], [-0.3, 1.15, -0.15],
+      [-0.05, 0.85, 0.3], [0.1, 1.2, -0.3], [-0.4, 0.8, 0.3], [0.4, 0.85, 0.05], [0.0, 0.7, -0.25], [0.2, 0.3, -0.3]
+    ];
+    const tilt = (obj, i, rz) => place(obj, ...spots[i], 0, (i * 1.7) % 1.2 - 0.6, rz);
+    tilt(bone(0.5), 0, 0.9); tilt(bone(0.45), 1, -0.5); tilt(bone(0.4), 2, 1.4); tilt(bone(0.45), 3, -1.1);
+    tilt(skull(), 4, 0.15); tilt(skull(), 5, -0.2);
+    tilt(sword(), 6, -0.7); tilt(shield(), 7, 0); tilt(helmet(), 8, 0); tilt(pack(), 9, 0.2);
+    tilt(potion(), 10, 0.3); place(coins(), 0.3, 0.2, 0.3); place(torch(), -0.45, 0.75, -0.3, 0, 0, 0.25);
+
+    g.userData.tick = t => {
+      box.scale.set(1 + Math.sin(t * 1.6) * 0.02, 1 - Math.sin(t * 1.6) * 0.03, 1 + Math.sin(t * 1.3) * 0.02);
+      parts.forEach((b, i) => { b.rotation.y += 0.002 * (i % 3 + 1); b.position.y += Math.sin(t * 0.8 + i) * 0.0004; });
+    };
     return g;
   }
   // A low heaped mound with lobes and trailing pseudopods.
@@ -707,6 +788,247 @@ export function buildWasp(ctx) {
   g.userData.tick = t => {
     for (const w of wings) w.rotation.z = w.userData.s * Math.sin(t * 60 + (w.userData.len < 1 ? 1 : 0)) * 0.45;
     g.rotation.x = Math.sin(t * 1.5) * 0.06 - 0.12;
+  };
+  return g;
+}
+
+// ---- Manes: gaunt, pot-bellied, long-armed lesser demon with stringy hair, one big eye and a raised clawed hand ----
+export function buildManes(ctx) {
+  const { THREE: T, mat, flat, V, ellipsoid, limb } = ctx;
+  const g = new T.Group();
+  const skin = mat(0x9aa08a, 'skin', { roughness: 0.9 });
+  const belly = mat(0xb4b49c, 'skin', { roughness: 0.9 });
+  const dark = mat(0x4a4e40, 'skin', { roughness: 0.9 });
+  const hairMat = flat(0x17150f);
+  const clawMat = flat(0xe4dcc0);
+  const teeth = flat(0xe8e2c8);
+
+  const body = new T.Group();
+  g.add(body);
+  body.add(ellipsoid(0.24, 0.24, 0.16, skin, V(0, 1.38, 0)));               // narrow chest
+  body.add(ellipsoid(0.27, 0.3, 0.24, belly, V(0, 1.04, 0.05)));             // big round belly
+  body.add(ellipsoid(0.2, 0.14, 0.14, skin, V(0, 0.72, 0)));                 // hips
+  for (const s of [-1, 1]) {
+    body.add(limb(V(s * 0.13, 0.72, 0), V(s * 0.2, 0.4, 0.06), 0.075, 0.055, skin));
+    body.add(limb(V(s * 0.2, 0.4, 0.06), V(s * 0.2, 0.08, 0.0), 0.055, 0.04, skin));
+    body.add(ellipsoid(0.07, 0.04, 0.14, dark, V(s * 0.2, 0.04, 0.08)));
+    for (let t = -1; t <= 1; t++) body.add(spike(T, V(s * 0.2 + t * 0.04, 0.04, 0.2), V(s * 0.2 + t * 0.05, 0.03, 0.31), 0.016, clawMat));
+  }
+
+  // Arms: the left (viewer's right) hangs and clutches; the right is raised with spread claws.
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const shoulder = new T.Group();
+    shoulder.position.set(s * 0.27, 1.48, 0);
+    const raised = s === 1;
+    const elbow = raised ? V(s * 0.38, 1.6, 0.08) : V(s * 0.36, 1.12, 0.1);
+    const hand = raised ? V(s * 0.46, 1.95, 0.14) : V(s * 0.28, 0.9, 0.28);
+    const sh = shoulder.position;
+    shoulder.add(limb(V(0, 0, 0), elbow.clone().sub(sh), 0.055, 0.042, skin));
+    shoulder.add(limb(elbow.clone().sub(sh), hand.clone().sub(sh), 0.042, 0.032, skin));
+    const palm = hand.clone().sub(sh);
+    shoulder.add(ellipsoid(0.06, 0.07, 0.03, skin, palm));
+    for (let f = -2; f <= 2; f++) {
+      const base = palm.clone().add(V(f * 0.03, 0.05, 0));
+      const tip = base.clone().add(V(f * 0.05, raised ? 0.22 : 0.08, raised ? 0.02 : 0.1));
+      shoulder.add(limb(base, tip, 0.014, 0.008, skin));
+      shoulder.add(spike(T, tip, tip.clone().add(V(f * 0.02, raised ? 0.06 : 0.02, 0.03)), 0.01, clawMat));
+    }
+    body.add(shoulder);
+    arms.push({ shoulder, raised });
+  }
+
+  // Head: bald dome, one huge staring eye, a wide toothy grin and long stringy hair hanging down the back.
+  const head = new T.Group();
+  head.position.set(0, 1.66, 0.04);
+  body.add(head);
+  head.add(ellipsoid(0.17, 0.2, 0.17, skin));
+  head.add(ellipsoid(0.11, 0.08, 0.1, skin, V(0, -0.12, 0.06)));           // jaw
+  // Two staring eyes with dark pupils under a heavy brow.
+  for (const s of [-1, 1]) {
+    head.add(smooth(T, 0.05, 0.055, 0.035, flat(0xf0eee0, { roughness: 0.2 }), V(s * 0.075, 0.05, 0.15)));
+    head.add(smooth(T, 0.022, 0.022, 0.016, flat(0x101010), V(s * 0.075, 0.05, 0.18)));
+  }
+  for (const s of [-1, 1]) head.add(smooth(T, 0.06, 0.02, 0.04, dark, V(s * 0.075, 0.115, 0.14), { z: -s * 0.3 }));   // heavy brows
+  head.add(smooth(T, 0.09, 0.025, 0.03, flat(0x2a0e0e), V(0, -0.1, 0.15)));
+  for (let i = -3; i <= 3; i++) head.add(spike(T, V(i * 0.022, -0.085, 0.165), V(i * 0.022, -0.125, 0.17), 0.009, teeth));
+  for (const s of [-1, 1]) head.add(smooth(T, 0.03, 0.05, 0.02, skin, V(s * 0.17, 0.0, 0)));   // ears
+  const hairs = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24 - 0.5) * 3.4;
+    const root = V(Math.sin(a) * 0.15, 0.12 + Math.cos(a) * 0.04, -0.06 - Math.abs(a) * 0.015);
+    const tip = root.clone().add(V(Math.sin(a) * 0.12, -0.45 - (i % 4) * 0.12, -0.12));
+    const strand = limb(root, tip, 0.011, 0.004, hairMat);
+    head.add(strand);
+    hairs.push(strand);
+  }
+  head.rotation.x = 0.12;
+
+  g.userData.tick = t => {
+    body.rotation.x = 0.1 + Math.sin(t * 1.4) * 0.02;
+    for (const a of arms) a.shoulder.rotation.z = a.raised ? Math.sin(t * 2.2) * 0.12 : Math.sin(t * 1.5) * 0.05;
+    head.rotation.y = Math.sin(t * 0.9) * 0.12;
+  };
+  return g;
+}
+
+// ---- Rust monster: armoured, plated shell, thin legs, two long feelers and a ribbed tail ending in a propeller ---------
+export function buildRustMonster(ctx) {
+  const { THREE: T, mat, flat, V, limb } = ctx;
+  const g = new T.Group();
+  const shell = mat(0x8a5a3a, 'skin', { roughness: 0.85, metalness: 0.2 });
+  const plate = mat(0xa8704a, 'skin', { roughness: 0.8, metalness: 0.25 });
+  const rust = mat(0x6a3a22, 'skin', { roughness: 0.95 });
+  const bone = mat(0xc8bca0, 'skin', { roughness: 0.8 });
+  const dark = flat(0x120a06);
+
+  // Domed shell tiled with lumpy plates.
+  const body = new T.Group();
+  g.add(body);
+  body.add(smooth(T, 0.4, 0.3, 0.58, rust, V(0, 0.78, 0)));
+  const rows = [[0.18, 3, 0.15], [0.45, 7, 0.15], [0.72, 11, 0.14], [1.0, 14, 0.14], [1.27, 17, 0.13]];
+  let k = 0;
+  for (const [phi, count, size] of rows) {
+    for (let i = 0; i < count; i++) {
+      const th = (i / count) * Math.PI * 2 + (k % 2) * 0.2;
+      const x = Math.sin(phi) * Math.cos(th) * 0.4, y = Math.cos(phi) * 0.3, z = Math.sin(phi) * Math.sin(th) * 0.58;
+      const p = smooth(T, size, size * 0.4, size, k++ % 3 ? plate : shell, V(x * 1.03, 0.78 + y * 1.03, z * 1.03));
+      p.quaternion.setFromUnitVectors(V(0, 1, 0), V(x / 0.16, y / 0.09, z / 0.34).normalize());
+      body.add(p);
+    }
+  }
+  body.add(smooth(T, 0.13, 0.05, 0.13, plate, V(0, 1.085, 0)));
+
+  // Thin, bony legs: front pair reach forward, hind pair splay back.
+  const legMat = bone;
+  for (const s of [-1, 1]) {
+    for (const front of [true, false]) {
+      const z = front ? 0.38 : -0.34;
+      const hip = V(s * 0.3, 0.62, z);
+      const knee = V(s * 0.48, 0.38, z + (front ? 0.14 : -0.12));
+      const foot = V(s * 0.42, 0.03, z + (front ? 0.36 : -0.08));
+      g.add(limb(hip, knee, 0.05, 0.035, legMat), limb(knee, foot, 0.035, 0.022, legMat));
+      for (const t of [-1, 0, 1]) g.add(spike(T, foot.clone().add(V(0, 0.01, 0.02)), foot.clone().add(V(t * 0.06 + s * 0.02, 0, 0.2)), 0.014, dark));
+    }
+  }
+
+  // Small low head with a dark mouth.
+  const head = new T.Group();
+  head.position.set(0, 0.52, 0.66);
+  g.add(head);
+  head.add(smooth(T, 0.12, 0.1, 0.17, bone, V(0, 0, 0.05)));
+  head.add(smooth(T, 0.07, 0.04, 0.09, dark, V(0, -0.05, 0.16)));
+  for (const s of [-1, 1]) head.add(smooth(T, 0.025, 0.025, 0.025, dark, V(s * 0.07, 0.04, 0.15)));
+
+  // Two very long, thin feelers that trail up and back from the head.
+  const feelers = [];
+  for (const s of [-1, 1]) {
+    const f = new T.Group();
+    f.position.set(s * 0.05, 0.03, 0.14);
+    const pts = [V(0, 0, 0), V(s * 0.1, 0.1, -0.1), V(s * 0.2, 0.32, -0.35), V(s * 0.3, 0.6, -0.7), V(s * 0.4, 0.8, -1.1)];
+    for (let i = 1; i < pts.length; i++) f.add(limb(pts[i - 1], pts[i], 0.014 - i * 0.002, 0.012 - i * 0.002, bone));
+    head.add(f);
+    feelers.push({ f, s });
+  }
+
+  // Ribbed tail curling up behind the shell and ending in a two-bladed propeller.
+  const tail = new T.Group();
+  tail.position.set(0, 0.7, -0.5);
+  g.add(tail);
+  const n = 12;
+  let prev = V(0, 0, 0);
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    const p = V(0, 0.05 + u * 1.05 + Math.sin(u * Math.PI) * 0.02, -0.15 - Math.sin(u * Math.PI * 0.9) * 0.55);
+    tail.add(limb(prev, p, 0.07 - u * 0.03, 0.065 - u * 0.03, bone));
+    tail.add(smooth(T, 0.09 - u * 0.04, 0.025, 0.09 - u * 0.04, plate, p));
+    prev = p;
+  }
+  const prop = new T.Group();
+  prop.position.copy(prev).add(V(0, 0.08, 0));
+  const bladeMat = flat(0xd8ccae, { roughness: 0.6 });
+  prop.add(smooth(T, 0.04, 0.04, 0.04, bone));
+  for (const s of [-1, 1]) prop.add(smooth(T, 0.28, 0.03, 0.075, bladeMat, V(s * 0.17, 0, 0), { z: s * 0.35 }));
+  tail.add(prop);
+
+  g.userData.tick = t => {
+    tail.rotation.y = Math.sin(t * 1.3) * 0.12;
+    prop.rotation.y = t * 5;
+    for (const { f, s } of feelers) { f.rotation.y = Math.sin(t * 1.8 + s) * 0.08; f.rotation.z = Math.sin(t * 1.4 + s) * 0.05; }
+    head.rotation.y = Math.sin(t * 0.9) * 0.1;
+    body.position.y = Math.sin(t * 2) * 0.01;
+  };
+  return g;
+}
+
+// ---- Shadow: a ragged mass of darkness with two glaring white eyes and long, clawed hands -------------------------
+export function buildShadow(ctx) {
+  const { THREE: T, V, limb } = ctx;
+  const g = new T.Group();
+  const dark = new T.MeshStandardMaterial({ color: 0x0b0b10, roughness: 1, metalness: 0 });
+  const dim = new T.MeshStandardMaterial({ color: 0x15151c, roughness: 1, metalness: 0 });
+  const eyeMat = new T.MeshBasicMaterial({ color: 0xffffff });
+  const claw = new T.MeshStandardMaterial({ color: 0xcfcab8, roughness: 0.5 });
+
+  const body = new T.Group();
+  g.add(body);
+  body.add(smooth(T, 0.55, 0.7, 0.4, dark, V(0, 0.95, 0)));        // hunched torso of shadow
+  body.add(smooth(T, 0.75, 0.35, 0.6, dim, V(0, 0.4, -0.1)));      // low trailing mass
+  const head = new T.Group();
+  head.position.set(0, 1.62, 0.12);
+  body.add(head);
+  head.add(smooth(T, 0.3, 0.36, 0.28, dark));
+  for (const s of [-1, 1]) {
+    const e = smooth(T, 0.07, 0.035, 0.02, eyeMat, V(s * 0.11, 0.04, 0.26), { z: -s * 0.35 });
+    head.add(e);
+  }
+  // Wispy hair-like tatters rising off the head.
+  const wisps = [];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14 - 0.5) * 3.2;
+    const root = V(Math.sin(a) * 0.2, 0.28, -0.04 - Math.abs(a) * 0.02);
+    const tip = root.clone().add(V(Math.sin(a) * 0.22, 0.12 + (i % 3) * 0.08, -0.3 - (i % 4) * 0.06));
+    const w = limb(root, tip, 0.02, 0.004, dark);
+    head.add(w);
+    wisps.push(w);
+  }
+
+  // Ragged hanging tatters all round the body and trailing behind.
+  const tatters = [];
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2;
+    const r = 0.45 + (i % 3) * 0.12;
+    const top = V(Math.cos(a) * r * 0.8, 1.0 + (i % 4) * 0.1, Math.sin(a) * r * 0.55);
+    const bot = V(Math.cos(a) * (r + 0.2), 0.0 + (i % 5) * 0.06, Math.sin(a) * (r + 0.2) * 0.75 - 0.15);
+    const t = new T.Group();
+    t.add(limb(top, bot, 0.05, 0.008, i % 2 ? dark : dim));
+    body.add(t);
+    tatters.push({ t, p: i });
+  }
+
+  // Arms reaching forward, each ending in a big hand with long hooked claws.
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const arm = new T.Group();
+    arm.position.set(s * 0.45, 1.3, 0.05);
+    const elbow = V(s * 0.3, -0.25, 0.35), hand = V(s * 0.15, -0.55, 0.75);
+    arm.add(limb(V(0, 0, 0), elbow, 0.12, 0.09, dark), limb(elbow, hand, 0.09, 0.07, dark));
+    arm.add(smooth(T, 0.1, 0.07, 0.12, dark, hand.clone().add(V(0, 0, 0.05))));
+    for (let f = -2; f <= 2; f++) {
+      const b = hand.clone().add(V(f * 0.045, -0.02, 0.1));
+      const tip = b.clone().add(V(f * 0.06 + s * 0.02, -0.2, 0.34));
+      arm.add(spike(T, b, tip, 0.026, claw));
+    }
+    body.add(arm);
+    arms.push({ arm, s });
+  }
+
+  g.userData.tick = t => {
+    body.position.y = Math.sin(t * 1.3) * 0.04;
+    head.rotation.y = Math.sin(t * 0.7) * 0.15;
+    for (const { arm, s } of arms) { arm.rotation.x = Math.sin(t * 1.6 + s) * 0.1; arm.rotation.z = s * (0.05 + Math.sin(t * 1.1) * 0.05); }
+    for (const { t: tt, p } of tatters) tt.rotation.z = Math.sin(t * 1.8 + p) * 0.06;
+    for (const w of wisps) w.rotation.z = Math.sin(t * 2.4 + w.position.x * 9) * 0.1;
   };
   return g;
 }

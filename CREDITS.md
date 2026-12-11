@@ -30,6 +30,14 @@ Models are scaled, re-coloured and animated for the game.
 | Golem (`metal_golem__maplestory.glb`) | MooKorea | https://sketchfab.com/3d-models/none-1a6b0ef116b14ae7a6f70dbfbe9ef671 |
 | Vampire (`victorian_vampire.glb`) | Queen Rose | https://sketchfab.com/3d-models/none-668e21f076f047f7a1f21b18691f16ba |
 | Piercer (`stalactite_with_a_touch_of_moss.glb`), "Stalactite with a touch of moss" | MaJarGraphics | https://sketchfab.com/3d-models/stalactite-with-a-touch-of-moss-9fdcc98d94294d1fa91c98b9e44b44dd |
+| Yellow Mold (`stump_now_with_bigger_mushrooms.glb`), "Stump now with bigger mushrooms" | author unknown (user-supplied) | |
+| Su-Monster (`low_poly_curious_monkey_3d_model_free.glb`), "Low Poly Curious Monkey" (recoloured) | author unknown (user-supplied) | |
+| Poisonous Toad (`toad_2.glb`), "Toad 2" | author unknown (user-supplied) | |
+| Hell Hound (`nightmare_creatures_1_-_hell_hound.glb`), "Nightmare Creatures 1 - Hell Hound" | author unknown (user-supplied) | |
+| Carnivorous Ape (`great_ape_dbsz.glb`), "Great Ape" | author unknown (user-supplied) | |
+| Violet Fungi (`mushroom.glb`), "Mushroom" | author unknown (user-supplied) | |
+| Wererat (`bipedal_rat_creature.glb`), "Bipedal Rat Creature" | author unknown (user-supplied) | |
+| Lemure Devil (`mud_worm.glb`), "Mud Worm" | author unknown (user-supplied) | |
 | Hobgoblin (`dd_heroes_2003_-_hobgoblin.glb`), "DD Heroes 2003 - Hobgoblin" | author unknown (user-supplied) | |
 | Troglodyte (`baldurs_gate_da2_-_troglodyte.glb`), "Baldur's Gate: DA2 - Troglodyte" | Ziggertron | https://sketchfab.com/Ziggertron |
 | Giant (`baldurs_gate_da2_-_hill_giant.glb`), "Baldur's Gate: DA2 - Hill Giant" | Ziggertron | https://sketchfab.com/3d-models/baldurs-gate-da2-hill-giant-0a8324af3fd44100a741f5a6f48604ba |

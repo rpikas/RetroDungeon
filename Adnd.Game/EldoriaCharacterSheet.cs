@@ -97,12 +97,16 @@ internal sealed class EldoriaCharacterSheet
                 slot = slot.ToString(),
                 item = it?.DisplayName,
                 cursed = it?.IsCursed == true,
+                light = slot == EquipmentSlot.OffHand && LightSources.IsLightSource(it)
+                    ? new { lit = it!.IsLit, can = LightSources.CanToggle(c) } : null,
                 info = it == null ? "" : ItemInfo(it)
             };
         }).ToList();
 
-        var inventory = c.Inventory.Select((it, i) =>
+        var inventory = LightSources.StackedEntries(c).Select(entry =>
         {
+            var (i, units) = entry;
+            var it = c.Inventory[i];
             var usable = CanEquipType(it)
                          && EquipmentManager.MeetsClassRequirement(c, it) && EquipmentManager.MeetsAlignmentRequirement(c, it);
             var slots = usable
@@ -113,10 +117,12 @@ internal sealed class EldoriaCharacterSheet
                 i,
                 name = it.DisplayName,
                 type = it.Type.ToString(),
-                qty = it.Quantity,
-                weight = it.Weight,
+                qty = it.Quantity > 0 ? it.Quantity : units,
+                weight = it.Weight * units,
+                canLight = LightSources.CanUseTinderBox(c, it),
                 info = ItemInfo(it),
                 cursed = it.IsCursed,
+                stack = LightSources.IsLightSource(it) || LightSources.IsFuel(it),
                 versatile = it.IsVersatileWeapon,
                 canEquip = slots.Count > 0,
                 restricted = CanEquipType(it) && !usable,
@@ -306,6 +312,7 @@ internal sealed class EldoriaCharacterSheet
         if (it.Quantity > 0 && it.Type == ItemType.Misc) parts.Add($"x{it.Quantity}");
         if (it.IsTwoHanded) parts.Add("two-handed");
         if (it.IsCursed) parts.Add("cursed");
+        if (LightSources.IsLightSource(it)) parts.Add(LightSources.Describe(it));
         return string.Join(" · ", parts);
     }
 

@@ -234,6 +234,10 @@ public static class WizardryRules
     /// <summary>A Wizardry Ninja critical hit chance after a successful hit: 2% per level, capped at 50%.</summary>
     public static int NinjaCriticalChancePercent(int ninjaLevel) => Math.Clamp(ninjaLevel * 2, 0, 50);
 
+    /// <summary>Chance to escape when running: 50% +/- 5% per level of difference, always between 25% and 75%.</summary>
+    public static int EscapeChancePercent(double averagePartyLevel, int highestMonsterLevel) =>
+        Math.Clamp(50 + (int)Math.Round((averagePartyLevel - highestMonsterLevel) * 5), 25, 75);
+
     /// <summary>A monster avoids the Ninja critical when (monster level + 10) is at least a 0..34 roll.</summary>
     public static bool MonsterAvoidsNinjaCritical(int monsterLevel, int roll0To34) => monsterLevel + 10 >= roll0To34;
 

@@ -537,7 +537,8 @@ public sealed partial class CombatResolver
             case CombatActionType.Run:
                 InterruptChantForAction(state, member);
                 state.PartyAttemptedRun = true;
-                events.Add(new CombatEvent($"{member.Name} tries to run!"));
+                if (!session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry))
+                    events.Add(new CombatEvent($"{member.Name} tries to run!"));
                 break;
         }
 

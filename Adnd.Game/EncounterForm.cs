@@ -1204,7 +1204,7 @@ public sealed class EncounterForm : Form
             options.Add(new ViewerPromptOption("dispellUndead", "Dispell undead"));
         if (!isLycanthropeTransformed && character.IsPaladin())
             options.Add(new ViewerPromptOption("layOnHands", character.LayOnHandsUsedToday ? "Lay on Hands (used today)" : "Lay on Hands"));
-        if (!isLycanthropeTransformed && CanUseMonkBodyHeal(character))
+        if (!IsWizardryStyle && !isLycanthropeTransformed && CanUseMonkBodyHeal(character))
             options.Add(new ViewerPromptOption("monkBodyHeal", character.MonkBodyHealUsedToday ? "Body Heal (used today)" : "Body Heal"));
         if (!isLycanthropeTransformed)
             options.Add(new ViewerPromptOption("useItem", "Use an item"));
@@ -2304,6 +2304,9 @@ public sealed class EncounterForm : Form
 
     private void ChooseMonkBodyHealAction()
     {
+        if (IsWizardryStyle)
+            return;
+
         if (_currentIndex < 0 || _currentIndex >= _party.Count)
             return;
 

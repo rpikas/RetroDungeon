@@ -33,7 +33,7 @@ public sealed partial class CombatResolver
 
         monster.HasFled = true;
         monster.CurrentHitPoints = 0;
-        events.Add(new CombatEvent($"{monster.DisplayName} is demoralized and runs away!"));
+        events.Add(new CombatEvent($"{monster.DisplayName} runs away!"));
         return true;
     }
 

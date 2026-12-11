@@ -29,32 +29,52 @@ public static class Shop
             : Math.Max(0, item.Cost * 10);
     }
 
+    // The price in copper, the smallest coin, so something can cost less than 1 sp.
+    public static int CostInCopperPieces(Item item)
+    {
+        if (item == null)
+            return 0;
+
+        return item.CostCopperPieces > 0 ? item.CostCopperPieces : CostInSilverPieces(item) * 10;
+    }
+
     // Wizardry only has gold; silver is an AD&D coin.
     private static bool GoldOnly => GameRulesProvider.Current.Rules == Ruleset.Wizardry;
 
     public static string FormatPurse(Character c)
         => GoldOnly ? $"{c.GoldPieces} gp" : $"{c.GoldPieces} gp, {c.SilverPieces} sp";
 
-    public static string FormatCostFromSilverPieces(int totalSp)
+    // Every coin the character holds, in gp/sp/cp, even when zero. Wizardry only has gold.
+    public static string FormatMoney(Character c)
     {
-        totalSp = Math.Max(0, totalSp);
         if (GoldOnly)
-            return $"{(totalSp + 5) / 10} gp";
+            return $"{c.GoldPieces} gp";
 
-        if (totalSp < 10)
-            return $"{totalSp} sp";
+        var cp = ToCopperPieces(c);
+        return $"{cp / 100} gp, {cp % 100 / 10} sp, {cp % 10} cp";
+    }
 
-        var gp = totalSp / 10;
-        var sp = totalSp % 10;
+    public static string FormatCostFromSilverPieces(int totalSp)
+        => FormatCostFromCopperPieces(Math.Max(0, totalSp) * 10);
 
-        if (sp == 0)
-            return $"{gp} gp";
+    public static string FormatCostFromCopperPieces(int totalCp)
+    {
+        totalCp = Math.Max(0, totalCp);
+        if (GoldOnly)
+            return $"{(totalCp + 50) / 100} gp";
 
-        return $"{gp} gp {sp} sp";
+        var gp = totalCp / 100;
+        var sp = totalCp % 100 / 10;
+        var cp = totalCp % 10;
+        var parts = new List<string>();
+        if (gp > 0) parts.Add($"{gp} gp");
+        if (sp > 0) parts.Add($"{sp} sp");
+        if (cp > 0) parts.Add($"{cp} cp");
+        return parts.Count == 0 ? "0 sp" : string.Join(" ", parts);
     }
 
     public static string FormatCost(Item item)
-        => FormatCostFromSilverPieces(CostInSilverPieces(item));
+        => FormatCostFromCopperPieces(CostInCopperPieces(item));
 
     public static string FormatBoltacItemStat(Item item)
     {
@@ -108,7 +128,7 @@ public static class Shop
             .ThenBy(i => IsArmorLike(i) ? ArmorSlotOrder(i) : 0)
             .ThenBy(IsMagical)
             .ThenBy(i => IsArmorLike(i) ? i.ArmorClassBonus : 0)
-            .ThenBy(i => IsArmorLike(i) ? 0 : CostInSilverPieces(i))
+            .ThenBy(i => IsArmorLike(i) ? 0 : CostInCopperPieces(i))
             .ToList();
 
     private static bool IsArmorLike(Item i) => i.Type == ItemType.Armor || i.Type == ItemType.Shield;
@@ -207,6 +227,7 @@ public static class Shop
         Slot = it.Slot,
         Cost = it.Cost,
         CostSilverPieces = it.CostSilverPieces,
+        CostCopperPieces = it.CostCopperPieces,
         Weight = it.Weight,
         ToHitBonus = it.ToHitBonus,
         Status = it.Status,
@@ -221,7 +242,10 @@ public static class Shop
         RequiresAmmo = it.RequiresAmmo,
         AmmoType = it.AmmoType,
         Quantity = it.Quantity,
-        AllowedClasses = new List<CharacterClass>(it.AllowedClasses),
+        StackSize = it.StackSize,
+        BurnMinutes = it.BurnMinutes,
+        LightRadius = it.LightRadius,
+        FuelItem = it.FuelItem,
         SpecialAbilities = new List<string>(it.SpecialAbilities)
     };
 
@@ -233,15 +257,40 @@ public static class Shop
     /// than failing before.
     /// </summary>
     public static string Buy(Character buyer, Item shelfItem, ItemRepository items,
-                             CharacterRepository characters, PartyRepository parties, Party party)
+                             CharacterRepository characters, PartyRepository parties, Party party, int quantity = 1)
+    {
+        quantity = Math.Max(1, quantity);
+        var bought = 0;
+        var spentCp = 0;
+        string? failure = null;
+
+        for (; bought < quantity; bought++)
+        {
+            failure = BuyOneUnit(buyer, shelfItem, items, characters, parties, party);
+            if (failure != null)
+                break;
+            spentCp += CostInCopperPieces(shelfItem);
+        }
+
+        if (bought == 0)
+            return failure!;
+
+        var what = bought == 1 ? shelfItem.Name : $"{bought} x {shelfItem.Name}";
+        var text = $"{buyer.Name} buys {what} for {FormatCostFromCopperPieces(spentCp)}.";
+        return failure == null ? text : $"{text} {failure}";
+    }
+
+    // Null when one unit was bought, otherwise why not.
+    private static string? BuyOneUnit(Character buyer, Item shelfItem, ItemRepository items,
+                                      CharacterRepository characters, PartyRepository parties, Party party)
     {
         if (!InStock(shelfItem))
             return $"{shelfItem.Name} is out of stock.";
 
-        var priceSp = CostInSilverPieces(shelfItem);
-        var availableSp = ToSilverPieces(buyer);
-        if (availableSp < priceSp)
-            return $"{buyer.Name} cannot afford {shelfItem.Name} ({FormatCostFromSilverPieces(priceSp)}).";
+        var priceCp = CostInCopperPieces(shelfItem);
+        var availableCp = ToCopperPieces(buyer);
+        if (availableCp < priceCp)
+            return $"{buyer.Name} cannot afford {shelfItem.Name} ({FormatCostFromCopperPieces(priceCp)}).";
 
         var purchased = CopyOf(shelfItem);
 
@@ -251,13 +300,40 @@ public static class Shop
         if (!items.TryAdjustStock(shelfItem.Name, -1))
             return $"Boltac cannot find another {shelfItem.Name}.";
 
-        SubtractSilverPieces(buyer, priceSp);
+        SubtractCopperPieces(buyer, priceCp);
         buyer.TryReceiveItem(purchased);
         characters.Save(buyer);
         parties.Save(party);
 
-        return $"{buyer.Name} buys {shelfItem.Name} for {FormatCostFromSilverPieces(priceSp)}.";
+        return null;
     }
+
+    public static int TotalCopperPieces(Character c) => ToCopperPieces(c);
+
+    private static int ToCopperPieces(Character c)
+    {
+        checked
+        {
+            return c.CopperPieces
+                   + c.SilverPieces * 10
+                   + (c.ElectrumPieces * 50)
+                   + (c.GoldPieces * 100)
+                   + (c.PlatinumPieces * 500);
+        }
+    }
+
+    // Keeps the shop accounting in gp/sp/cp.
+    private static void SetCopperPieces(Character c, int totalCp)
+    {
+        c.GoldPieces = totalCp / 100;
+        c.SilverPieces = totalCp % 100 / 10;
+        c.CopperPieces = totalCp % 10;
+        c.PlatinumPieces = 0;
+        c.ElectrumPieces = 0;
+    }
+
+    private static void SubtractCopperPieces(Character c, int costCp)
+        => SetCopperPieces(c, Math.Max(0, ToCopperPieces(c) - Math.Max(0, costCp)));
 
     private static int ToSilverPieces(Character c)
     {
@@ -269,18 +345,6 @@ public static class Shop
                    + (c.GoldPieces * 10)
                    + (c.PlatinumPieces * 50);
         }
-    }
-
-    private static void SubtractSilverPieces(Character c, int costSp)
-    {
-        var remaining = Math.Max(0, ToSilverPieces(c) - Math.Max(0, costSp));
-
-        // Keep shop accounting in gp/sp for predictable UI in Boltac.
-        c.GoldPieces = remaining / 10;
-        c.SilverPieces = remaining % 10;
-        c.PlatinumPieces = 0;
-        c.ElectrumPieces = 0;
-        c.CopperPieces = 0;
     }
 
     /// <summary>
@@ -323,14 +387,5 @@ public static class Shop
     public static int TotalSilverPieces(Character c) => ToSilverPieces(c);
 
     public static void AddSilverPieces(Character c, int amountSp)
-    {
-        var totalSp = checked(ToSilverPieces(c) + Math.Max(0, amountSp));
-
-        // Keep shop accounting in gp/sp for predictable UI in Boltac.
-        c.GoldPieces = totalSp / 10;
-        c.SilverPieces = totalSp % 10;
-        c.PlatinumPieces = 0;
-        c.ElectrumPieces = 0;
-        c.CopperPieces = 0;
-    }
+        => SetCopperPieces(c, checked(ToCopperPieces(c) + Math.Max(0, amountSp) * 10));
 }

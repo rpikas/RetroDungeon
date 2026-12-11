@@ -112,6 +112,8 @@ function addCampBuff(msg) {
   tickBuffs();
 }
 // Counts the camp spells down; when one ends the host removes its effect and sends the new party table (AC).
+// Lit lights in the party (from the host's `held` message) with the game time at which each burns out.
+let heldLights = [];
 function tickBuffs() {
   const box = document.getElementById('buffs');
   if (!box) return;
@@ -127,7 +129,8 @@ function tickBuffs() {
       }
     }
   }
-  const html = campBuffs.map(b => `<div class="buff buff-${escHtml(b.kind)}">${escHtml(b.label)} &middot; ${escHtml(b.name)} <b>${fmtLeft(b.end - now)}</b></div>`).join('');
+  const lights = heldLights.map(l => `<div class="buff buff-light">${escHtml(l.offHand)} &middot; ${escHtml(l.name)} <b>${fmtLeft(Math.max(0, l.end - now))}</b></div>`).join('');
+  const html = campBuffs.map(b => `<div class="buff buff-${escHtml(b.kind)}">${escHtml(b.label)} &middot; ${escHtml(b.name)} <b>${fmtLeft(b.end - now)}</b></div>`).join('') + lights;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
 let restCamp = null;
@@ -157,6 +160,7 @@ function showClock(announce = []) {
 }
 function advanceClock(hours) {
   const before = gameHour;
+  tickLights(hours);
   const total = gameHour + hours;
   gameDay += Math.floor(total / 24);
   gameHour = total % 24;
@@ -169,6 +173,14 @@ function advanceClock(hours) {
   showClock(events);
 }
 function tickClock(dt) { advanceClock(dt * (settings.timeScale ?? timeScale) / 3600); }
+// Lit torches, candles and lanterns burn down in game time; the host is told every few game minutes.
+let lightMinutes = 0;
+function tickLights(hours) {
+  lightMinutes += hours * 60;
+  if (lightMinutes < 5) return;
+  bridge.post({ type: 'lightTick', minutes: lightMinutes });
+  lightMinutes = 0;
+}
 let showSim = localStorage.getItem('eldoria.showSim') !== '0';
 // Settings panel (gear button, top right): which parts of the date show, and the name tags above the characters.
 {
@@ -592,7 +604,18 @@ function clearMonsters() {
     monsterGroup = null;
   }
 }
-function showMonsters(name, count, groups, art) {
+// Small monsters are drawn smaller and Large ones bigger than the medium-sized default.
+const SIZE_FACTOR = { Small: 0.7, Large: 1.35 };
+function sizedCreature(name, art, sizes) {
+  const m = createCreature(THREE, name, art?.[name]);
+  const f = SIZE_FACTOR[sizes?.[name]];
+  if (f) {
+    m.scale.multiplyScalar(f);
+    if (m.userData.flyHeight) m.userData.flyHeight *= f;
+  }
+  return m;
+}
+function showMonsters(name, count, groups, art, sizes) {
   clearMonsters();
   if (!party) return;
   monsterGroup = new THREE.Group();
@@ -601,7 +624,7 @@ function showMonsters(name, count, groups, art) {
   const origin = party.leader.position;
   let fx = -Math.sin(view.yaw), fz = -Math.cos(view.yaw);
   const shown = Math.min(count, 8);
-  const proto = createCreature(THREE, names[0], art?.[names[0]]);
+  const proto = sizedCreature(names[0], art, sizes);
   const big = proto.scale.x > 1.4;
   const ahead = dungeon ? 4.5 : 9;
   let free = Infinity;
@@ -642,7 +665,7 @@ function showMonsters(name, count, groups, art) {
       const p = showMonsters.reach(cx, cz, x, z);
       x = p.x; z = p.z;
     }
-    const m = i === 0 ? proto : createCreature(THREE, names[i], art?.[names[i]]);
+    const m = i === 0 ? proto : sizedCreature(names[i], art, sizes);
     m.position.set(x, world.heightAt(x, z) + (m.userData.flyHeight ?? 0), z);
     m.rotation.y = Math.atan2(origin.x - x, origin.z - z);
     m.userData.phase = i * 0.9;
@@ -741,6 +764,11 @@ function renderParty(rows, members) {
 bridge.onMessage(msg => {
   if (msg.type === 'party') start(msg);
   else if (msg.type === 'status') { party?.setDead(msg.dead ?? []); fx?.setPoisoned(msg.poisoned ?? []); fx?.setInvisible(msg.invisible ?? []); if (msg.rows) renderParty(msg.rows); }
+  else if (msg.type === 'held') {
+    heldLights = (msg.members ?? []).filter(h => h.lit).map(h => ({ name: h.name, offHand: h.offHand, end: gameAbs() + h.left * 60 }));
+    tickBuffs();
+    (msg.members ?? []).forEach((h, i) => party?.figures[i]?.userData.setHeld?.(h));
+  }
   else if (msg.type === 'trap') {
     const base = chestObj ? chestObj.position : party?.leader.position;
     if (base) fx?.trapFx(msg.kind, msg.targets ?? [], { x: base.x, y: base.y + 0.7, z: base.z });
@@ -758,7 +786,7 @@ bridge.onMessage(msg => {
   else if (msg.type === 'flyDenied') { addLog(msg.text); cancelFly(); }
   else if (msg.type === 'horses') { applyHorses(msg.mounted ?? [], msg.text); }
   else if (msg.type === 'flyspell') { flySeconds = msg.seconds ?? 0; flyReport = 0; if (msg.text) addLog(msg.text); }
-  else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count, msg.groups, msg.art); }
+  else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count, msg.groups, msg.art, msg.sizes); }
   else if (msg.type === 'chest') { if (msg.show) showChest(); else { endChestWork(); endChestLoot(); hideChest(); } }
   else if (msg.type === 'chestwork') startChestWork(msg);
   else if (msg.type === 'chestloot') startChestLoot(msg);

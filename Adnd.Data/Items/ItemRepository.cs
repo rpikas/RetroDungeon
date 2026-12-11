@@ -156,14 +156,17 @@ public class ItemRepository
         if (string.IsNullOrWhiteSpace(model.Name) || string.IsNullOrWhiteSpace(model.Type))
             return null;
 
+        var slot = string.IsNullOrEmpty(model.Slot) ? (EquipmentSlot?)null : Enum.Parse<EquipmentSlot>(model.Slot);
         return new Item
         {
             Name = model.Name,
             Status = ResolveStatus(model.Status),
             Type = Enum.Parse<ItemType>(model.Type),
-            Slot = string.IsNullOrEmpty(model.Slot) ? null : Enum.Parse<EquipmentSlot>(model.Slot),
+            Slot = slot,
+            StackSize = model.StackSize > 0 ? model.StackSize : slot == EquipmentSlot.Ammo ? 20 : 1,
             Cost = model.Cost,
             CostSilverPieces = model.CostSilverPieces,
+            CostCopperPieces = model.CostCopperPieces,
             Weight = model.Weight,
             ToHitBonus = model.ToHitBonus,
             IsShopBuyable = model.IsShopBuyable,
@@ -180,6 +183,9 @@ public class ItemRepository
             RequiresAmmo = model.RequiresAmmo,
             AmmoType = model.AmmoType,
             Quantity = model.Quantity,
+            BurnMinutes = model.BurnMinutes,
+            LightRadius = model.LightRadius,
+            FuelItem = model.FuelItem ?? "",
             MagicBonus = model.MagicBonus,
             SpecialAbilities = model.SpecialAbilities ?? new List<string>(),
             IsCursed = model.IsCursed,

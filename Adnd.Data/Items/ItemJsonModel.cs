@@ -8,6 +8,7 @@ public class ItemJsonModel
     public string Slot { get; set; } = "";
     public int Cost { get; set; }
     public int CostSilverPieces { get; set; } = 0;
+    public int CostCopperPieces { get; set; } = 0;
     public int Weight { get; set; } = 0;
     public int ToHitBonus { get; set; } = 0;
     public bool IsShopBuyable { get; set; } = true;
@@ -24,6 +25,10 @@ public class ItemJsonModel
     public bool RequiresAmmo { get; set; } = false;
     public string AmmoType { get; set; } = "";
     public int Quantity { get; set; } = 0;
+    public int StackSize { get; set; } = 0; // 0 = default: 20 for ammo, otherwise 1
+    public int BurnMinutes { get; set; } = 0;
+    public int LightRadius { get; set; } = 0;
+    public string FuelItem { get; set; } = "";
     public int MagicBonus { get; set; } = 0;
     public List<string> SpecialAbilities { get; set; } = new();
     public bool IsCursed { get; set; } = false;

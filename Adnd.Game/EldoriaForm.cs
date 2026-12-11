@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -189,6 +189,10 @@ public sealed class EldoriaForm : Form
                 var endKind = root.TryGetProperty("kind", out var ek) ? ek.GetString() ?? "" : "";
                 var endAc = root.TryGetProperty("restoreAc", out var ea) && ea.ValueKind == JsonValueKind.Number ? ea.GetInt32() : 10;
                 BeginInvoke(() => HandleBuffEnd(endName, endKind, endAc));
+                break;
+            case "lightTick":
+                var tickMinutes = root.TryGetProperty("minutes", out var tm) && tm.ValueKind == JsonValueKind.Number ? tm.GetDouble() : 0;
+                BeginInvoke(() => HandleLightTick(tickMinutes));
                 break;
             case "exit":
                 if (_encounterOpen) break;
@@ -414,6 +418,7 @@ public sealed class EldoriaForm : Form
                 {
                     using var inspect = new CampCharacterInspectForm(names[who], names) { StartWithEquip = action == "equip" };
                     inspect.ShowDialog(this);
+                    ReloadMembers();
                 }
                 break;
             case "equipAll":
@@ -424,6 +429,7 @@ public sealed class EldoriaForm : Form
                     if (all.EquipSlotsAborted)
                         break;
                 }
+                ReloadMembers();
                 break;
             case "reorder":
                 if (ApplyOrder(order))
@@ -438,12 +444,30 @@ public sealed class EldoriaForm : Form
         _web.Focus();
     }
 
+    // The camp's inspect dialog works on its own copies of the characters and saves them; take those back so a
+    // light lit (or an item changed) there is what burns down and shows on the figures.
+    private void ReloadMembers()
+    {
+        var saved = _characterRepository.GetAll().ToList();
+        for (var i = 0; i < _members.Count; i++)
+        {
+            var fresh = saved.FirstOrDefault(c => string.Equals(c.Name, _members[i].Name, StringComparison.OrdinalIgnoreCase));
+            if (fresh != null)
+                ((List<Character>)_members)[i] = fresh;
+        }
+
+        SendHeld();
+    }
+
     // Resting: every living member heals 1 HP per hour (up to their maximum); the page moves the clock and plays the camp.
     private void Rest(int hours)
     {
         var healed = new List<object>();
+        var faded = new List<string>();
         foreach (var m in _members)
         {
+            if (m.Ruleset != Adnd.Core.Config.Ruleset.Wizardry)
+                CampCharacterInspectForm.ApplyUnreadScrollFadeForCharacter(m, faded, _characterRepository);
             if (IsDown(m))
                 continue;
             var gain = Math.Max(0, Math.Min(hours, m.MaxHitPoints - m.CurrentHitPoints));
@@ -454,6 +478,8 @@ public sealed class EldoriaForm : Form
             healed.Add(new { name = m.Name, amount = gain });
         }
 
+        foreach (var text in faded)
+            Post(new { type = "log", text });
         Post(new { type = "rest", hours, healed, rows = PartyRows() });
     }
 
@@ -896,6 +922,20 @@ public sealed class EldoriaForm : Form
         return result;
     }
 
+    private static Dictionary<string, MonsterSize>? _sizeByName;
+
+    // Small and Large monsters by name; Eldoria draws them smaller and bigger than the medium ones.
+    private static Dictionary<string, string> SizesFor(IEnumerable<string> names)
+    {
+        _sizeByName ??= new MonsterRepository().GetAll()
+            .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Size, StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, string>();
+        foreach (var name in names.Distinct())
+            if (_sizeByName.TryGetValue(name, out var size) && size != MonsterSize.Medium) result[name] = size.ToString();
+        return result;
+    }
+
     private async void HandleEncounterCheck(string terrain, int dungeonLevel = 0, bool lair = false)
     {
         try
@@ -965,6 +1005,7 @@ public sealed class EldoriaForm : Form
             {
                 type = "monsters", name = found.Name, count,
                 art = ArtFor(charGroups?.Select(g => g.Name) ?? new[] { found.Name }, dungeon ? dungeonLevel : null),
+                sizes = SizesFor(charGroups?.Select(g => g.Name) ?? new[] { found.Name }),
                 groups = charGroups?.Select(g => new { name = g.Name, count = g.Count }).ToList()
             }));
             await System.Threading.Tasks.Task.Delay(2000);
@@ -1008,7 +1049,7 @@ public sealed class EldoriaForm : Form
                     seconds
                 });
             };
-            Action<string, int> onAppeared = (name, n) => Post(new { type = "monsters", name, count = n, art = ArtFor(new[] { name }, dungeon ? dungeonLevel : null) });
+            Action<string, int> onAppeared = (name, n) => Post(new { type = "monsters", name, count = n, art = ArtFor(new[] { name }, dungeon ? dungeonLevel : null), sizes = SizesFor(new[] { name }) });
             _combat.MonstersAppeared += onAppeared;
             _combat.ChestPresenceChanged += onChest;
             _combat.ChestLoot += onLoot;
@@ -1271,6 +1312,10 @@ public sealed class EldoriaForm : Form
             {
                 case "equip": note = _sheet.Equip(c, index, Str("slot"), twoHanded); break;
                 case "unequip": note = _sheet.Unequip(c, Str("slot")); break;
+                case "light":
+                    note = LightSources.Toggle(c);
+                    _characterRepository.Save(c);
+                    break;
                 case "cast":
                     note = _sheet.Cast(c, _members, Str("spell"), Str("target"), allBuffs);
                     foreach (var buff in _sheet.LastBuffs)
@@ -1287,6 +1332,7 @@ public sealed class EldoriaForm : Form
                     break;
             }
             SendStatus();
+            SendHeld();
         }
 
         Post(new
@@ -1303,6 +1349,40 @@ public sealed class EldoriaForm : Form
         if (c == null) return;
         _sheet.ExpireBuff(c, kind, restoreAc);
         SendStatus();
+    }
+
+    // What each member holds in the off hand (a torch, candle or lantern, lit or not), so the page can update the figures.
+    private static object HeldInfo(Character m)
+    {
+        var off = m.Equipment.TryGetValue(EquipmentSlot.OffHand, out var item) ? item : null;
+        var held = off != null && off.Type != ItemType.Shield && off.Type != ItemType.Weapon ? off : null;
+        var lit = LightSources.IsLightSource(held) && held!.IsLit;
+        return new { name = m.Name, offHand = held?.Name, lit, radius = held?.LightRadius ?? 0, left = lit ? LightSources.MinutesLeft(held!) : 0 };
+    }
+
+    private void SendHeld() => Post(new { type = "held", members = _members.Select(HeldInfo).ToList() });
+
+    // Game time passed on the page: lit lights burn down, and the party hears when one goes out.
+    private void HandleLightTick(double minutes)
+    {
+        var changed = false;
+        foreach (var m in _members)
+        {
+            if (LightSources.Held(m)?.IsLit != true) continue;
+
+            var before = LightSources.Held(m);
+            var messages = LightSources.Burn(m, minutes);
+            _characterRepository.Save(m);
+            foreach (var text in messages)
+            {
+                Post(new { type = "log", text });
+                changed = true;
+            }
+
+            changed |= !ReferenceEquals(before, LightSources.Held(m));
+        }
+
+        if (changed) SendHeld();
     }
 
     private static bool IsDown(Character m) =>
@@ -1382,6 +1462,9 @@ public sealed class EldoriaForm : Form
             {
                 mainHand = Worn(EquipmentSlot.MainHand),
                 shield = offHand?.Type == ItemType.Shield ? offHand.Name : null,
+                offHand = offHand != null && offHand.Type != ItemType.Shield && offHand.Type != ItemType.Weapon ? offHand.Name : null,
+                offHandLit = offHand?.IsLit == true,
+                lightRadius = offHand?.LightRadius ?? 0,
                 body = Worn(EquipmentSlot.Body),
                 head = Worn(EquipmentSlot.Head),
                 back = Worn(EquipmentSlot.Back),
@@ -1407,5 +1490,6 @@ public sealed class EldoriaForm : Form
             rows = PartyRows(),
             members
         }));
+        SendHeld();
     }
 }

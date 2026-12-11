@@ -264,6 +264,15 @@ public class TempleMenu
                 continue;
             }
 
+            // A lone adventurer has nobody else to pay.
+            if (partyCharacters.Count <= 1)
+            {
+                Console.WriteLine();
+                Console.WriteLine($"{c.Name} cannot afford healing ({c.GoldPieces}/{cost} gp).");
+                skipped.Add(c.Name);
+                continue;
+            }
+
             // New behavior: ask who will pay when the target cannot afford healing.
             Console.WriteLine();
             Console.WriteLine($"{c.Name} cannot afford healing ({c.GoldPieces}/{cost} gp).");

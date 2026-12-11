@@ -1,0 +1,23 @@
+{
+  "Category": "Torch",
+  "Items": [
+    {
+      "Name": "Torch",
+      "StackSize": 20,
+      "Type": "Misc",
+      "Slot": "OffHand",
+      "Cost": 0,
+      "CostCopperPieces": 1,
+      "Weight": 1,
+      "IsShopBuyable": true,
+      "StockQuantity": null,
+      "BurnMinutes": 60,
+      "LightRadius": 14,
+      "AllowedClasses": [ "All" ],
+      "Rarity": "Common",
+      "Description": "A wooden torch. Held in the off hand and lit with a Tinder Box it lights up the surroundings in Eldoria. Burns for an hour and is used up.",
+      "Source": "Adnd",
+      "Version": "1e"
+    }
+  ]
+}

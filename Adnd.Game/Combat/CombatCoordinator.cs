@@ -219,8 +219,19 @@ public sealed class CombatCoordinator
         _chestTrapTableProvider = new ChestTrapTableProvider(Path.Combine("Data", "Treasure", "chest-traps.json"));
     }
 
+    // AD&D only: a lone character meets a sixth of the monsters (rounded up, at least 1).
+    public static int ScaleMonsterCountForSoloParty(int count, int partySize)
+    {
+        if (GameRulesProvider.Current.Rules != Ruleset.ADND || partySize != 1 || count <= 1)
+            return count;
+        var scaled = (count + 5) / 6;
+        RuleApplicationInfo.Publish($"Solo party: number of monsters {count} / 6 rounded up = {scaled}.");
+        return scaled;
+    }
+
     public CombatOutcome StartEncounter(IWin32Window owner, string monsterName, int monsterCount, List<Character> party, CharacterRepository characterRepository, int? dungeonLevel = null, bool skipSurpriseRoll = false, List<int>? dragonHitPointsPerDieProfile = null, int? dungeonDay = null)
     {
+        monsterCount = ScaleMonsterCountForSoloParty(monsterCount, party.Count);
         var monsters = dragonHitPointsPerDieProfile != null && dragonHitPointsPerDieProfile.Count > 0
             ? _monsterFactory.CreateGroupWithDragonHitPointsPerDie(monsterName, dragonHitPointsPerDieProfile, "default", dungeonLevel)
             : _monsterFactory.CreateGroup(monsterName, monsterCount, "default", dungeonLevel);
@@ -328,7 +339,7 @@ public sealed class CombatCoordinator
     {
         var normalized = groups
             .Where(g => !string.IsNullOrWhiteSpace(g.name))
-            .Select(g => (g.name, Math.Max(1, g.count)))
+            .Select(g => (g.name, Math.Max(1, ScaleMonsterCountForSoloParty(g.count, party.Count))))
             .ToList();
 
         if (normalized.Count == 0)
@@ -425,7 +436,7 @@ public sealed class CombatCoordinator
             {
                 count = _random.Next(1, 4); // Smaller groups when multiple
             }
-            groups.Add((monsterName, count));
+            groups.Add((monsterName, ScaleMonsterCountForSoloParty(count, party.Count)));
         }
 
         var monsters = _monsterFactory.CreateMultipleGroups(groups, dungeonLevel);
@@ -3573,6 +3584,14 @@ public sealed class CombatCoordinator
             _ => "Combat ended."
         };
 
+        var wizardryRun = outcome == CombatOutcome.Escaped
+            && session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry);
+        if (wizardryRun)
+        {
+            session.SwallowingOutcomeMessages.Clear();
+            return;
+        }
+
         if (session.SwallowingOutcomeMessages.Count > 0)
             text += Environment.NewLine + string.Join(Environment.NewLine, session.SwallowingOutcomeMessages);
         if (outcome != CombatOutcome.Victory || session.SwallowingOutcomeMessages.Count > 0)
@@ -4712,6 +4731,10 @@ public sealed class CombatCoordinator
 
         if (selectable.Count == 0)
             return (null, false);
+
+        // A lone adventurer needs no asking.
+        if (selectable.Count == 1 && session.Party.Count == 1)
+            return (selectable[0], false);
 
         if (_chestForm is { IsWizardryStyle: true } chestForm)
         {

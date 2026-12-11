@@ -119,6 +119,16 @@ public class WizardryRulesTests
     }
 
     [Fact]
+    public void Escape_chance_depends_on_levels_within_25_to_75_percent()
+    {
+        Assert.Equal(50, WizardryRules.EscapeChancePercent(5, 5));
+        Assert.Equal(60, WizardryRules.EscapeChancePercent(7, 5));
+        Assert.Equal(40, WizardryRules.EscapeChancePercent(3, 5));
+        Assert.Equal(75, WizardryRules.EscapeChancePercent(20, 1));
+        Assert.Equal(25, WizardryRules.EscapeChancePercent(1, 20));
+    }
+
+    [Fact]
     public void Ninja_critical_chance_and_monster_avoidance()
     {
         Assert.Equal(2, WizardryRules.NinjaCriticalChancePercent(1));
