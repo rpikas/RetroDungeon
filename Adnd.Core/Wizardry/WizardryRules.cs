@@ -441,6 +441,63 @@ public static class WizardryRules
     /// <summary>Otherwise a 0-99 roll of at least 60 - 10 x group number still lets it attack.</summary>
     public static bool MonsterMeleeRollAllows(int groupNumber, int roll0To99) => roll0To99 >= 60 - 10 * groupNumber;
 
+    /// <summary>Per-round chance (max 50%) that an Asleep (20x), Paralyzed (7x) or Afraid (10x) monster of the given level returns to normal.</summary>
+    public static int MonsterStatusRecoveryChance(string status, int monsterLevel)
+    {
+        var factor = status switch { "Asleep" => 20, "Paralyzed" => 7, "Feared" => 10, _ => 0 };
+        return Math.Min(50, factor * Math.Max(0, monsterLevel));
+    }
+
+    public static bool MonsterStatusRecovers(int chancePercent, int roll0To99) => roll0To99 <= chancePercent;
+
+    // ISISNOT (COMBAT4): status spells are resisted when a 0-99 roll is below the chance.
+    public static bool StatusSpellResisted(int chancePercent, int roll0To99) => roll0To99 < chancePercent;
+
+    /// <summary>Hold: party 50 + 10 x level, monster 50 + 5 x level.</summary>
+    public static int HoldResistChance(bool targetIsParty, int level) => targetIsParty ? 50 + 10 * level : 50 + 5 * level;
+
+    /// <summary>Silence: party 100 - 5 x spell luck skill, monster 10 x level.</summary>
+    public static int SilenceResistChance(bool targetIsParty, int level, int spellLuckSkill)
+        => targetIsParty ? 100 - 5 * spellLuckSkill : 10 * level;
+
+    /// <summary>Sleep: 20 x level.</summary>
+    public static int SleepResistChance(int level) => 20 * level;
+
+    /// <summary>Slain: Lakanito 6 x level, Badi 10 x level.</summary>
+    public static int SlainResistChance(string spellName, int level) => (string.Equals(spellName, "Lakanito", StringComparison.OrdinalIgnoreCase) ? 6 : 10) * level;
+
+    /// <summary>RetroDungeon has no luck skills; the d20 spell save target is turned into the equivalent skill (0-20).</summary>
+    public static int SpellLuckSkillFromSaveTarget(int d20SaveTarget) => Math.Clamp(21 - d20SaveTarget, 0, 20);
+
+    /// <summary>
+    /// Malor cast in combat: random coordinates on the 20x20 floor, then the party rises one floor with 30% chance,
+    /// again with 30% and so on, then the same again with 10% (each roll is 0-99; "below the chance" continues).
+    /// </summary>
+    public static (int X, int Y, int LevelsUp) CombatMalorDestination(Func<int> roll0To99, int mazeSize = 20)
+    {
+        var x = roll0To99() % mazeSize;
+        var y = roll0To99() % mazeSize;
+        var up = 0;
+        while (roll0To99() < 30)
+            up++;
+        while (roll0To99() < 10)
+            up++;
+        return (x, y, up);
+    }
+
+    /// <summary>Per-round chance (max 50%) that an Asleep (10x) or Afraid (5x) character of the given level returns to normal.</summary>
+    public static int PartyStatusRecoveryChance(string status, int characterLevel)
+    {
+        var factor = status switch { "Asleep" => 10, "Afraid" => 5, _ => 0 };
+        return Math.Min(50, factor * Math.Max(0, characterLevel));
+    }
+
+    /// <summary>Original player hit formula: the harder to reach, the further back the monster group (1-4); 3 x group - 6.</summary>
+    public static int PlayerHitGroupModifier(int groupNumber) => 3 * Math.Max(1, groupNumber) - 6;
+
+    /// <summary>The d20 number needed to hit after the group modifier; always between 2 and 20 (a 5% to 95% chance).</summary>
+    public static int PlayerHitNeeded(int neededBeforeGroup, int groupNumber) => Math.Clamp(neededBeforeGroup + PlayerHitGroupModifier(groupNumber), 2, 20);
+
     /// <summary>A monster with a breath attack breathes with a 60% chance (0-99 roll below 60) per turn.</summary>
     public static bool MonsterBreathes(int roll0To99) => roll0To99 < 60;
 
@@ -449,6 +506,15 @@ public static class WizardryRules
 
     /// <summary>The call for help succeeds with a 75% chance (0-99 roll below 75).</summary>
     public static bool MonsterCallsHelp(int roll0To99) => roll0To99 < 75;
+
+    /// <summary>A call for help is heard when a 0-199 roll is at most 10 x the monster level.</summary>
+    public static bool HelpIsHeard(int monsterLevel, int roll0To199) => roll0To199 <= 10 * Math.Max(0, monsterLevel);
+
+    public const int MaxMonstersPerGroup = 9;
+
+    /// <summary>Dispell Undead chance in percent: 50 + 5 x character level - 10 x monster level; Lord -40, Bishop -20.</summary>
+    public static int DispellChancePercent(int charLevel, int monsterLevel, bool isLord, bool isBishop) =>
+        Math.Clamp(50 + 5 * charLevel - 10 * monsterLevel - (isLord ? 40 : 0) - (isBishop ? 20 : 0), 0, 100);
 
     /// <summary>After a cast the group loses one spell level with chance 1/(alive monsters + 2).</summary>
     public static bool MonsterLosesSpellSlot(int aliveInGroup, int roll0Based) => roll0Based % (aliveInGroup + 2) == 0;

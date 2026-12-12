@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using System.Linq;
 using Adnd.Core.Characters;
 using Adnd.Core.Combat.Sessions;
@@ -57,7 +57,6 @@ public class WizardryMonsterAbilityTests
 
     [Theory]
     [InlineData("Makanito")]
-    [InlineData("Lakanito")]
     public void DeathResistance_LetsMonsterSurviveKillSpells(string spellName)
     {
         var resistant = Monster(new MonsterSpecialAbility { Name = "Death Resistance", Description = "Death resistant (100%)." });

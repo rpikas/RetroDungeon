@@ -398,6 +398,21 @@ public sealed partial class CombatResolver
             }
         }
 
+        if (member.HasStatus(CharacterStatus.Asleep)
+            && member.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+        {
+            // HEAL: a sleeping Wizardry character may wake each round (10 x level %, at most 50%).
+            var chance = Adnd.Core.Wizardry.WizardryRules.PartyStatusRecoveryChance("Asleep", member.Level);
+            var roll = _dice.Roll(100) - 1;
+            var recovers = Adnd.Core.Wizardry.WizardryRules.MonsterStatusRecovers(chance, roll);
+            Adnd.Core.Diagnostics.RuleApplicationInfo.Publish($"Wizardry {member.Name} asleep: recovery chance {chance}%, roll {roll} - {(recovers ? "wakes up" : "stays")}.");
+            if (recovers)
+            {
+                session.SetPartyAsleep(member.Name, 0);
+                member.RemoveStatus(CharacterStatus.Asleep);
+            }
+        }
+
         if (member.HasStatus(CharacterStatus.Asleep))
         {
             var roundsRemaining = session.GetPartyAsleepRounds(member.Name);

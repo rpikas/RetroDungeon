@@ -503,6 +503,14 @@ public sealed partial class MazeForm
                 dungeonDay: _partyRepository.Load().DungeonDaysElapsed);
         }
 
+        var malor = _combatCoordinator.MalorDestination;
+        _combatCoordinator.MalorDestination = null;
+        if (malor != null)
+        {
+            ApplyCombatMalor(malor.Value.X, malor.Value.Y, malor.Value.LevelsUp);
+            return;
+        }
+
         var requestedExit = _combatCoordinator.RequestedExit;
         _combatCoordinator.RequestedExit = EncounterExit.None;
         if (requestedExit == EncounterExit.TeleportToTown)

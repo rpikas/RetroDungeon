@@ -1,4 +1,4 @@
-using Adnd.Core.Assassination;
+﻿using Adnd.Core.Assassination;
 using Adnd.Core.Characters;
 using Adnd.Core.Combat.Actions;
 using Adnd.Core.Combat.Events;
@@ -475,6 +475,14 @@ public sealed partial class CombatResolver
 
             int needed = (member.Thac0 - thac0Modifier) - targetArmorClass;
             var neededFromThac0AndAcOnly = member.Thac0 - targetArmorClass;
+            if (member.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+            {
+                // The original adds 3 x group - 6 (front group easier, rear groups harder) and keeps the chance between 5% and 95%.
+                var groupNumber = session.GetDistinctGroupIds().ToList().IndexOf(target.GroupId) + 1;
+                var neededBeforeGroup = needed;
+                needed = Adnd.Core.Wizardry.WizardryRules.PlayerHitNeeded(needed, groupNumber);
+                RuleApplicationInfo.Publish($"Wizardry to-hit: {member.Name} vs {target.DisplayName} (group {groupNumber}): needs {neededBeforeGroup} + group modifier {Adnd.Core.Wizardry.WizardryRules.PlayerHitGroupModifier(groupNumber)}, clamped to {needed} on 1d20.");
+            }
             int roll = _dice.Roll(20);
             var wasNaturalTwenty = roll == 20;
 

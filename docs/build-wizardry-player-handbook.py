@@ -398,7 +398,8 @@ bullets([
     "**Armor Class spells:** Matu lowers the whole party's AC by 2, Bamatu by 4 and Kalki by 1, for the rest of the battle. Repeated casts add up. Mogref and Sopic improve only the caster. Maporfic lasts until you leave the dungeon, and a PROTECT sign shows while it is active.",
     "**Montino (priest):** each target must save or be silenced for 2 to 5 rounds and cannot cast.",
     "**Latumofis** cures poison on one party member, in combat or in camp.",
-    "**Badi** kills a monster unless it saves. Undead are unaffected, and monsters with **Death Resistance** get that percentage chance to survive.",
+    "**Badi** kills a monster unless it resists. Undead are unaffected, and a monster resists with a chance of 10% per level (Lakanito: 6% per level). The same kind of resist check applies to sleep, hold and silence, for the party as well as for monsters; higher-level targets resist more often.",
+    "**Malor in battle:** casting Malor in combat ends the fight at once. The party lands at random coordinates on the floor, and it may even rise one or more floors (30% chance, then 10%, each repeating). Above floor 1 you end up back in town.",
     "**Fire and cold:** monsters with Fire Resistance take half damage from Halito, Mahalito, Lahalito and Litokan. Monsters with Cold Resistance take half from Dalto and Madalto.",
     "**Surprise:** in the first round of a surprise encounter, whoever is surprised cannot cast spells. This is true for monsters too.",
 ])
@@ -454,7 +455,8 @@ bullets([
     "Agility 3: +3, 4-5: +2, 6-7: +1, 8-14: 0, 15: -1, 16: -2, 17: -3 and 18: -4. **A high Agility makes the number lower, so you act sooner.**",
     "Each monster group rolls 2 to 9.",
     "A character who is **parrying** does not act.",
-    "Your side acts as fast as its quickest member, and the monsters as fast as their quickest group. On a tie, the party goes first.",
+    "Everyone acts **one at a time** in that order, party members and monster groups mixed together. A fast monster group can act between two slow characters. On a tie, the party goes first.",
+    "Whoever is asleep, held or dead when their turn comes does not act, even if they were fine at the start of the round.",
 ])
 h2("Parry")
 para("Parrying lowers your Armor Class by 2 for that round. A monster's chance to hit is (monster level + your AC) x 5%, so parrying cuts the chance by 10 percentage points.")
@@ -484,6 +486,8 @@ bullets([
     "**Strong weapons:** if a monster picks a character carrying an item that is strong against it, such as a Dragon Slayer against a dragon, it acts only **half of the time**. The rule log shows the roll.",
     "**Spells:** a group with mage spells has a 75% chance each turn to cast one. If it does not cast a mage spell, a group with priest spells has a 75% chance to cast a priest spell. Casters sometimes run low and lose a spell level for the rest of the fight.",
     "**Breath:** a monster with a breath attack breathes **60%** of its turns. The breath deals half the monster's current hit points to the whole party, and a save halves it.",
+    "**Recovering:** each round a sleeping, paralyzed or frightened monster may recover on its own: 20% (asleep), 7% (paralyzed) or 10% (afraid) per monster level, at most 50%. A sleeping character wakes with 10% per level, at most 50%.",
+    "**Regeneration:** a few monsters (Troll, Vampire, Vampire Lord, Ogre Lord and others) heal a fixed number of hit points every round. See the Monster Manual.",
     "**Calling for help:** a group with the Help ability and fewer than 5 monsters left has a 75% chance each round to call 1 to 4 more of its own kind.",
     "**Running:** only monsters with the Run ability ever flee, and only once your party is much stronger than they are. Fled monsters give no experience.",
 ])
@@ -497,7 +501,7 @@ table([
     ["Stoning", "Turns a hit character to stone. Save vs Petrification."],
     ["Breath Attack (X)", "Fire, cold, poison or stone breath on the whole party."],
     ["Fire / Cold Resistance", "Takes half damage from spells of that element."],
-    ["Death Resistance (N%)", "N% chance to survive Badi, Makanito and Lakanito."],
+    ["Death Resistance (N%)", "N% chance to survive Makanito."],
     ["Paralyze", "Only hits that land can paralyze, and it lasts until cured by Dialko, Madi or the Temple."],
     ["Poison", "Never kills outright: a failed save only poisons the target, who then slowly loses HP."],
 ], widths=[5, 11.4])

@@ -22,7 +22,7 @@ A player's guide to the Wizardry Mage and Priest spells in RetroDungeon. The Mag
 
 | Spell | Where | Effect | Status |
 |---|---|---|---|
-| **Dumapic** | E | Reports your level, coordinates and the direction you face. Dungeon only. | ✔ |
+| **Dumapic** | E | Reports your level, coordinates and the direction you face. Cast in combat, it ends the battle and the party lands at random coordinates (0-19, 0-19) on the floor: with a 30% chance (repeating) and then a 10% chance (repeating) it rises one floor each time; above floor 1 the party is back in town. A closed destination is moved to open ground. Dungeon only. | ✔ |
 | **Halito** | C | Fireball: 1d8 damage to one monster. | ✔ |
 | **Katino** | C | Puts a monster group to sleep. Sleepers take double damage. | ✔ |
 | **Mogref** | C | Caster's AC −2 for the battle. | ✔ |
@@ -72,8 +72,8 @@ A player's guide to the Wizardry Mage and Priest spells in RetroDungeon. The Mag
 | Spell | Where | Effect | Status |
 |---|---|---|---|
 | **Mahaman** | B | Greater divine intervention. Level 13+ only. See "Divine intervention" below. | ✔ |
-| **Malor** | E | Teleports the whole party. The caster is asked for squares north/east (negative = south/west) and levels down (negative = up), measured from the party's position, like the Helm of Malor. Items and gold are kept. Fizzles if the level does not exist or the destination is not open ground; a fizzle costs no spell slot. Dungeon only. | ✔ |
-| **Tiltowait** | C | 10d10 damage to all enemies. | ✔ |
+| **Malor** | E | Teleports the whole party. The caster is asked for squares north/east (negative = south/west) and levels down (negative = up), measured from the party's position, like the Helm of Malor. Items and gold are kept. Fizzles if the level does not exist or the destination is not open ground; a fizzle costs no spell slot. Cast in combat, it ends the battle and the party lands at random coordinates (0-19, 0-19) on the floor: with a 30% chance (repeating) and then a 10% chance (repeating) it rises one floor each time; above floor 1 the party is back in town. A closed destination is moved to open ground. Dungeon only. | ✔ |
+| **Tiltowait** | C | 10d15 damage to all enemies. | ✔ |
 
 ---
 
@@ -142,7 +142,7 @@ The gods always respond once the level is paid (no failure chance was specified)
 | **Badialma** | C | 3d8 damage to one monster. | ✔ |
 | **Di** | B | Life: raises a dead character, like AD&D Raise Dead. The target rolls a d20 against its Constitution survival chance. Success: back with 1 HP and −1 Constitution. Failure: turned to ashes. Cannot target ashes or lost characters. | ✔ |
 | **Dialma** | B | Restores 3d8 HP to one character. | ✔ |
-| **Kandi** | E | Locate soul: when characters are left OUT in the maze, the caster picks one and is told its exact dungeon level and (x,y) square. It also lists dead, ashes and lost party members and their location. Dead members travel with the party, so the location is the party's current position, level and facing. Dungeon only. | ✔ |
+| **Kandi** | E | Locate soul: when characters are left OUT in the maze, the caster picks one and is told its exact dungeon level and (x,y) square. It also lists dead, ashes and lost party members and their location. Dead members travel with the party, so the location is the party's current position, level and facing. Cast in combat, it ends the battle and the party lands at random coordinates (0-19, 0-19) on the floor: with a 30% chance (repeating) and then a 10% chance (repeating) it rises one floor each time; above floor 1 the party is back in town. A closed destination is moved to open ground. Dungeon only. | ✔ |
 | **Litokan** | C | Flame tower: 3d8 fire damage to a group. | ✔ |
 
 ### Circle 6

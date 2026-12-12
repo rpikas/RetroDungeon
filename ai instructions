@@ -1,4 +1,4 @@
-for every step the party takes, give it a chanse of 1/10 to encounter a group of randoms
+﻿for every step the party takes, give it a chanse of 1/10 to encounter a group of randoms
 level 1 monsters according to classical adnd 
 rules.. When monsters are encountered, show a picture of the monsters, then number of mosters 
 and the name of the mosters. go through 
@@ -8104,6 +8104,7 @@ The xp required to reach the next level is as follows for wizardry classes.
 source
 https://datadrivengamer.blogspot.com/2019/08/the-not-so-basic-mechanics-of-wizardry.html#:~:text=
 
+
 When%20creating%20a%20new%20character%2C%20bonus%20points%20to,1%2F11%20chance%20of%20getting%20ANOTHER
 %2010%20bonus%20points.
 
@@ -10497,16 +10498,20 @@ party memebers also that the head sticks out a bit
 
 let the fire storm animantion have more flame like shapes
 
-when the party move around keep the formation 3+3 but make it less static where the distances varies a
+when the party move around keep the formation 3+3 but make it less static where the distances varies
+a
 bit and where they could move closer to eachother to avoid walls and other obstacles
 
-it should be possible to mount, unmount hourses with a key. the hourses will stand outside the dungon
+it should be possible to mount, unmount hourses with a key. the hourses will stand outside the
+dungon
 waiting while in it
 
-in adnd Eldoria when facing a wall close and the party turns then some party memebers end up in the wall.
+in adnd Eldoria when facing a wall close and the party turns then some party memebers end up in the
+wall.
 instead tehy should move closet to each other so they dont end up in the wall
 
-in adnd Eldorian, when entering a room in the dungeon and encountering a group of monsters, temporarly
+in adnd Eldorian, when entering a room in the dungeon and encountering a group of monsters,
+temporarly
 hide the stones above the door during the battle that are in the way to view the battle
 
 the head many times stick out from the hat
@@ -10536,7 +10541,8 @@ In 1E, movement rates are expressed in inches:
 
 12" = 120 feet per round in combat.
 
-Outdoors, this translates to much greater travel distances according to the wilderness movement rules.
+Outdoors, this translates to much greater travel distances according to the wilderness movement
+rules.
 
 The flyer can:
 
@@ -10576,18 +10582,23 @@ For example:
 
 10th-level magic-user: 1d6 + 10 turns (11-16 turns total)
 
-Since 1 turn = 10 minutes, even a lower-level wizard can often get over an hour of flight from a single casting.
+Since 1 turn = 10 minutes, even a lower-level wizard can often get over an hour of flight from a
+single casting.
 
-when used outdoor in Eldorian the whole party can fly navigating user keyboard. when fly spell ends the party falls down and takes 1d6 damage for every 3 meters falling max 20d6
+when used outdoor in Eldorian the whole party can fly navigating user keyboard. when fly spell ends
+the party falls down and takes 1d6 damage for every 3 meters falling max 20d6
 
 
 increase run speed with 100% when mounted
 
 the camp dialog in Eldoria should have the same alternative as when in dugeon.
 
-The dialog in Eldoria listing all charaters should contain the same info as in the old sytle maze. The styling can be as is but white letter are easier to see when the background is brown so change that.
+The dialog in Eldoria listing all charaters should contain the same info as in the old sytle maze.
+The styling can be as is but white letter are easier to see when the background is brown so change
+that.
 
-I still see no line break in this: [Fly Effect text, see above] you need to change the layout to be veritical instead of horizontal
+I still see no line break in this: [Fly Effect text, see above] you need to change the layout to be
+veritical instead of horizontal
 
 the camp reorder in eldoria should work like in the maze
 
@@ -10596,23 +10607,27 @@ merged. It was like that before for humans also before you fixed that by using s
 would it be possible to fix animals and monster animations in as similar or even more ambisious way?
 
 
-it looks like the legs of the riders are sticking out in front and without feet. Instead let the legs
+it looks like the legs of the riders are sticking out in front and without feet. Instead let the
+legs
 be shown on the sides of the hourse with feet
 
 
-when the players are grabbing the weapons the fingers are not wrapped around the handle as i expected
+when the players are grabbing the weapons the fingers are not wrapped around the handle as i
+expected
 
 
 The legs are split the legs closes toe the hourse looks correct remove the extra legs
 
 
-make it possible to resize info text areas shown in the Elederon they are currently possible to colapse but not resize
+make it possible to resize info text areas shown in the Elederon they are currently possible to
+colapse but not resize
 
 
 fists holding weapons should be closed not open
 
 
-in the top corner the info about the paty shouls also contain info about level, hp, ac, stats etc, save as in maze.
+in the top corner the info about the paty shouls also contain info about level, hp, ac, stats etc,
+save as in maze.
 
 
 the info at the bottom about what keys to use should be possible to move just as the minimap and
@@ -10620,9 +10635,11 @@ party info text area
 
 fingers are still not grabbing the handles, and still double leggs are shown
 
-when riding the hourses the charaters should sid on the hourse back now it looks like they are standing
+when riding the hourses the charaters should sid on the hourse back now it looks like they are
+standing
 
-Dont forget to insert line breaks after each instruction about how to use the keyboard to move, mont,
+Dont forget to insert line breaks after each instruction about how to use the keyboard to move,
+mont,
 fly, camp etc
 
 make it possible to resize the minimap
@@ -10641,15 +10658,21 @@ in adnd show the animation of traps, for example a falling stone block from the 
 spikes, let the party take damage from the traps. have traps in the Eldorian dungeons
 make the animation of fire ball as a ball of fire flying towards the monsters
 
-in adnd animation the illusion spells, for example permanent illution should show a dragon comming and breathing fire on the encounters.
+in adnd animation the illusion spells, for example permanent illution should show a dragon comming
+and breathing fire on the encounters.
 
-when an alarm summons more monsters in eldorian, the new monsters should also be shown and animated like they were just encontered.
+when an alarm summons more monsters in eldorian, the new monsters should also be shown and animated
+like they were just encontered.
 
-Animation of Treasure chest lid appears to be tunrned 90 degrees make it a normal treasure chest instead
+Animation of Treasure chest lid appears to be tunrned 90 degrees make it a normal treasure chest
+instead
 
-for example Phantasmal Force is also an illusion and should have the same animation as permanent illusion
+for example Phantasmal Force is also an illusion and should have the same animation as permanent
+illusion
 
-Introduce a setting how many times faster times goes in Eldorian set default to 100. show a clock in eldorian and when there is night make it dark also show how the sun sets and the sun rises when these times come around 6 am and 6 pm
+Introduce a setting how many times faster times goes in Eldorian set default to 100. show a clock in
+eldorian and when there is night make it dark also show how the sun sets and the sun rises when
+these times come around 6 am and 6 pm
 
 
 in Eldorian place some guard by the city gate and on the city wall. create a lid on the city wall
@@ -10721,10 +10744,12 @@ user
 also show how much bonus the current stat gives in the tool tip, for example how much +thac0 and
 +damage for str etc
 
-In adnd eldoria, inspecting charater the tooltip for armour class show how the current armor class is
+In adnd eldoria, inspecting charater the tooltip for armour class show how the current armor class
+is
 calculated with items equiped and dex bouns etc
 
-if showing year, month, date then have a tooltip explaning that the source of adnd and Gary Gygax and
+if showing year, month, date then have a tooltip explaning that the source of adnd and Gary Gygax
+and
 how it works.
 
 in eldoria inspect char, inventory, inform that buttons Body, Main hand etc can be pressed to equip
@@ -10750,11 +10775,20 @@ make the shield animation look like a shield
 
 make the protection from evil animation look like a wholy cross
 
-create other animations more concrete and context specific with symbols giving the users a chanse to understand what the buff does
+create other animations more concrete and context specific with symbols giving the users a chanse to
+understand what the buff does
 
-in adnd barkskin and all other buffs can be cast when not in battle but remember that duration many times is short 1 round = 1 minute follow the rules, ask me if you are not sure about duration for a buff
+in adnd barkskin and all other buffs can be cast when not in battle but remember that duration many
+times is short 1 round = 1 minute follow the rules, ask me if you are not sure about duration for a
+buff
 
-In Adnd, animation of any invsibilty spell should be that you can barely see the charater invisible.`nInvsibilty spell is broken when the invisible person attacks in andn. the list of party members`nstatus should be updated as soon as a spell that affects the status is cast or something else`nhappends that affect the status, like a char with invisibilyt buff attacks. Barkskinn buff animation`nshould look like the charater is covered with tree bark. Goblins should look more like monsters then`nhumans. google goblins or look at this page with different goblins for insperation [image:`ncopilot-image-99074f.png]`n
+In Adnd, animation of any invsibilty spell should be that you can barely see the charater
+invisible.`nInvsibilty spell is broken when the invisible person attacks in andn. the list of party
+members`nstatus should be updated as soon as a spell that affects the status is cast or something
+else`nhappends that affect the status, like a char with invisibilyt buff attacks. Barkskinn buff
+animation`nshould look like the charater is covered with tree bark. Goblins should look more like
+monsters then`nhumans. google goblins or look at this page with different goblins for insperation
+[image:`ncopilot-image-99074f.png]`n
 
 if not implemented, implement this in adnd Invisibility, 10' Radius (3rd-level Illusionist)
 
@@ -10786,13 +10820,16 @@ make it possible to show/hide Adnd Rule and Dice info from user settings
 
 combat log should be colapsable
 
-When selcting start party that is out but another party ia active, ask if you anet to diaband current party
+When selcting start party that is out but another party ia active, ask if you anet to diaband
+current party
 
 when reordering party in Eldorian also show hp
 
-it shows hp, i mean put a hp label beside the hp bar. when walking in the dungeon in Eldorian, the floor has strarted to flsh blue.
+it shows hp, i mean put a hp label beside the hp bar. when walking in the dungeon in Eldorian, the
+floor has strarted to flsh blue.
 
-when in eldorian and settings for oldstyleui is false and when selecitng a charater for example for inspecting, disarming a trap or opening a chest show a modern adnd ui
+when in eldorian and settings for oldstyleui is false and when selecitng a charater for example for
+inspecting, disarming a trap or opening a chest show a modern adnd ui
 
 if settings is oldstyleui=flase, then all dialogs that could be shown from Eldorian should be
 modern dialogs in dungeons and dragons style and as other dialogs
@@ -10828,7 +10865,8 @@ show tooltips for spells in combat log both when players and encounter cast spel
 
 create the magic user spells png files in
 C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Spells\Magic-User page from 64 to page 94
-at file:///C:/Users/rober/source/repos/RetroDungeon/Adnd.Game/Assets/Rules/tsr2010-players-handbook.pdf
+at
+file:///C:/Users/rober/source/repos/RetroDungeon/Adnd.Game/Assets/Rules/tsr2010-players-handbook.pdf
 
 contineue with to fill C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Spells\Illusionist
 with content from page 94-100 in the same way
@@ -10851,7 +10889,8 @@ use this for rot grub in Eldorian C:\Users\rober\Downloads\larva_monster_low_pol
 can you make the badger 3d model in Eldorian have black and white stripes in the face, have fur and
 replace all parts that currently pink with black
 
-can you make all 3d models in Eldorian  that cover the face to have holes for the eyes, such as bandit,
+can you make all 3d models in Eldorian that cover the face to have holes for the eyes, such as
+bandit,
 assassin and thief
 
 Replace 3d model of Ear seeker in Eldorian with this C:\Users\rober\Downloads\larva_attack_01.glb
@@ -10871,7 +10910,8 @@ C:\Users\rober\Downloads\baldurs_gate_da2_-_troglodyte.glb
 
 update the 3d model of giant weasle to look more like this [image: copilot-image-ff3429.png]
 
-can you make a 3d model from this picture and use ti for Manes Deveil in Eldorian [image: copilot-image-a5fae5.png]
+can you make a 3d model from this picture and use ti for Manes Deveil in Eldorian [image:
+copilot-image-a5fae5.png]
 
 in eldorian the monsters with size small, make them smaller and the ones with size large, make them
 bigger
@@ -10974,3 +11014,37 @@ demoralized
 in wizardry when creating charater and the message Click or press a class letter to select it
 is shown then it should be possible to click on a class letter to select class
 keep the manual updated as things change
+
+create a monster manual for wizardy in word format with pictures of the mosters all stats in a
+readable friednly way and also explain all the special features, attacks, defense, vouneronilities,
+habits, appearance frequency etc in the wizardry monster manual
+
+keep the wizardry monster manual updated as things change
+
+can you implement this for wizardry and update messages in combat dialog and log accordingliy. Do
+not write chanse and roll in combat dialog, only in log. Wiz1B.DSK/COMBAT4.TEXT.txt ISISNOT saving
+throw Status spells (hold/silence/slain/sleep): resisted when RANDOM MOD 100 < chance. Hold: party
+50+10 x level, monster 50+5 x level; Silence party 100-5 x luck-skill, monster 10 x level; Sleep 20
+x level; Slain (Lakanito) 6 x level, Badi 10 x level.
+
+
+implement in wizardry Wiz1B.DSK/COMBAT4.TEXT.txt Malor Random coordinates when cast in combat, may
+drop levels (30% then 10%).
+
+
+Implement Wiz1B.DSK/COMBAT5.TEXT.txt Initiative loop 10 agility levels, each acting one by one
+across groups, only OK status acts. and color code Verdict in Wizardry-Code-vs-RetroDungeon
+
+
+
+implement this for wizardry: Wiz1B.DSK/COMBAT5.TEXT.txt Player hit chance 21 - monster AC -
+char to-hit + monster temp AC + (3 x group - 6) group modifier; clamped 1..19.
+
+
+implement this in wizardry only
+Wiz1B.DSK/COMBAT5.TEXT.txt Player critical hit If crit-capable: 2 x level % (max 50), then d35 >
+monster level + 10 => instant kill.
+Wiz1B.DSK/COMBAT5.TEXT.txt Yell help Reinforcement heard if RANDOM MOD 200 <= 10 x monster
+level; max 9 per group; new monster gets full HP.
+Wiz1B.DSK/COMBAT5.TEXT.txt Dispel Chance 50 + 5 x level - 10 x monster level; Lord -40, Bishop
+-20; only affects class 10 (undead) per monster.

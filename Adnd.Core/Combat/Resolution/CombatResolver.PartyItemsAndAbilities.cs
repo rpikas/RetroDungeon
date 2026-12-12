@@ -1461,11 +1461,12 @@ public sealed partial class CombatResolver
             // Wizardry: a successful dispell makes the undead vanish; a failure leaves it untouched, and nothing is "turned for N rounds".
             if (actor.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
             {
-                var dispelled = false;
-                if (string.Equals(token, "T", StringComparison.OrdinalIgnoreCase) || string.Equals(token, "D", StringComparison.OrdinalIgnoreCase))
-                    dispelled = true;
-                else if (int.TryParse(token, out var wizRequired))
-                    dispelled = _dice.Roll(20) >= wizRequired;
+                var monsterLevel = Math.Max(0, monster.InstanceHitDice);
+                var chance = Adnd.Core.Wizardry.WizardryRules.DispellChancePercent(actor.Level, monsterLevel,
+                    Adnd.Core.Wizardry.WizardryIdentification.IsLord(actor), Adnd.Core.Wizardry.WizardryIdentification.IsBishop(actor));
+                var dispelRoll = _dice.Roll(100) - 1;
+                var dispelled = dispelRoll < chance;
+                RuleApplicationInfo.Publish($"Wizardry dispell: {actor.Name} vs {monster.DisplayName} - chance {chance}% (50 + 5 x {actor.Level} - 10 x {monsterLevel}), roll {dispelRoll} (0-99): {(dispelled ? "dispelled" : "unaffected")}.");
 
                 if (dispelled)
                 {

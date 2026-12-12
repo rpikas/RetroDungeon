@@ -1,4 +1,4 @@
-using Adnd.Core.Characters;
+﻿using Adnd.Core.Characters;
 using Adnd.Core.Combat.Events;
 using Adnd.Core.Combat.Sessions;
 using Adnd.Core.Diagnostics;
@@ -70,7 +70,16 @@ public sealed partial class CombatResolver
         if (WizardryActionBlockedByVictim(monster, events))
             return true;
 
-        var count = _dice.Roll(4);
+        var heardRoll = _dice.Roll(200) - 1;
+        var heard = Adnd.Core.Wizardry.WizardryRules.HelpIsHeard(monster.InstanceHitDice, heardRoll);
+        RuleApplicationInfo.Publish($"Wizardry help: {monster.DisplayName} - roll {heardRoll} (0-199) vs 10 x level {monster.InstanceHitDice} = {10 * Math.Max(0, monster.InstanceHitDice)}: {(heard ? "heard" : "not heard")}.");
+        if (!heard)
+            return true;
+
+        var count = Math.Min(_dice.Roll(4), Adnd.Core.Wizardry.WizardryRules.MaxMonstersPerGroup - alive);
+        if (count <= 0)
+            return true;
+
         for (var i = 1; i <= count; i++)
             session.Monsters.Add(new MonsterInstance(monster.Template, alive + i, monster.GroupId));
 

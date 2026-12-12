@@ -414,6 +414,39 @@ public sealed partial class MazeForm
         return (true, $"The party is teleported to ({target.X},{target.Y}) on dungeon level {level}.");
     }
 
+    // Malor cast in combat: random coordinates, possibly some floors up; above floor 1 the party is back in town.
+    // The original could bury the party in rock; here a closed destination is rerolled until it is open ground.
+    private void ApplyCombatMalor(int x, int y, int levelsUp)
+    {
+        var level = _currentDungeonLevel - levelsUp;
+        if (level < MinDungeonLevel)
+        {
+            SayOnBoth("Malor", "The party is teleported out of the dungeon!");
+            PublishToViewer();
+            LeaveDungeonForTown();
+            return;
+        }
+
+        var originalLevel = _currentDungeonLevel;
+        BuildMazeForLevel(level);
+        var target = new Point(x, y);
+        for (var attempts = 0; attempts < 2000 && !IsOpenFloor(target); attempts++)
+            target = new Point(_random.Next(_maze.GetLength(0)), _random.Next(_maze.GetLength(1)));
+
+        if (!IsOpenFloor(target))
+        {
+            BuildMazeForLevel(originalLevel);
+            SayOnBoth("Malor", "The spell fizzles and the party stays where it is.");
+            PublishToViewer();
+            return;
+        }
+
+        JumpToDungeonLevel(level, target);
+        SayOnBoth("Malor", $"The party is teleported to ({target.X},{target.Y}) on dungeon level {level}.");
+
+        bool IsOpenFloor(Point p) => p.X >= 0 && p.Y >= 0 && p.X < _maze.GetLength(0) && p.Y < _maze.GetLength(1) && _maze[p.X, p.Y] == CellType.Floor;
+    }
+
     /// <summary>Places the party where an OUT party was left, before the form is shown.</summary>
     internal void StartAt(int level, Point position)
     {

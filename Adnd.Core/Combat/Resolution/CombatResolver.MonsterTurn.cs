@@ -32,6 +32,8 @@ public sealed partial class CombatResolver
         if (monster.Template.Source != Sources.Wizardry)
             return ResolveMonsterTurnCore(state, monster);
 
+        TryRecoverWizardryMonsterStatus(state, monster);
+
         // CANATTCK: the victim is chosen first; a monster facing an item that is strong against its class acts only 50% of the time.
         var victim = SelectMonsterTarget(state.Session, monster);
         if (victim != null)
@@ -58,6 +60,23 @@ public sealed partial class CombatResolver
         finally
         {
             _wizardryPlannedVictim.Remove(monster);
+        }
+    }
+
+    // HEAL: every round an Asleep, Paralyzed or Afraid Wizardry monster may snap back to normal.
+    private void TryRecoverWizardryMonsterStatus(RoundState state, MonsterInstance monster)
+    {
+        foreach (var (status, label) in new[] { (MonsterStatus.Asleep, "asleep"), (MonsterStatus.Paralyzed, "paralyzed"), (MonsterStatus.Feared, "afraid") })
+        {
+            if (!monster.HasStatus(status))
+                continue;
+
+            var chance = Adnd.Core.Wizardry.WizardryRules.MonsterStatusRecoveryChance(status.ToString(), monster.InstanceHitDice);
+            var roll = _dice.Roll(100) - 1;
+            var recovers = Adnd.Core.Wizardry.WizardryRules.MonsterStatusRecovers(chance, roll);
+            Adnd.Core.Diagnostics.RuleApplicationInfo.Publish($"Wizardry {monster.DisplayName} {label}: recovery chance {chance}%, roll {roll} - {(recovers ? "recovers" : "stays")}.");
+            if (recovers)
+                monster.SetStatus(status, 0);
         }
     }
 

@@ -1,4 +1,4 @@
-using Adnd.Core.Characters;
+﻿using Adnd.Core.Characters;
 
 namespace Adnd.Core.Combat.Sessions;
 
@@ -512,6 +512,9 @@ public sealed class CombatSession
 
     /// <summary>Wizardry party-wide AC improvement (Matu, Bamatu) that lasts for this battle only.</summary>
     public int WizardryPartyArmorClassBonus { get; set; }
+
+    /// <summary>Malor cast in combat: the party leaves the battle for random coordinates, possibly some floors higher.</summary>
+    public (int X, int Y, int LevelsUp)? WizardryMalorDestination { get; set; }
 
     /// <summary>Haman/Mahaman "augmented magic": Wizardry damage and healing spells hit 50% harder for the rest of the battle.</summary>
     public bool WizardryAugmentedMagic { get; set; }

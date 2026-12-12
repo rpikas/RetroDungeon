@@ -1,5 +1,6 @@
-using Adnd.Core.Characters;
+﻿using Adnd.Core.Characters;
 using Adnd.Core.Combat.Events;
+using Adnd.Core.Diagnostics;
 using Adnd.Core.Combat.Sessions;
 using Adnd.Core.Spells;
 using Adnd.Core.Wizardry;
@@ -109,28 +110,30 @@ public sealed partial class CombatResolver
                 break;
             }
             case WizardryEffectKind.Sleep:
-                if (saved)
+            {
+                if (WizardryStatusResisted(spell, target, WizardryRules.SleepResistChance(target.Level)))
                 {
-                    events.Add(new CombatEvent($"{target.Name} resists {spell.Name} {saveText}."));
+                    events.Add(new CombatEvent($"{target.Name} resists {spell.Name}."));
                     break;
                 }
 
                 var rounds = _dice.Roll(3) + 1;
                 target.AddStatus(CharacterStatus.Asleep);
                 session.SetPartyAsleep(target.Name, rounds);
-                events.Add(new CombatEvent($"{target.Name} falls asleep for {rounds} round(s) {saveText}."));
+                events.Add(new CombatEvent($"{target.Name} falls asleep."));
                 break;
+            }
             case WizardryEffectKind.Kill:
             case WizardryEffectKind.KillSave:
-                if (saved)
+                if (WizardryStatusResisted(spell, target, WizardryRules.SlainResistChance(spell.Name, target.Level)))
                 {
-                    events.Add(new CombatEvent($"{target.Name} resists {spell.Name} {saveText}."));
+                    events.Add(new CombatEvent($"{target.Name} resists {spell.Name}."));
                     break;
                 }
 
                 target.CurrentHitPoints = 0;
                 target.AddStatus(CharacterStatus.Dead);
-                events.Add(new CombatEvent($"{target.Name} is slain by {spell.Name}! {saveText}"));
+                events.Add(new CombatEvent($"{target.Name} is slain by {spell.Name}!"));
                 break;
             case WizardryEffectKind.ReduceToD8:
             {
@@ -147,19 +150,29 @@ public sealed partial class CombatResolver
                 break;
             }
             case WizardryEffectKind.Silence:
-                if (saved)
+            {
+                var skill = WizardryRules.SpellLuckSkillFromSaveTarget(saveTarget);
+                if (WizardryStatusResisted(spell, target, WizardryRules.SilenceResistChance(true, target.Level, skill)))
                 {
-                    events.Add(new CombatEvent($"{target.Name} resists {spell.Name} {saveText}."));
+                    events.Add(new CombatEvent($"{target.Name} resists {spell.Name}."));
                     break;
                 }
 
-                var silenceRounds = _dice.Roll(4) + 1;
-                session.SetPartySilenced(target.Name, silenceRounds);
-                events.Add(new CombatEvent($"{target.Name} is silenced for {silenceRounds} round(s) and cannot cast spells {saveText}."));
+                session.SetPartySilenced(target.Name, _dice.Roll(4) + 1);
+                events.Add(new CombatEvent($"{target.Name} is silenced and cannot cast spells."));
                 break;
+            }
         }
     }
 
+    // ISISNOT: the chance and roll go to the rule log only; the caller shows just the outcome.
+    private bool WizardryStatusResisted(Spell spell, Character target, int chance)
+    {
+        var roll = _dice.Roll(100) - 1;
+        var resisted = WizardryRules.StatusSpellResisted(chance, roll);
+        RuleApplicationInfo.Publish($"Wizardry {spell.Name} on {target.Name}: resist chance {chance}%, roll {roll} - {(resisted ? "resists" : "affected")}.");
+        return resisted;
+    }
     private int RollWizardryDice(WizardrySpellEffect effect)
     {
         var total = 0;

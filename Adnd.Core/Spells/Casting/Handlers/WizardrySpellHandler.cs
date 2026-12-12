@@ -1,4 +1,6 @@
 ﻿using Adnd.Core.Characters;
+using Adnd.Core.Diagnostics;
+using Adnd.Core.Wizardry;
 using Adnd.Core.Combat.Resolution;
 using Adnd.Core.Combat.Sessions;
 using Adnd.Core.Monsters;
@@ -156,6 +158,17 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
 
     private static SpellCastResult ResolveTeleport(SpellCastRequest request, Spell spell)
     {
+        if (request.Context == SpellUseContext.Combat && request.CombatSession != null)
+        {
+            var rng = request.Rng ?? Random.Shared;
+            var destination = WizardryRules.CombatMalorDestination(() => rng.Next(100));
+            request.CombatSession.WizardryMalorDestination = destination;
+            RuleApplicationInfo.Publish($"Malor in combat: random coordinates ({destination.X},{destination.Y}), {destination.LevelsUp} floor(s) up (30% then 10% repeat rolls).");
+            var combatResult = new SpellCastResult { Success = true };
+            combatResult.Events.Add($"{request.Caster.Name} chants {spell.Name}. The party vanishes from the battle!");
+            return combatResult;
+        }
+
         if (request.Context != SpellUseContext.Exploration || request.MalorTeleport == null)
             return SpellCastResult.Failure($"{spell.Name} can only be cast in the dungeon, outside combat.");
 
@@ -538,13 +551,13 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
                 break;
             }
             case WizardryEffectKind.Sleep:
-                ApplyStatus(monster, spell, MonsterStatus.Asleep, rng.Next(2, 6), "falls asleep", rng, result);
+                ApplyStatus(monster, spell, MonsterStatus.Asleep, rng.Next(2, 6), "falls asleep", rng, result, WizardryRules.SleepResistChance(monster.InstanceHitDice));
                 break;
             case WizardryEffectKind.Paralyze:
-                ApplyStatus(monster, spell, MonsterStatus.Paralyzed, rng.Next(2, 6), "is paralyzed", rng, result);
+                ApplyStatus(monster, spell, MonsterStatus.Paralyzed, rng.Next(2, 6), "is paralyzed", rng, result, WizardryRules.HoldResistChance(false, monster.InstanceHitDice));
                 break;
             case WizardryEffectKind.Silence:
-                ApplyStatus(monster, spell, MonsterStatus.Silenced, rng.Next(2, 6), "is silenced", rng, result);
+                ApplyStatus(monster, spell, MonsterStatus.Silenced, rng.Next(2, 6), "is silenced", rng, result, WizardryRules.SilenceResistChance(false, monster.InstanceHitDice, 0));
                 break;
             case WizardryEffectKind.GroupArmorClass:
                 monster.AdjustArmorClass(effect.Dice);
@@ -556,11 +569,28 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
         }
     }
 
-    private static void ApplyStatus(MonsterInstance monster, Spell spell, MonsterStatus status, int rounds, string text, Random rng, SpellCastResult result)
+    private static void ApplyStatus(MonsterInstance monster, Spell spell, MonsterStatus status, int rounds, string text, Random rng, SpellCastResult result, int? resistChance = null)
     {
         if (SpellDamageSaveHelper.IsNegatedByMindAffectingImmunity(monster, spell.Id))
         {
             result.Events.Add($"{monster.DisplayName} is immune to {spell.Name}.");
+            return;
+        }
+
+        if (resistChance is int chance)
+        {
+            // ISISNOT: a 0-99 roll below the chance resists. Chance and roll go to the log only.
+            var roll = rng.Next(100);
+            var resisted = WizardryRules.StatusSpellResisted(chance, roll);
+            RuleApplicationInfo.Publish($"Wizardry {spell.Name} on {monster.DisplayName}: resist chance {chance}%, roll {roll} - {(resisted ? "resists" : "affected")}.");
+            if (resisted || SpellDamageSaveHelper.IsNegatedByMagicResistance(monster, rng, spell.Name))
+            {
+                result.Events.Add($"{monster.DisplayName} resists {spell.Name}.");
+                return;
+            }
+
+            monster.SetStatus(status, rounds);
+            result.Events.Add($"{monster.DisplayName} {text}.");
             return;
         }
 
@@ -586,23 +616,14 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
             return;
         }
 
-        var saveTarget = SpellDamageSaveHelper.GetMonsterMagicSaveTarget(monster, 20);
-        var saveRoll = rng.Next(1, 21);
-        if (saveRoll >= saveTarget)
+        var chance = WizardryRules.SlainResistChance(spell.Name, monster.InstanceHitDice);
+        var roll = rng.Next(100);
+        var resisted = WizardryRules.StatusSpellResisted(chance, roll);
+        RuleApplicationInfo.Publish($"Wizardry {spell.Name} on {monster.DisplayName}: resist chance {chance}%, roll {roll} - {(resisted ? "resists" : "affected")}.");
+        if (resisted)
         {
-            result.Events.Add($"{monster.DisplayName} survives (save {saveRoll} vs {saveTarget}).");
+            result.Events.Add($"{monster.DisplayName} survives {spell.Name}.");
             return;
-        }
-
-        var deathResistance = SpellDamageSaveHelper.GetDeathResistancePercent(monster);
-        if (deathResistance > 0)
-        {
-            var resistRoll = rng.Next(1, 101);
-            if (resistRoll <= deathResistance)
-            {
-                result.Events.Add($"{monster.DisplayName} fails save ({saveRoll} vs {saveTarget}) but resists death ({resistRoll} on 1d100 vs {deathResistance}%).");
-                return;
-            }
         }
 
         if (SpellDamageSaveHelper.IsNegatedByMagicResistance(monster, rng, spell.Name))
@@ -613,12 +634,31 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
 
         var before = monster.CurrentHitPoints;
         monster.CurrentHitPoints = 0;
-        result.Events.Add($"{monster.DisplayName} fails save ({saveRoll} vs {saveTarget}) and dies instantly. HP {before}->0.");
+        result.Events.Add($"{monster.DisplayName} is slain by {spell.Name}.");
         AddHpChange(result, monster, -before);
     }
 
     private static void Kill(MonsterInstance monster, Spell spell, Random rng, SpellCastResult result)
     {
+        if (string.Equals(spell.Name, "Lakanito", StringComparison.OrdinalIgnoreCase))
+        {
+            var chance = WizardryRules.SlainResistChance(spell.Name, monster.InstanceHitDice);
+            var roll = rng.Next(100);
+            var resisted = WizardryRules.StatusSpellResisted(chance, roll);
+            RuleApplicationInfo.Publish($"Wizardry {spell.Name} on {monster.DisplayName}: resist chance {chance}%, roll {roll} - {(resisted ? "resists" : "affected")}.");
+            if (resisted)
+            {
+                result.Events.Add($"{monster.DisplayName} resists {spell.Name}.");
+                return;
+            }
+
+            var hp = monster.CurrentHitPoints;
+            monster.CurrentHitPoints = 0;
+            result.Events.Add($"{monster.DisplayName} is smothered by {spell.Name}.");
+            AddHpChange(result, monster, -hp);
+            return;
+        }
+
         var deathResistance = SpellDamageSaveHelper.GetDeathResistancePercent(monster);
         if (deathResistance > 0)
         {

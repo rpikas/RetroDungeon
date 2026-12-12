@@ -1,4 +1,4 @@
-using Adnd.Core.Assassination;
+﻿using Adnd.Core.Assassination;
 using Adnd.Core.Characters;
 using Adnd.Core.Characters.Progression;
 using Adnd.Core.Combat.Actions;
@@ -51,6 +51,9 @@ public sealed class CombatCoordinator
     }
     /// <summary>Set when the encounter was left through the close dialog (teleport to town or quit); the caller acts on it and clears it.</summary>
     public EncounterExit RequestedExit { get; set; }
+
+    /// <summary>Set when the party cast Malor in combat (Wizardry); the maze moves the party there and clears it.</summary>
+    public (int X, int Y, int LevelsUp)? MalorDestination { get; set; }
 
     /// <summary>When set, encounters started from now on cannot be run away from.</summary>
     public bool CannotRun { get; set; }
@@ -717,8 +720,9 @@ public sealed class CombatCoordinator
         }
     }
 
-    private static void RemoveTemporaryCombatEffects(CombatSession session)
+    private void RemoveTemporaryCombatEffects(CombatSession session)
     {
+        MalorDestination = session.WizardryMalorDestination;
         foreach (var message in session.SwallowingOutcomeMessages)
             RuleApplicationInfo.PublishLinked("MM", "PurpleWorm", message);
         foreach (var c in session.Party)

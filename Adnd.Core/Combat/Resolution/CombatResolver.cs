@@ -359,6 +359,9 @@ public sealed partial class CombatResolver
         }
 
         bool monstersActFirst;
+        var wizardryOrder = session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+            ? BuildWizardryTurnOrder(session, partyActions, parrying)
+            : null;
         if (session.RoundNumber == 1 && session.PartySurprisedRound1)
         {
             monstersActFirst = true;
@@ -377,22 +380,8 @@ public sealed partial class CombatResolver
             {
                 // Wizardry: the LOWEST initiative acts first (the original melee loop runs 1..10). The party side
                 // uses its quickest acting character (a parrying character does not act), the monsters their quickest group.
-                partyInitiative = int.MaxValue;
-                foreach (var member in session.AliveParty)
-                {
-                    if (partyActions.TryGetValue(member.Name, out var act) && act.Type == CombatActionType.Parry)
-                    {
-                        parrying.Add(member.Name); // parry protects even when the monsters act first
-                        continue;
-                    }
-                    partyInitiative = Math.Min(partyInitiative, Adnd.Core.Wizardry.WizardryRules.CharacterInitiative(
-                        member.Abilities.Dexterity, _dice.Roll(10) - 1, Adnd.Core.Wizardry.WizardryRules.UnarmedNinjaInitiativeBonus(member)));
-                }
-
-                monsterInitiative = int.MaxValue;
-                foreach (var _ in session.GetDistinctGroupIds())
-                    monsterInitiative = Math.Min(monsterInitiative,
-                        Adnd.Core.Wizardry.WizardryRules.MonsterInitiative(_dice.Roll(8) - 1));
+                partyInitiative = wizardryOrder!.Where(t => t.Member != null).Select(t => t.Initiative).DefaultIfEmpty(int.MaxValue).Min();
+                monsterInitiative = wizardryOrder!.Where(t => t.Monster != null).Select(t => t.Initiative).DefaultIfEmpty(int.MaxValue).Min();
             }
             else
             {
@@ -450,6 +439,45 @@ public sealed partial class CombatResolver
             partyLostRound = true;
         }
 
+        if (wizardryOrder != null)
+        {
+            // COMBAT5 melee loop: every actor acts alone in initiative order (1..10), the party before the monster groups on a tie.
+            // Only an actor that is still OK when its turn comes acts; the turn methods skip the dead, asleep, held and so on.
+            foreach (var turn in wizardryOrder)
+            {
+                if (turn.Member != null)
+                {
+                    if (partyLostRound)
+                        continue;
+                    if (ResolvePartyMemberTurn(state, turn.Member))
+                        return FinalizeRound(session, events);
+                    if (session.WizardryMalorDestination != null)
+                    {
+                        session.Outcome = CombatOutcome.Escaped;
+                        return FinalizeRound(session, events);
+                    }
+                }
+                else if (ResolveMonsterTurn(state, turn.Monster!))
+                {
+                    return FinalizeRound(session, events);
+                }
+
+                if (!session.AliveMonsters.Any())
+                {
+                    session.Outcome = CombatOutcome.Victory;
+                    events.Add(new CombatEvent("All monsters are defeated!"));
+                    return FinalizeRound(session, events);
+                }
+
+                if (session.IsPartyDefeated)
+                    break;
+            }
+
+            if (state.PartyAttemptedRun && session.CannotRun)
+                events.Add(new CombatEvent("There is no escape from this encounter!"));
+            goto RoundEnd;
+        }
+
         if (monstersActFirst)
             goto MonsterPhase;
 
@@ -460,6 +488,11 @@ public sealed partial class CombatResolver
                 break;
             if (ResolvePartyMemberTurn(state, member))
                 return FinalizeRound(session, events);
+            if (session.WizardryMalorDestination != null)
+            {
+                session.Outcome = CombatOutcome.Escaped;
+                return FinalizeRound(session, events);
+            }
         }
 
         if (state.PartyAttemptedRun && session.CannotRun)
@@ -559,6 +592,42 @@ public sealed partial class CombatResolver
         }
 
         return FinalizeRound(session, events);
+    }
+
+    private sealed record WizardryTurn(int Initiative, int Group, int Index, Character? Member, MonsterInstance? Monster);
+
+    // Wizardry: every character rolls its own initiative (a parrying character does not act, and the
+    // parry protects regardless) and every monster group rolls one; the lowest acts first, ties go to the party and then group order.
+    private List<WizardryTurn> BuildWizardryTurnOrder(CombatSession session, IReadOnlyDictionary<string, CombatAction> partyActions, HashSet<string> parrying)
+    {
+        var order = new List<WizardryTurn>();
+        var index = 0;
+        foreach (var member in session.AliveParty)
+        {
+            if (partyActions.TryGetValue(member.Name, out var act) && act.Type == CombatActionType.Parry)
+            {
+                parrying.Add(member.Name);
+                continue;
+            }
+
+            var initiative = Adnd.Core.Wizardry.WizardryRules.CharacterInitiative(
+                member.Abilities.Dexterity, _dice.Roll(10) - 1, Adnd.Core.Wizardry.WizardryRules.UnarmedNinjaInitiativeBonus(member));
+            order.Add(new WizardryTurn(initiative, 0, index++, member, null));
+        }
+
+        var group = 0;
+        foreach (var groupId in session.GetDistinctGroupIds())
+        {
+            group++;
+            var initiative = Adnd.Core.Wizardry.WizardryRules.MonsterInitiative(_dice.Roll(8) - 1);
+            foreach (var monster in session.GetAliveMonstersByGroup(groupId).ToList())
+                order.Add(new WizardryTurn(initiative, group, index++, null, monster));
+        }
+
+        var sorted = order.OrderBy(t => t.Initiative).ThenBy(t => t.Group).ThenBy(t => t.Index).ToList();
+        RuleApplicationInfo.Publish("Wizardry initiative order (lowest first): "
+            + string.Join(", ", sorted.Select(t => $"{t.Member?.Name ?? t.Monster!.DisplayName} {t.Initiative}")));
+        return sorted;
     }
 
     private List<CombatEvent> FinalizeRound(CombatSession session, List<CombatEvent> events)

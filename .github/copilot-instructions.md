@@ -31,3 +31,4 @@
 - Every character appearance detail (face, hair, beard, tattoo, piercing, demeanor, body) must also be reflected in Eldoria (Adnd.Game\Eldoria\web\figure.js and the party data sent from EldoriaForm.SendParty).
 - When a 3D model used in docs\Adnd-Monster-Manual-Eldorian.docx is updated, also update that doc (regenerate the Eldoria 3D picture for the affected monster).
 - When a Wizardry rule changes, also update the player handbook docs\Wizardry-Player-Handbook.docx: edit docs\build-wizardry-player-handbook.py (and the Markdown handbooks it reads) and rerun it (python docs\build-wizardry-player-handbook.py).
+- When a Wizardry monster or monster rule changes (Adnd.Data\Monsters\Wizardry.json, monster abilities, art), also rebuild the monster manual docs\Wizardry-Monster-Manual.docx with python docs\build-wizardry-monster-manual.py.

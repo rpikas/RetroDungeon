@@ -120,8 +120,8 @@ public static class WizardrySpells
         ("Madi", SpellClass.Cleric, 6, "Fully restores a character's HP and removes negative statuses.", SpellCastContext.Both, WizardryEffectKind.FullHeal, 0, 0, false, false),
 
         ("Mahaman", SpellClass.MagicUser, 7, "Greater divine intervention; the caster loses a level and must relearn it.", SpellCastContext.Both, WizardryEffectKind.Intervention, 1, 0, false, false),
-        ("Malor", SpellClass.MagicUser, 7, "Teleports the party to chosen coordinates and depth.", SpellCastContext.Exploration, WizardryEffectKind.Teleport, 0, 0, false, false),
-        ("Tiltowait", SpellClass.MagicUser, 7, "Deals 10d10 damage to all enemies.", SpellCastContext.Combat, WizardryEffectKind.Damage, 10, 10, true, false),
+        ("Malor", SpellClass.MagicUser, 7, "Teleports the party to chosen coordinates and depth. Cast in combat it ends the battle and lands at random coordinates, possibly several floors higher.", SpellCastContext.Both, WizardryEffectKind.Teleport, 0, 0, false, false),
+        ("Tiltowait", SpellClass.MagicUser, 7, "Deals 10d15 damage to all enemies.", SpellCastContext.Combat, WizardryEffectKind.Damage, 10, 15, true, false),
         ("Kadorto", SpellClass.Cleric, 7, "Revives a fallen comrade with full HP, even from ashes; failure loses them forever.", SpellCastContext.Exploration, WizardryEffectKind.RaiseFull, 0, 0, false, false),
         ("Malikto", SpellClass.Cleric, 7, "Deals 12d6 damage to all enemies.", SpellCastContext.Combat, WizardryEffectKind.Damage, 12, 6, true, false),
     };

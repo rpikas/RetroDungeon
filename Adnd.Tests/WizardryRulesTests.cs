@@ -51,7 +51,7 @@ public class WizardryRulesTests
             {
                 [lord.Name] = Adnd.Core.Combat.Actions.CombatActionType.DispellUndead
             };
-            new Adnd.Core.Combat.Resolution.CombatResolver(new MaxDice()).ResolveRound(session, actions);
+            new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(1)).ResolveRound(session, actions);
             return session.DispelledMonsters.Count == 1;
         }
 
@@ -72,7 +72,7 @@ public class WizardryRulesTests
             {
                 [bishop.Name] = Adnd.Core.Combat.Actions.CombatActionType.DispellUndead
             };
-            new Adnd.Core.Combat.Resolution.CombatResolver(new MaxDice()).ResolveRound(session, actions);
+            new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(1)).ResolveRound(session, actions);
             return session.DispelledMonsters.Count == 1;
         }
 
@@ -316,6 +316,23 @@ public class WizardryRulesTests
     }
 
     [Fact]
+    public void Wizardry_monster_regains_healpts_hp_every_round()
+    {
+        var hero = new Character { Name = "H", Ruleset = Ruleset.Wizardry, Level = 1, MaxHitPoints = 100, CurrentHitPoints = 100, ArmorClass = 10, Damage = "1d4" };
+        var template = new Adnd.Core.Monsters.Monster { Name = "Troll", HitDice = 6, ArmorClass = 10 };
+        template.SpecialDefenses.Add(new Adnd.Core.Monsters.MonsterSpecialAbility { Name = "Regeneration 3 HP/Round" });
+        var monster = new Adnd.Core.Combat.Sessions.MonsterInstance(template, 0);
+        monster.CurrentHitPoints = 1;
+        var session = new Adnd.Core.Combat.Sessions.CombatSession([hero], [monster]);
+        var actions = new System.Collections.Generic.Dictionary<string, Adnd.Core.Combat.Actions.CombatActionType>
+        {
+            [hero.Name] = Adnd.Core.Combat.Actions.CombatActionType.Parry
+        };
+        new Adnd.Core.Combat.Resolution.CombatResolver(new LowDice()).ResolveRound(session, actions);
+        Assert.Equal(4, monster.CurrentHitPoints);
+    }
+
+    [Fact]
     public void Only_run_ability_monsters_flee_and_only_when_demoralized()
     {
         (bool fled, bool demoralized) Run(bool hasRun, int partyLevel, int monsterHitDice)
@@ -365,12 +382,94 @@ public class WizardryRulesTests
             [hero.Name] = Adnd.Core.Combat.Actions.CombatActionType.Parry
         };
 
-        // Constant 2: picks the last castable spell (Montino) and fails the save.
-        new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(2)).ResolveRound(session, actions);
+        // Constant 2: picks Montino; a level 30 character has the best spell luck skill, so the silence chance is 0 and nothing resists.
+        new Adnd.Core.Combat.Resolution.CombatResolver(new SpellThenFailSaveDice()).ResolveRound(session, actions);
 
         Assert.True(session.IsPartySilenced(hero.Name));
     }
 
+    [Fact]
+    public void Wizardry_actors_act_one_by_one_in_initiative_order_across_the_sides()
+    {
+        Character Hero(string name, int dex) => new() { Name = name, Ruleset = Ruleset.Wizardry, Level = 1, MaxHitPoints = 100, CurrentHitPoints = 100, ArmorClass = 10, Damage = "1d4", Abilities = { Dexterity = dex } };
+        var quick = Hero("Quick", 18);
+        var slow = Hero("Slow", 3);
+        var template = new Adnd.Core.Monsters.Monster { Name = "Orc", HitDice = 10, ArmorClass = 10, Source = Adnd.Core.Config.Sources.Wizardry };
+        var session = new Adnd.Core.Combat.Sessions.CombatSession([quick, slow], [new Adnd.Core.Combat.Sessions.MonsterInstance(template, 0)]);
+        var attack = Adnd.Core.Combat.Actions.CombatActionType.Fight;
+        var actions = new System.Collections.Generic.Dictionary<string, Adnd.Core.Combat.Actions.CombatActionType> { [quick.Name] = attack, [slow.Name] = attack };
+
+        var events = new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(5)).ResolveRound(session, actions)
+            .Select(e => e.Message).ToList();
+        int Acts(string actor) => events.FindIndex(e => e.StartsWith(actor));
+
+        // Quick (initiative 1) acts, then the orc group (about 6), then Slow (8): the monsters act between two characters.
+        Assert.True(Acts("Quick") >= 0 && Acts("Quick") < Acts("Orc") && Acts("Orc") < Acts("Slow"), string.Join(" | ", events));
+    }
+    [Fact]
+    public void Player_hit_chance_gets_a_group_modifier_and_stays_between_5_and_95_percent()
+    {
+        Assert.Equal(-3, WizardryRules.PlayerHitGroupModifier(1));
+        Assert.Equal(0, WizardryRules.PlayerHitGroupModifier(2));
+        Assert.Equal(6, WizardryRules.PlayerHitGroupModifier(4));
+        Assert.Equal(7, WizardryRules.PlayerHitNeeded(10, 1));
+        Assert.Equal(13, WizardryRules.PlayerHitNeeded(10, 3));
+        Assert.Equal(2, WizardryRules.PlayerHitNeeded(1, 1));
+        Assert.Equal(20, WizardryRules.PlayerHitNeeded(18, 4));
+    }
+
+    [Fact]
+    public void Help_is_heard_by_level_and_dispell_chance_uses_levels_and_class_penalties()
+    {
+        Assert.True(WizardryRules.HelpIsHeard(3, 30));
+        Assert.False(WizardryRules.HelpIsHeard(3, 31));
+        Assert.Equal(9, WizardryRules.MaxMonstersPerGroup);
+        Assert.Equal(65, WizardryRules.DispellChancePercent(5, 1, false, false));
+        Assert.Equal(45, WizardryRules.DispellChancePercent(5, 1, false, true));
+        Assert.Equal(25, WizardryRules.DispellChancePercent(5, 1, true, false));
+        Assert.Equal(0, WizardryRules.DispellChancePercent(1, 9, false, false));
+        Assert.Equal(100, WizardryRules.DispellChancePercent(12, 0, false, false));
+    }
+
+    [Fact]
+    public void Malor_in_combat_picks0_random_coordinates_and_may_rise_floors()
+    {
+        var rolls = new Queue<int>(new[] { 45, 17, 10, 20, 99, 5, 50 });
+        var (x, y, up) = WizardryRules.CombatMalorDestination(rolls.Dequeue);
+        Assert.Equal((5, 17), (x, y));
+        Assert.Equal(3, up); // 10 and 20 are below 30, 99 stops that loop, 5 is below 10, 50 stops the second loop
+
+        var hero = new Character { Name = "M", Ruleset = Adnd.Core.Config.Ruleset.Wizardry };
+        var template = new Adnd.Core.Monsters.Monster { Name = "Orc", HitDice = 10, ArmorClass = 10, Source = Adnd.Core.Config.Sources.Wizardry };
+        var session = new Adnd.Core.Combat.Sessions.CombatSession([hero], [new Adnd.Core.Combat.Sessions.MonsterInstance(template, 0)]);
+        var spell = Adnd.Core.Spells.WizardrySpells.All.Single(s => s.Name == "Malor");
+        var result = new Adnd.Core.Spells.Casting.Handlers.WizardrySpellHandler().Resolve(new Adnd.Core.Spells.Casting.SpellCastRequest
+        {
+            Caster = hero,
+            SpellId = spell.Id,
+            Spell = spell,
+            Context = Adnd.Core.Spells.Casting.SpellUseContext.Combat,
+            CombatSession = session,
+            Rng = new Random(1)
+        });
+
+        Assert.True(result.Success);
+        Assert.NotNull(session.WizardryMalorDestination);
+    }
+
+    [Fact]
+    public void Status_spells_are_resisted_when_the_d100_roll_is_below_the_chance()
+    {
+        Assert.True(WizardryRules.StatusSpellResisted(50, 49));
+        Assert.False(WizardryRules.StatusSpellResisted(50, 50));
+        Assert.Equal(70, WizardryRules.HoldResistChance(true, 2));
+        Assert.Equal(60, WizardryRules.HoldResistChance(false, 2));
+        Assert.Equal(60, WizardryRules.SilenceResistChance(true, 3, 8));
+        Assert.Equal(30, WizardryRules.SilenceResistChance(false, 3, 0));
+        Assert.Equal(60, WizardryRules.SleepResistChance(3));
+        Assert.Equal(18, WizardryRules.SlainResistChance("Lakanito", 3));
+        Assert.Equal(30, WizardryRules.SlainResistChance("Badi", 3));
+    }
     [Fact]
     public void Monster_spell_choice_follows_the_original_tables()
     {
@@ -394,6 +493,16 @@ public class WizardryRulesTests
         Assert.False(WizardryRules.MonsterMayCallHelp(5));
         Assert.True(WizardryRules.MonsterCallsHelp(74));
         Assert.False(WizardryRules.MonsterCallsHelp(75));
+        Assert.Equal(20, WizardryRules.MonsterStatusRecoveryChance("Asleep", 1));
+        Assert.Equal(14, WizardryRules.MonsterStatusRecoveryChance("Paralyzed", 2));
+        Assert.Equal(30, WizardryRules.MonsterStatusRecoveryChance("Feared", 3));
+        Assert.Equal(50, WizardryRules.MonsterStatusRecoveryChance("Asleep", 5));
+        Assert.True(WizardryRules.MonsterStatusRecovers(20, 20));
+        Assert.Equal(30, WizardryRules.PartyStatusRecoveryChance("Asleep", 3));
+        Assert.Equal(50, WizardryRules.PartyStatusRecoveryChance("Asleep", 9));
+        Assert.Equal(15, WizardryRules.PartyStatusRecoveryChance("Afraid", 3));
+        Assert.Equal(50, WizardryRules.PartyStatusRecoveryChance("Afraid", 12));
+        Assert.False(WizardryRules.MonsterStatusRecovers(20, 21));
         Assert.True(WizardryRules.MonsterBreathes(59));
         Assert.False(WizardryRules.MonsterBreathes(60));
         Assert.Equal(0, WizardryRules.EnemyMeleeVictimIndex(3));
@@ -434,7 +543,7 @@ public class WizardryRulesTests
                 [hero.Name] = Adnd.Core.Combat.Actions.CombatActionType.Parry
             };
 
-            new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(2)).ResolveRound(session, actions);
+            new Adnd.Core.Combat.Resolution.CombatResolver(new SpellThenFailSaveDice()).ResolveRound(session, actions);
             return session.IsPartySilenced(hero.Name);
         }
 
@@ -461,6 +570,14 @@ public class WizardryRulesTests
         Assert.True(highestCircle < 3);
     }
 
+    private sealed class SpellThenFailSaveDice : Adnd.Core.Dices.IDice
+    {
+        private int _d100Calls;
+        public int Roll(int sides) => sides == 100 && ++_d100Calls > 3 ? 100 : Math.Min(2, sides);
+        public int RollMany(int sides, int count) => Roll(sides) * count;
+        public int GetNumberOfSuccesses(int numberOfTries, float probabilityEachTry) => 0;
+    }
+
     private sealed class FixedValueDice(int value) : Adnd.Core.Dices.IDice
     {
         public int Roll(int sides) => Math.Min(value, sides);
@@ -476,7 +593,7 @@ public class WizardryRulesTests
         c.MaxHitPoints = c.CurrentHitPoints = 40;
         Assert.Equal(c.Abilities.Intelligence + c.Abilities.Wisdom + 8, WizardryRules.MonsterIdentifyChancePercent(c));
 
-        var template = new Adnd.Core.Monsters.Monster { Name = "Bubbly Slime", UnidentifiedName = "Animal", HitDice = 1, ArmorClass = 10 };
+        var template = new Adnd.Core.Monsters.Monster { Name = "Bubbly Slime", UnidentifiedName = "Animal", HitDice = 10, ArmorClass = 10 };
         var monster = new Adnd.Core.Combat.Sessions.MonsterInstance(template, 1);
         Assert.Equal("Animal #1", monster.DisplayName);
 
@@ -497,7 +614,7 @@ public class WizardryRulesTests
     public void Latumapic_reveals_all_hidden_monster_groups_in_the_battle()
     {
         var caster = new Character { Name = "Priest", Ruleset = Adnd.Core.Config.Ruleset.Wizardry, MaxHitPoints = 20, CurrentHitPoints = 20 };
-        var template = new Adnd.Core.Monsters.Monster { Name = "Bubbly Slime", UnidentifiedName = "Animal", HitDice = 1, ArmorClass = 10 };
+        var template = new Adnd.Core.Monsters.Monster { Name = "Bubbly Slime", UnidentifiedName = "Animal", HitDice = 10, ArmorClass = 10 };
         var monster = new Adnd.Core.Combat.Sessions.MonsterInstance(template, 1);
         var session = new Adnd.Core.Combat.Sessions.CombatSession([caster], [monster]);
         var spell = Adnd.Core.Spells.WizardrySpells.All.Single(s => s.Name == "Latumapic");

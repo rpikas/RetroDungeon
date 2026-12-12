@@ -44,7 +44,7 @@ public class WizardrySpellTests
     public void Damage_dice_match_the_handbook()
     {
         Assert.Equal(new WizardrySpellEffect(WizardryEffectKind.Damage, 4, 6, true), WizardrySpells.GetEffect(WizardrySpells.ToId("Mahalito")));
-        Assert.Equal(new WizardrySpellEffect(WizardryEffectKind.Damage, 10, 10, true), WizardrySpells.GetEffect(WizardrySpells.ToId("Tiltowait")));
+        Assert.Equal(new WizardrySpellEffect(WizardryEffectKind.Damage, 10, 15, true), WizardrySpells.GetEffect(WizardrySpells.ToId("Tiltowait")));
         Assert.Equal(new WizardrySpellEffect(WizardryEffectKind.Damage, 2, 8, false), WizardrySpells.GetEffect(WizardrySpells.ToId("Badial")));
     }
 
