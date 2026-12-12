@@ -262,7 +262,7 @@ export function buildFigure(T, info, index) {
       add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075).rotation.x = Math.PI / 2;
     } else {
       const len = female ? 0.4 : 0.22;
-      const skirt = add(body, new T.CylinderGeometry(0.2 * w, (female ? 0.28 : 0.235) * w, len, 28, 2, true), clothDouble, 0, 0.93 - len / 2 + 0.06);
+      const skirt = add(body, new T.CylinderGeometry(0.17 * w, (female ? 0.28 : 0.235) * w, len + 0.12, 28, 2, true), clothDouble, 0, 0.93 - len / 2 + 0.12);
       skirt.scale.z = 0.85;
       add(body, new T.TorusGeometry(0.215 * w, 0.01, 8, 28), trimMat, 0, 0.93 - len + 0.06).rotation.x = Math.PI / 2;
     }
@@ -361,11 +361,19 @@ export function buildFigure(T, info, index) {
     if (armor === 'plate') {
       add(elbow, new T.SphereGeometry(0.05 * w, 14, 10), steel());
       add(elbow, new T.CylinderGeometry(0.046 * w, 0.037 * w, 0.2, 18), steel(), 0, -0.14);              // vambrace
-      const pauldron = add(shoulder, new T.SphereGeometry(0.095 * w, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), steel(0xc6ccd6), 0, 0.02);
-      pauldron.scale.set(1.15, 0.85, 1.15);
-      add(shoulder, new T.SphereGeometry(0.1 * w, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.4), steel(0xaab2bd), 0, -0.06).scale.set(1.1, 0.8, 1.1);
+      add(shoulder, new T.CylinderGeometry(0.066 * w, 0.054 * w, 0.2, 20), steel(0xb4bcc7), 0, -0.14);   // rerebrace: plate over the whole upper arm
+      const dome = (r, theta, mat, y, sx, sy) => {
+        const m = mat.clone(); m.side = T.DoubleSide;
+        const o = add(shoulder, new T.SphereGeometry(r * w, 20, 14, 0, Math.PI * 2, 0, Math.PI * theta), m, 0, y);
+        o.scale.set(sx, sy, sx);
+        return o;
+      };
+      dome(0.095, 0.55, steel(0xc6ccd6), 0.02, 1.1, 0.85);                                                // pauldron
+      dome(0.1, 0.5, steel(0xaab2bd), -0.06, 1.05, 0.8);                                                  // lower lame
+      dome(0.095, 0.5, steel(0x9aa2ad), -0.12, 1.0, 0.7);
     } else if (armor === 'chain') {
-      const pauldron = add(shoulder, new T.SphereGeometry(0.075 * w, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), leather(0x4a3220), 0, 0.02);
+      const pm = leather(0x4a3220).clone(); pm.side = T.DoubleSide;
+      const pauldron = add(shoulder, new T.SphereGeometry(0.075 * w, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), pm, 0, 0.02);
       pauldron.scale.set(1.1, 0.8, 1.1);
     } else if (armor === 'leather') {
       add(elbow, new T.CylinderGeometry(0.043 * w, 0.036 * w, 0.14, 16), leather(0x3a2616), 0, -0.2);      // bracer

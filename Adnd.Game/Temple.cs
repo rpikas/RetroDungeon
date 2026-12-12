@@ -158,7 +158,7 @@ public static class Temple
             if (remaining <= 0)
                 break;
 
-            var contribution = Math.Min(payer.GoldPieces, remaining);
+            var contribution = (int)Math.Min(payer.GoldPieces, (long)remaining);
             if (contribution <= 0)
                 continue;
 
@@ -311,7 +311,7 @@ public static class Temple
             if (remainingCost <= 0)
                 break;
 
-            var contribution = Math.Min(payer.GoldPieces, remainingCost);
+            var contribution = (int)Math.Min(payer.GoldPieces, remainingCost);
             if (contribution <= 0)
                 continue;
 

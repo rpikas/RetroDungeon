@@ -100,6 +100,13 @@ public class Character
     public int GoodEncounterAttackWarningCount { get; set; }
     public bool LayOnHandsUsedToday { get; set; }
     public bool MonkBodyHealUsedToday { get; set; }
+
+    /// <summary>Wizardry: inducted into the Overlord's honor guard after returning the Amulet of Werdna.</summary>
+    public bool HasHonorGuardChevron { get; set; }
+
+    /// <summary>The name as shown in party lists: a '&gt;' chevron in front of honor guard members.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string RankedName => HasHonorGuardChevron ? ">" + Name : Name;
     public int TemporaryStrengthBonus { get; set; }
     public int TemporaryStrengthRoundsRemaining { get; set; }
     public int TemporaryArmorClassBonusUntilDungeonExit { get; set; }
@@ -159,7 +166,14 @@ public class Character
     public int Experience { get; set; }
 
     // Coins
-    public int GoldPieces { get; set; }
+    private long _goldPieces;
+    public long GoldPieces
+    {
+        get => _goldPieces;
+        set => _goldPieces = Ruleset == Adnd.Core.Config.Ruleset.Wizardry
+            ? Math.Clamp(value, 0L, Adnd.Core.Wizardry.WizardryRules.MaxGold)
+            : value;
+    }
     // Bought at a stable in Eldoria; the character rides in the overland view.
     public bool HasHorse { get; set; }
     public int CopperPieces { get; set; }
@@ -176,6 +190,14 @@ public class Character
     public Alignment Alignment { get; set; }
     public int Age { get; set; }
     public int AgeDays { get; set; }
+
+    /// <summary>Age for display: years and weeks in Wizardry, years and days in AD&amp;D.</summary>
+    public string FormatAge(int? years = null, int? days = null)
+    {
+        var y = Math.Max(0, years ?? Age);
+        var d = Math.Max(0, days ?? AgeDays);
+        return Ruleset == Adnd.Core.Config.Ruleset.Wizardry ? $"{y}y {d / 7}w" : $"{y}y {d}d";
+    }
     public int? MaximumNaturalAgeYears { get; set; }
     public bool DiedOfOldAge { get; set; }
     public List<LevelDrainRecord> LevelDrainHistory { get; set; } = new();

@@ -308,26 +308,26 @@ public static class Shop
         return null;
     }
 
-    public static int TotalCopperPieces(Character c) => ToCopperPieces(c);
+    public static int TotalCopperPieces(Character c) => (int)Math.Min(ToCopperPieces(c), int.MaxValue);
 
-    private static int ToCopperPieces(Character c)
+    private static long ToCopperPieces(Character c)
     {
         checked
         {
             return c.CopperPieces
-                   + c.SilverPieces * 10
-                   + (c.ElectrumPieces * 50)
+                   + c.SilverPieces * 10L
+                   + (c.ElectrumPieces * 50L)
                    + (c.GoldPieces * 100)
-                   + (c.PlatinumPieces * 500);
+                   + (c.PlatinumPieces * 500L);
         }
     }
 
     // Keeps the shop accounting in gp/sp/cp.
-    private static void SetCopperPieces(Character c, int totalCp)
+    private static void SetCopperPieces(Character c, long totalCp)
     {
         c.GoldPieces = totalCp / 100;
-        c.SilverPieces = totalCp % 100 / 10;
-        c.CopperPieces = totalCp % 10;
+        c.SilverPieces = (int)(totalCp % 100 / 10);
+        c.CopperPieces = (int)(totalCp % 10);
         c.PlatinumPieces = 0;
         c.ElectrumPieces = 0;
     }
@@ -335,15 +335,15 @@ public static class Shop
     private static void SubtractCopperPieces(Character c, int costCp)
         => SetCopperPieces(c, Math.Max(0, ToCopperPieces(c) - Math.Max(0, costCp)));
 
-    private static int ToSilverPieces(Character c)
+    private static long ToSilverPieces(Character c)
     {
         checked
         {
             return c.CopperPieces / 10
                    + c.SilverPieces
-                   + (c.ElectrumPieces * 5)
+                   + (c.ElectrumPieces * 5L)
                    + (c.GoldPieces * 10)
-                   + (c.PlatinumPieces * 50);
+                   + (c.PlatinumPieces * 50L);
         }
     }
 
@@ -384,7 +384,7 @@ public static class Shop
         return $"{seller.Name} sells {item.Name} for {FormatCostFromSilverPieces(priceSp)}.";
     }
 
-    public static int TotalSilverPieces(Character c) => ToSilverPieces(c);
+    public static int TotalSilverPieces(Character c) => (int)Math.Min(ToSilverPieces(c), int.MaxValue);
 
     public static void AddSilverPieces(Character c, int amountSp)
         => SetCopperPieces(c, checked(ToCopperPieces(c) + Math.Max(0, amountSp) * 10));

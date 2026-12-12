@@ -74,7 +74,7 @@ public sealed class AdventuresInnMenu
                 var levelInfo = c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry
                     ? $"Lvl {c.Level}{(Adnd.Core.Characters.Progression.LevelUpService.HasPendingLevels(c) ? " (will gain a level!)" : "")}, "
                     : "";
-                Console.WriteLine($"{i + 1}) {c.Name,-15} {levelInfo}HP {c.CurrentHitPoints}/{c.MaxHitPoints}, GP {c.GoldPieces}, Age {c.Age}y {c.AgeDays}d");
+                Console.WriteLine($"{i + 1}) {c.Name,-15} {levelInfo}HP {c.CurrentHitPoints}/{c.MaxHitPoints}, GP {c.GoldPieces}, Age {c.FormatAge()}");
             }
 
             Console.WriteLine("A)ll");
@@ -245,12 +245,12 @@ public sealed class AdventuresInnMenu
 
                 _characterRepository.Save(c);
 
-                Console.WriteLine($"{c.Name}: {room.Name}, {weeksNeeded} week(s), cost {totalCost} gp (pooled), HP {beforeHp}->{c.CurrentHitPoints}, age {beforeAge}y {beforeAgeDays}d -> {c.Age}y {c.AgeDays}d.");
+                Console.WriteLine($"{c.Name}: {room.Name}, {weeksNeeded} week(s), cost {totalCost} gp (pooled), HP {beforeHp}->{c.CurrentHitPoints},                 age {c.FormatAge(beforeAge, beforeAgeDays)} -> {c.FormatAge()}.");
 
                 RuleApplicationInfo.Publish(
                     $"Adventures Inn: {c.Name} selected {room.Name}. Cost {totalCost} gp pooled from party ({room.CostPerWeek} gp/week x {weeksNeeded} week(s)). " +
                     $"Healing rate {room.HealPerWeek} HP/week. HP {beforeHp}->{c.CurrentHitPoints}. Party GP {beforePartyGold}->{afterPartyGold}. " +
-                    $"Age advanced by {daysAgedPooled} day(s): {beforeAge}y {beforeAgeDays}d -> {c.Age}y {c.AgeDays}d.");
+                                    $"Age advanced by {daysAgedPooled} day(s): {c.FormatAge(beforeAge, beforeAgeDays)} -> {c.FormatAge()}.");
                 continue;
             }
 
@@ -275,12 +275,12 @@ public sealed class AdventuresInnMenu
 
             _characterRepository.Save(c);
 
-            Console.WriteLine($"{c.Name}: {room.Name}, {weeksNeeded} week(s), cost {totalCost} gp, HP {beforeHpSelf}->{c.CurrentHitPoints}, age {beforeAgeSelf}y {beforeAgeDaysSelf}d -> {c.Age}y {c.AgeDays}d.");
+            Console.WriteLine($"{c.Name}: {room.Name}, {weeksNeeded} week(s), cost {totalCost} gp, HP {beforeHpSelf}->{c.CurrentHitPoints},             age {c.FormatAge(beforeAgeSelf, beforeAgeDaysSelf)} -> {c.FormatAge()}.");
 
             RuleApplicationInfo.Publish(
                 $"Adventures Inn: {c.Name} selected {room.Name}. Cost {totalCost} gp ({room.CostPerWeek} gp/week x {weeksNeeded} week(s)). " +
                 $"Healing rate {room.HealPerWeek} HP/week. HP {beforeHpSelf}->{c.CurrentHitPoints}. GP {beforeGoldSelf}->{c.GoldPieces}. " +
-                $"Age advanced by {daysAged} day(s): {beforeAgeSelf}y {beforeAgeDaysSelf}d -> {c.Age}y {c.AgeDays}d.");
+                            $"Age advanced by {daysAged} day(s): {c.FormatAge(beforeAgeSelf, beforeAgeDaysSelf)} -> {c.FormatAge()}.");
         }
     }
 
@@ -389,7 +389,7 @@ public sealed class AdventuresInnMenu
             if (remaining <= 0)
                 break;
 
-            var take = Math.Min(Math.Max(0, member.GoldPieces), remaining);
+            var take = (int)Math.Min(Math.Max(0, member.GoldPieces), remaining);
             member.GoldPieces -= take;
             remaining -= take;
             _characterRepository.Save(member);

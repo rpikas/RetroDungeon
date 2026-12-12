@@ -22,11 +22,47 @@ public sealed partial class CombatResolver
 {
     private int _monsterTimeStopExtraTurns;
 
+    private readonly Dictionary<MonsterInstance, Character> _wizardryPlannedVictim = new(ReferenceEqualityComparer.Instance as IEqualityComparer<MonsterInstance>);
+
     private bool ResolveMonsterTurn(RoundState state, MonsterInstance monster)
     {
         if (!monster.IsAlive || !state.Session.Monsters.Contains(monster))
             return false;
 
+        if (monster.Template.Source != Sources.Wizardry)
+            return ResolveMonsterTurnCore(state, monster);
+
+        // CANATTCK: the victim is chosen first; a monster facing an item that is strong against its class acts only 50% of the time.
+        var victim = SelectMonsterTarget(state.Session, monster);
+        if (victim != null)
+        {
+            var strongItem = Adnd.Core.Wizardry.WizardryRules.StrongItemAgainst(victim, monster.Template);
+            if (strongItem != null)
+            {
+                var roll = _dice.Roll(100) - 1;
+                var acts = Adnd.Core.Wizardry.WizardryRules.MonsterMayActAgainstStrongItem(roll);
+                state.Events.Add(new CombatEvent(acts
+                    ? $"{monster.DisplayName} dares to face {victim.Name}'s {strongItem} (roll {roll}, needs below 50)."
+                    : $"{monster.DisplayName} hesitates before {victim.Name}'s {strongItem} and loses its turn (roll {roll}, needs below 50)."));
+                if (!acts)
+                    return false;
+            }
+
+            _wizardryPlannedVictim[monster] = victim;
+        }
+
+        try
+        {
+            return ResolveMonsterTurnCore(state, monster);
+        }
+        finally
+        {
+            _wizardryPlannedVictim.Remove(monster);
+        }
+    }
+
+    private bool ResolveMonsterTurnCore(RoundState state, MonsterInstance monster)
+    {
         MonsterTurnFlow flow;
 
         _monsterTimeStopExtraTurns = 0;
@@ -725,12 +761,44 @@ public sealed partial class CombatResolver
         return MonsterTurnFlow.Proceed;
     }
 
+    // ENATTACK: a monster melees only if it is among the first (5 - group number) alive in its group,
+    // otherwise a 0-99 roll >= 60 - 10 x group number lets it attack anyway.
+    private bool WizardryMonsterMayMelee(CombatSession session, MonsterInstance monster, List<CombatEvent> events)
+    {
+        var groupIds = new List<string>();
+        foreach (var m in session.Monsters)
+        {
+            if (!groupIds.Contains(m.GroupId, StringComparer.OrdinalIgnoreCase))
+                groupIds.Add(m.GroupId);
+        }
+
+        var groupNumber = Math.Clamp(groupIds.FindIndex(g => string.Equals(g, monster.GroupId, StringComparison.OrdinalIgnoreCase)) + 1, 1, 4);
+        var position = session.Monsters
+            .Where(m => m.IsAlive && string.Equals(m.GroupId, monster.GroupId, StringComparison.OrdinalIgnoreCase))
+            .ToList()
+            .IndexOf(monster);
+        if (position < 0)
+            position = 0;
+
+        if (Adnd.Core.Wizardry.WizardryRules.MonsterInMeleeRange(position, groupNumber))
+            return true;
+
+        var roll = _dice.Roll(100) - 1;
+        var allowed = Adnd.Core.Wizardry.WizardryRules.MonsterMeleeRollAllows(groupNumber, roll);
+        if (!allowed)
+            events.Add(new CombatEvent($"{monster.DisplayName} is too far back to attack (group {groupNumber}, roll {roll} needs {60 - 10 * groupNumber})."));
+        return allowed;
+    }
+
     private bool ResolveMonsterMeleeAttacks(RoundState state, MonsterInstance monster)
     {
         var session = state.Session;
         var events = state.Events;
         var parrying = state.Parrying;
         var isPiercer = IsPiercer(monster);
+
+        if (monster.Template.Source == Sources.Wizardry && !WizardryMonsterMayMelee(session, monster, events))
+            return false;
 
         var monsterBackstabInfo = TryGetMonsterThiefBackstabInfo(session, monster);
 
@@ -805,7 +873,7 @@ public sealed partial class CombatResolver
         var rearAttackers = IsPurpleWorm(monster) && string.Equals(attack.Name, "Sting", StringComparison.OrdinalIgnoreCase)
             ? GetPurpleWormRearAttackers(session, monster).ToList()
             : new List<Character>();
-        var target = rearAttackers.Count > 0 ? rearAttackers[_dice.Roll(rearAttackers.Count) - 1] : SelectMonsterTarget(session);
+        var target = rearAttackers.Count > 0 ? rearAttackers[_dice.Roll(rearAttackers.Count) - 1] : SelectMonsterTarget(session, monster);
         if (target is null)
         {
             if (!session.AliveParty.Any())

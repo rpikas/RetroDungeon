@@ -613,7 +613,7 @@ public class CityMenu
         RuleApplicationInfo.Publish($"Final THAC0: {character.Thac0Display}.");
         RuleApplicationInfo.Publish($"Final AC: {character.ArmorClass}.");
 
-        Console.WriteLine($"HP: {character.CurrentHitPoints}/{character.MaxHitPoints}, GP: {character.GoldPieces}, Age: {Math.Max(0, character.Age)}y {Math.Max(0, character.AgeDays)}d ({character.GetAgeCategoryDisplay()})\n");
+        Console.WriteLine($"HP: {character.CurrentHitPoints}/{character.MaxHitPoints}, GP: {character.GoldPieces}, Age: {character.FormatAge()} ({character.GetAgeCategoryDisplay()})\n");
         Console.WriteLine($"Languages: {character.GetKnownLanguagesDisplay()}");
         Console.WriteLine($"Age adjustment ({character.GetAgeCategoryDisplay()}): {ageAdjustmentSummary}");
         if (exceptionalRolledAfterAgeAdjustment && character.ExceptionalStrengthPercentile.HasValue)

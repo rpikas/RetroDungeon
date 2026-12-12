@@ -15,7 +15,7 @@ public sealed partial class CombatResolver
     private const int WizardryAutokillChancePercent = 2;
     private const int WizardryDemoralizedRunChancePercent = 65;
 
-    private readonly HashSet<MonsterInstance> _wizardryHelpCalled = new(ReferenceEqualityComparer.Instance as IEqualityComparer<MonsterInstance>);
+    private readonly HashSet<string> _wizardryHelpCalled = new(StringComparer.OrdinalIgnoreCase);
 
     // "May Run Away": only monsters with the Run ability ever flee. Once the monsters are demoralized
     // (party total level > sum of monster level * healthy monsters over all groups) they have a 65% chance per turn.
@@ -37,26 +37,45 @@ public sealed partial class CombatResolver
         return true;
     }
 
+    // A monster whose chosen victim wears an item with the WEPVSTY3[6] trait loses its spell, breath or call for help.
+    private bool WizardryActionBlockedByVictim(MonsterInstance monster, List<CombatEvent> events)
+    {
+        if (!_wizardryPlannedVictim.TryGetValue(monster, out var victim)
+            || !Adnd.Core.Wizardry.WizardryRules.ProtectsAgainstMonsterSpecials(victim))
+            return false;
+
+        events.Add(new CombatEvent($"{victim.Name}'s protection makes {monster.DisplayName}'s attempt fail."));
+        return true;
+    }
+
     // "Reinforcements": once per combat a monster has a 25% chance on its turn to call 1d4 of its own kind.
     // Reinforcements themselves cannot call for more help.
     private bool TryResolveWizardryHelp(CombatSession session, MonsterInstance monster, List<CombatEvent> events)
     {
-        if (!HasSpecialAbility(monster, "Help")
-            || _wizardryHelpCalled.Contains(monster)
-            || monster.GroupId.StartsWith(WizardryHelpGroupPrefix, StringComparison.OrdinalIgnoreCase))
+        if (!HasSpecialAbility(monster, "Help"))
             return false;
 
-        if (_dice.Roll(4) != 1)
+        // YELLHELP: a group rolls once per round, only with fewer than 5 alive.
+        var alive = session.Monsters.Count(m => m.IsAlive && string.Equals(m.GroupId, monster.GroupId, StringComparison.OrdinalIgnoreCase));
+        if (!Adnd.Core.Wizardry.WizardryRules.MonsterMayCallHelp(alive))
             return false;
 
-        _wizardryHelpCalled.Add(monster);
+        if (!_wizardryHelpCalled.Add($"{monster.GroupId}|{session.RoundNumber}"))
+            return false;
+
+        var roll = _dice.Roll(100) - 1;
+        if (!Adnd.Core.Wizardry.WizardryRules.MonsterCallsHelp(roll))
+            return false;
+
+        if (WizardryActionBlockedByVictim(monster, events))
+            return true;
+
         var count = _dice.Roll(4);
-        var groupId = $"{WizardryHelpGroupPrefix}{monster.GroupId}-{_dice.Roll(10000)}";
         for (var i = 1; i <= count; i++)
-            session.Monsters.Add(new MonsterInstance(monster.Template, i, groupId));
+            session.Monsters.Add(new MonsterInstance(monster.Template, alive + i, monster.GroupId));
 
         RuleApplicationInfo.Publish("Wizardry", "Reinforcements", $"{monster.DisplayName} calls for help",
-            "A monster with Reinforcements has a 25% chance per turn (once per combat) to call 1d4 monsters of its own kind.",
+            "A group with the Help ability and fewer than 5 alive has a 75% chance per round to call 1d4 monsters of its own kind.",
             "1", "4", count.ToString(), $"{count} reinforcement(s) arrive.");
         events.Add(new CombatEvent($"{monster.DisplayName} calls for help! {count} {monster.Name}(s) join the fight."));
         return true;
@@ -216,13 +235,16 @@ public sealed partial class CombatResolver
         events.Add(new CombatEvent($"{monster.DisplayName} kills {target.Name} instantly! (save {saveRoll} vs {saveTarget}). HP {beforeHp}->0."));
     }
 
-    // "Breath Attack (Fire|Cold|Poison|Petrify)": 33% chance per turn; deals half the monster's current HP to the whole
+    // "Breath Attack (Fire|Cold|Poison|Petrify)": 60% chance per turn (BREATHES); deals half the monster's current HP to the whole
     // party (save vs Breath for half). Petrify breath turns characters to stone on a failed save vs Petrification.
     private bool TryResolveWizardryBreathAttack(CombatSession session, MonsterInstance monster, List<CombatEvent> events)
     {
         var element = GetWizardryBreathElement(monster);
-        if (element == null || _dice.Roll(3) != 1)
+        if (element == null || !Adnd.Core.Wizardry.WizardryRules.MonsterBreathes(_dice.Roll(100) - 1))
             return false;
+
+        if (WizardryActionBlockedByVictim(monster, events))
+            return true;
 
         var party = session.ExposedParty.Where(IsAlive).ToList();
         if (party.Count == 0)

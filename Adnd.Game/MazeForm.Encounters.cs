@@ -91,53 +91,41 @@ public sealed partial class MazeForm
     private static bool IsPlayingWizardry
         => GameRulesProvider.Current.EffectiveMonsterSourceOptions == SourceOptions.OnlyWizardry;
 
-    // Wizardry monsters offer to leave the party alone by the configured chance, whatever their alignment.
-    private bool RollWizardryLeaveAlone()
+    // Original Wizardry: a group is friendly only if a good party member exists and a roll of 0..99 is
+    // 50 or more but not above the limit for the group's monster class.
+    private bool RollWizardryFriendlyGroup(List<Character> party, string firstGroupName)
     {
-        var chance = Math.Clamp(GameRulesProvider.Current.WizardryMonstersWillLeaveYouAloneChanse, 0, 100);
-        var roll = _random.Next(1, 101);
-        var offered = roll <= chance;
-        RuleApplicationInfo.Publish(
-            "HomeBrew",
-            "",
-            "Wizardry monsters leave the party alone",
-            "Alignment is ignored for Wizardry monsters; roll 1d100 against WizardryMonstersWillLeaveYouAloneChanse. On a roll of the chance or less the party may leave them alone or attack.",
-            "1",
-            "100",
-            roll.ToString(),
-            $"Chance {chance}% => {(offered ? "offer to leave alone" : "no offer")}.");
-        return offered;
+        if (!party.Any(c => c.IsGoodAlignment()))
+            return false;
+
+        var monster = _monsterRepository.GetAll().FirstOrDefault(m => string.Equals(m.Name, firstGroupName, StringComparison.OrdinalIgnoreCase));
+        var monsterClass = monster != null ? Adnd.Core.Wizardry.WizardryRules.FriendlyMonsterClass(monster) : -1;
+        var limit = Adnd.Core.Wizardry.WizardryRules.FriendlyRollLimit(monsterClass);
+        var roll = _random.Next(0, 100);
+        var friendly = Adnd.Core.Wizardry.WizardryRules.IsFriendlyRoll(roll, monsterClass);
+        RuleApplicationInfo.Publish($"Wizardry friendly group check ({firstGroupName}, class {monsterClass}): roll 0-99={roll}, friendly if 50..{limit} => {(friendly ? "friendly" : "not friendly")}.");
+        return friendly;
     }
 
-    private bool ShouldOfferLeaveAloneChoice(IEnumerable<string> groupMonsterNames)
+    private bool ShouldOfferLeaveAloneChoice(List<Character> party, IEnumerable<string> groupMonsterNames)
         => IsPlayingWizardry
-            ? RollWizardryLeaveAlone()
+            ? RollWizardryFriendlyGroup(party, groupMonsterNames.First())
             : AreAllEncounterGroupsNeutral(groupMonsterNames) && _random.Next(1, 101) <= 50;
 
-    private const int WizardryFriendlyAlignmentChangeChancePercent = 5;
-
-    // Wizardry: attacking a friendly group risks a good character turning Chaotic Neutral / Neutral Evil;
-    // leaving it alone risks an evil character turning Lawful Neutral / Chaotic Good.
-    private void ApplyWizardryFriendlyAlignmentChance(List<Character> party, bool leftAlone)
+    // Wizardry: after choosing to fight a friendly group each good character has a 1 in 2000 chance to turn evil.
+    private void ApplyWizardryFriendlyAlignmentChance(List<Character> party)
     {
         var changed = new List<string>();
         foreach (var member in party)
         {
-            var affected = leftAlone ? member.Alignment is Alignment.LawfulEvil or Alignment.NeutralEvil or Alignment.ChaoticEvil : member.IsGoodAlignment();
-            if (!affected || member.CurrentHitPoints <= 0)
+            if (!member.IsGoodAlignment() || member.CurrentHitPoints <= 0)
                 continue;
 
-            var roll = _random.Next(1, 101);
-            var changes = roll <= WizardryFriendlyAlignmentChangeChancePercent;
-            RuleApplicationInfo.Publish(
-                $"Wizardry friendly group ({(leftAlone ? "left alone" : "attacked")}): {member.Name} alignment change roll 1d100={roll} vs {WizardryFriendlyAlignmentChangeChancePercent}% => {(changes ? "changes" : "no change")}.");
-            if (!changes)
+            if (_random.Next(0, 2000) != 565)
                 continue;
 
-            var options = leftAlone
-                ? new[] { Alignment.LawfulNeutral, Alignment.ChaoticGood }
-                : new[] { Alignment.ChaoticNeutral, Alignment.NeutralEvil };
-            var newAlignment = options[_random.Next(0, 2)];
+            var newAlignment = Alignment.NeutralEvil;
+            RuleApplicationInfo.Publish($"Wizardry friendly group attacked: {member.Name} turns evil (1 in 2000).");
             member.Alignment = newAlignment;
             member.ApplyAlignmentBasedClassConsequences();
             member.RefreshMoveFromArmorAndClass();
@@ -402,16 +390,18 @@ public sealed partial class MazeForm
 
             var askedLeaveOrAttack = false;
 
-            if (ShouldOfferLeaveAloneChoice(groups.Select(g => g.name)))
+            if (ShouldOfferLeaveAloneChoice(party, groups.Select(g => g.name)))
             {
                 var distinctNames = groups.Select(g => g.name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 var neutralName = distinctNames.Count == 1
                     ? distinctNames[0]
                     : string.Join(", ", distinctNames);
 
-                var leaveAnswer = AskNeutralEncounterOnBoth(neutralName, IsPlayingWizardry);
-                if (IsPlayingWizardry)
-                    ApplyWizardryFriendlyAlignmentChance(party, leftAlone: leaveAnswer == DialogResult.No);
+                var leaveAnswer = IsPlayingWizardry
+                    ? AskFriendlyEncounterOnBoth(neutralName)
+                    : AskNeutralEncounterOnBoth(neutralName, false);
+                if (IsPlayingWizardry && leaveAnswer != DialogResult.No)
+                    ApplyWizardryFriendlyAlignmentChance(party);
 
                 if (leaveAnswer == DialogResult.No)
                 {
@@ -465,11 +455,13 @@ public sealed partial class MazeForm
                 numberOfMonsters);
             var askedLeaveOrAttack = false;
 
-            if (ShouldOfferLeaveAloneChoice(new[] { monsterName }))
+            if (ShouldOfferLeaveAloneChoice(party, new[] { monsterName }))
             {
-                var leaveAnswer = AskNeutralEncounterOnBoth(monsterName, IsPlayingWizardry);
-                if (IsPlayingWizardry)
-                    ApplyWizardryFriendlyAlignmentChance(party, leftAlone: leaveAnswer == DialogResult.No);
+                var leaveAnswer = IsPlayingWizardry
+                    ? AskFriendlyEncounterOnBoth(monsterName)
+                    : AskNeutralEncounterOnBoth(monsterName, false);
+                if (IsPlayingWizardry && leaveAnswer != DialogResult.No)
+                    ApplyWizardryFriendlyAlignmentChance(party);
 
                 if (leaveAnswer == DialogResult.No)
                 {
@@ -555,7 +547,21 @@ public sealed partial class MazeForm
             character.DungeonLevel = _currentDungeonLevel;
             character.DungeonCellX = _position.X;
             character.DungeonCellY = _position.Y;
-            character.AddStatus(CharacterStatus.Out);
+            if (character.Ruleset == Ruleset.Wizardry)
+            {
+                var bodyLost = Adnd.Core.Wizardry.WizardryRules.ApplyPartyDeathPenalty(character, _currentDungeonLevel,
+                    sides => Random.Shared.Next(1, sides + 1), out var itemsBroken);
+                RuleApplicationInfo.Publish($"Party defeat: {character.Name} loses half the gold and {itemsBroken} item(s) break.");
+                if (bodyLost)
+                {
+                    character.AddStatus(CharacterStatus.Dead | CharacterStatus.Lost);
+                    RuleApplicationInfo.Publish($"Party defeat: {character.Name}'s body is lost for good.");
+                }
+                else
+                    character.AddStatus(CharacterStatus.Out);
+            }
+            else
+                character.AddStatus(CharacterStatus.Out);
             movedOut.Add(character.Name);
             _characterRepository.Save(character);
         }

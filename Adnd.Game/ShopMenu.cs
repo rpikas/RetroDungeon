@@ -353,7 +353,7 @@ public class ShopMenu
             return;
         }
 
-        int pooled = 0;
+        long pooled = 0;
         foreach (var member in members)
         {
             if (string.Equals(member.Name, shopper.Name, StringComparison.OrdinalIgnoreCase))

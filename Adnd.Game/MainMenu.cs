@@ -257,13 +257,13 @@ public class MainMenu
             // 1 gp = 10 sp, 1 pp = 50 sp, 1 ep = 5 sp, 10 cp = 1 sp.
             var totalSilverValue =
                 (character.GoldPieces * 10)
-                + (character.PlatinumPieces * 50)
-                + (character.ElectrumPieces * 5)
+                + (character.PlatinumPieces * 50L)
+                + (character.ElectrumPieces * 5L)
                 + character.SilverPieces
                 + (character.CopperPieces / 10);
 
             character.GoldPieces = Math.Max(0, totalSilverValue / 10);
-            character.SilverPieces = Math.Max(0, totalSilverValue % 10);
+            character.SilverPieces = (int)Math.Max(0, totalSilverValue % 10);
             character.CopperPieces = 0;
             character.ElectrumPieces = 0;
             character.PlatinumPieces = 0;

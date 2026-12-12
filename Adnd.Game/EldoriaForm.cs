@@ -239,7 +239,7 @@ public sealed class EldoriaForm : Form
         var left = total;
         foreach (var m in payers)
         {
-            var pay = Math.Min(share, m.GoldPieces);
+            var pay = (int)Math.Min(share, m.GoldPieces);
             owed[m] = pay;
             left -= pay;
         }

@@ -234,9 +234,224 @@ public static class WizardryRules
     /// <summary>A Wizardry Ninja critical hit chance after a successful hit: 2% per level, capped at 50%.</summary>
     public static int NinjaCriticalChancePercent(int ninjaLevel) => Math.Clamp(ninjaLevel * 2, 0, 50);
 
-    /// <summary>Chance to escape when running: 50% +/- 5% per level of difference, always between 25% and 75%.</summary>
-    public static int EscapeChancePercent(double averagePartyLevel, int highestMonsterLevel) =>
-        Math.Clamp(50 + (int)Math.Round((averagePartyLevel - highestMonsterLevel) * 5), 25, 75);
+    /// <summary>Gold can never exceed 999,999,999,999 (or drop below 0) in Wizardry.</summary>
+    public const long MaxGold = 999_999_999_999L;
+
+    /// <summary>Longest text the original accepts in a typed entry (GETSTR).</summary>
+    public const int MaxEnteredTextLength = 23;
+
+    /// <summary>
+    /// Original monster class used for the friendly-group roll: 0 fighter, 1 mage, 2 priest, 3 thief,
+    /// 4 midget, 7 dragon. -1 means a class without its own value (default 50).
+    /// RetroDungeon has no stored class, so it is derived from type, spells and name.
+    /// </summary>
+    public static int FriendlyMonsterClass(Adnd.Core.Monsters.Monster monster)
+    {
+        if (monster.Type == Adnd.Core.Monsters.MonsterType.Dragon)
+            return 7;
+        if (monster.Type != Adnd.Core.Monsters.MonsterType.Humanoid)
+            return -1;
+
+        bool HasAbility(string text) => monster.SpecialAbilities.Any(a => a.Name != null && a.Name.Contains(text, StringComparison.OrdinalIgnoreCase));
+        var name = monster.Name ?? string.Empty;
+        if (HasAbility("Mage spells"))
+            return 1;
+        if (HasAbility("Priest spells"))
+            return 2;
+        if (new[] { "Thief", "Ninja", "Rogue" }.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase)))
+            return 3;
+        if (new[] { "Kobold", "Gnome", "Hobbit", "Dwarf", "Midget" }.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase)))
+            return 4;
+        return 0;
+    }
+
+    /// <summary>Upper limit of the friendly roll for a monster class (the roll must be 50..limit).</summary>
+    public static int FriendlyRollLimit(int monsterClass) => monsterClass switch
+    {
+        0 => 60,
+        1 => 55,
+        2 => 65,
+        3 => 53,
+        4 => 80,
+        7 => 75,
+        _ => 50
+    };
+
+    /// <summary>Original roll 0..99: the group is friendly when 50 &lt;= roll &lt;= limit of its class.</summary>
+    public static bool IsFriendlyRoll(int roll0To99, int monsterClass)
+        => roll0To99 >= 50 && roll0To99 <= FriendlyRollLimit(monsterClass);
+
+    /// <summary>Original enemy group size limit: at most 4 + dungeon level, never above 9, never below 1.</summary>
+    public static int CapEnemyGroupSize(int count, int? dungeonLevel)
+    {
+        var cap = dungeonLevel.HasValue ? Math.Min(9, 4 + Math.Max(0, dungeonLevel.Value)) : 9;
+        return Math.Clamp(count, 1, cap);
+    }
+
+    /// <summary>
+    /// Wizardry text entry: upper case only, characters from space to Z (digits, punctuation and capitals),
+    /// at most <see cref="MaxEnteredTextLength"/> characters.
+    /// </summary>
+    public static string NormalizeEnteredText(string? text, int maxLength = MaxEnteredTextLength)
+    {
+        var kept = (text ?? string.Empty).ToUpperInvariant().Where(ch => ch >= 32 && ch <= 90);
+        var result = new string(kept.ToArray());
+        return result.Length > maxLength ? result[..maxLength] : result;
+    }
+
+    /// <summary>
+    /// Original run chance (before the 0-99 roll): 38 - 3 x dungeon level, plus 20 - 5 x party size with fewer than 4
+    /// members, plus 20 when the party is stronger than the enemy; always -1 (never succeeds) on level 10.
+    /// </summary>
+    public static int RunChance(int dungeonLevel, int partySize, bool partyStronger)
+    {
+        if (dungeonLevel >= 10)
+            return -1;
+        var chance = 38 - 3 * dungeonLevel;
+        if (partySize < 4)
+            chance += 20 - 5 * partySize;
+        if (partyStronger)
+            chance += 20;
+        return chance;
+    }
+
+    /// <summary>The run fails when the 0-99 roll is above the run chance.</summary>
+    public static bool RunSucceeds(int chance, int roll0To99) => roll0To99 <= chance;
+
+    /// <summary>Agility modifier to a character's initiative roll.</summary>
+    public static int AgilityInitiativeModifier(int agility) => agility switch
+    {
+        <= 3 => 3,
+        4 or 5 => 2,
+        6 or 7 => 1,
+        15 => -1,
+        16 => -2,
+        17 => -3,
+        >= 18 => -4,
+        _ => 0,
+    };
+
+    /// <summary>Character initiative: 0-9 plus the agility modifier, kept within 1-10.</summary>
+    public static int CharacterInitiative(int agility, int roll0To9, int bonus = 0) =>
+        Math.Clamp(roll0To9 + AgilityInitiativeModifier(agility) - bonus, 1, 10);
+
+    /// <summary>Monster initiative: 2-9.</summary>
+    public static int MonsterInitiative(int roll0To7) => roll0To7 + 2;
+
+    /// <summary>An unarmed Ninja (nothing equipped) gets level/3 off the initiative roll; lower acts earlier.</summary>
+    public static int UnarmedNinjaInitiativeBonus(Character c) =>
+        WizardryIdentification.IsNinja(c) && c.Equipment.Values.All(i => i == null) ? c.Level / 3 : 0;
+
+    /// <summary>Monster mage spell by (possibly lowered) spell level; "strong" is the 2/3 variant. Dilto has no effect on a party, so Halito stands in.</summary>
+    public static string MonsterMageSpell(int level, bool strong) => level switch
+    {
+        1 => strong ? "Katino" : "Halito",
+        2 => "Halito",
+        3 => strong ? "Molito" : "Mahalito",
+        4 => strong ? "Dalto" : "Lahalito",
+        5 => strong ? "Lahalito" : "Madalto",
+        6 => "Madalto",
+        _ => "Tiltowait",
+    };
+
+    /// <summary>Monster priest spell by (possibly lowered) spell level; "strong" is the 2/3 variant.</summary>
+    public static string MonsterPriestSpell(int level, bool strong) => level switch
+    {
+        1 => "Badios",
+        2 => "Montino",
+        3 => strong ? "Badios" : "Badial",
+        4 => "Badial",
+        5 => strong ? "Badialma" : "Badi",
+        6 => strong ? "Lorto" : "Mabadi",
+        _ => "Mabadi",
+    };
+
+    /// <summary>The spell level drops by one while above 1 and a 0-99 roll is above 70.</summary>
+    public static int LowerMonsterSpellLevel(int level, Func<int> roll0To99)
+    {
+        while (level > 1 && roll0To99() > 70)
+            level--;
+        return level;
+    }
+
+    /// <summary>A monster group has a 75% chance (0-99 roll below 75) to cast a spell type it knows.</summary>
+    public static bool MonsterCastsSpell(int roll0To99) => roll0To99 < 75;
+
+    /// <summary>Monster kinds an equipped Wizardry item is strong against (the original's WEPVSTY2 flags).</summary>
+    private static readonly Dictionary<string, string[]> StrongAgainstKinds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Dragon Slayer"] = ["dragon"],
+        ["Were Slayer"] = ["were"],
+        ["Mage Masher"] = ["mage"],
+        ["Mace of Poison"] = ["insect"],
+        ["Garb of Lords"] = ["were", "undead", "demon"],
+    };
+
+    private static readonly string[] InsectNames = ["Ant", "Beetle", "Spider", "Wasp", "Bee", "Fly", "Insect", "Scorpion", "Centipede", "Mantis", "Wyvern Fly"];
+
+    /// <summary>Kinds a monster belongs to for the "strong against" check, derived from type, spells and name.</summary>
+    public static HashSet<string> MonsterKinds(Adnd.Core.Monsters.Monster monster)
+    {
+        var kinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var name = monster.Name ?? string.Empty;
+        if (monster.Type == Adnd.Core.Monsters.MonsterType.Dragon)
+            kinds.Add("dragon");
+        if (monster.Type == Adnd.Core.Monsters.MonsterType.Undead)
+            kinds.Add("undead");
+        if (monster.Type is Adnd.Core.Monsters.MonsterType.Demon or Adnd.Core.Monsters.MonsterType.Devil)
+            kinds.Add("demon");
+        if (name.Contains("were", StringComparison.OrdinalIgnoreCase) || name.Contains("lycan", StringComparison.OrdinalIgnoreCase))
+            kinds.Add("were");
+        if (monster.SpecialAbilities.Any(a => a.Name != null && a.Name.Contains("Mage spells", StringComparison.OrdinalIgnoreCase)))
+            kinds.Add("mage");
+        if (InsectNames.Any(n => System.Text.RegularExpressions.Regex.IsMatch(name, $@"\b{n}", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+            kinds.Add("insect");
+        return kinds;
+    }
+
+    /// <summary>The name of an equipped item that is strong against the monster, or null (CANATTCK).</summary>
+    public static string? StrongItemAgainst(Character c, Adnd.Core.Monsters.Monster monster)
+    {
+        var kinds = MonsterKinds(monster);
+        if (kinds.Count == 0)
+            return null;
+
+        foreach (var item in c.Equipment.Values)
+        {
+            if (item?.Name != null && StrongAgainstKinds.TryGetValue(item.Name, out var strong) && strong.Any(kinds.Contains))
+                return item.Name;
+        }
+
+        return null;
+    }
+
+    /// <summary>Against an equipped item with the "protection vs mythical" trait (WEPVSTY3[6], Garb of Lords) a monster's spell, breath or call for help fails.</summary>
+    public static bool ProtectsAgainstMonsterSpecials(Character c) =>
+        c.Equipment.Values.Any(i => i?.Name != null && i.Name.Equals("Garb of Lords", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Against a character with an item strong against its class, a monster acts only on a 0-99 roll below 50.</summary>
+    public static bool MonsterMayActAgainstStrongItem(int roll0To99) => roll0To99 < 50;
+
+    /// <summary>Melee victim: a random living member's position taken mod 3, so only the front three are hit.</summary>
+    public static int EnemyMeleeVictimIndex(int randomLivingIndex) => randomLivingIndex % 3;
+
+    /// <summary>A monster (0-based position among the living in its group) melees if position &lt;= 4 - group number (1-4).</summary>
+    public static bool MonsterInMeleeRange(int positionInGroup, int groupNumber) => positionInGroup <= 4 - groupNumber;
+
+    /// <summary>Otherwise a 0-99 roll of at least 60 - 10 x group number still lets it attack.</summary>
+    public static bool MonsterMeleeRollAllows(int groupNumber, int roll0To99) => roll0To99 >= 60 - 10 * groupNumber;
+
+    /// <summary>A monster with a breath attack breathes with a 60% chance (0-99 roll below 60) per turn.</summary>
+    public static bool MonsterBreathes(int roll0To99) => roll0To99 < 60;
+
+    /// <summary>A group with the Help ability may call for help only with fewer than 5 alive.</summary>
+    public static bool MonsterMayCallHelp(int aliveInGroup) => aliveInGroup < 5;
+
+    /// <summary>The call for help succeeds with a 75% chance (0-99 roll below 75).</summary>
+    public static bool MonsterCallsHelp(int roll0To99) => roll0To99 < 75;
+
+    /// <summary>After a cast the group loses one spell level with chance 1/(alive monsters + 2).</summary>
+    public static bool MonsterLosesSpellSlot(int aliveInGroup, int roll0Based) => roll0Based % (aliveInGroup + 2) == 0;
 
     /// <summary>A monster avoids the Ninja critical when (monster level + 10) is at least a 0..34 roll.</summary>
     public static bool MonsterAvoidsNinjaCritical(int monsterLevel, int roll0To34) => monsterLevel + 10 >= roll0To34;
@@ -250,6 +465,27 @@ public static class WizardryRules
         ("PRIVATE ROOM", 200, 7),
         ("THE ROYAL SUITE", 500, 10)
     ];
+
+    /// <summary>
+    /// Wizardry party wipe (cemetery): gold is halved, every non-cursed item breaks when d21-1 exceeds Luck, and the body
+    /// is lost for good when d50-1 is below the dungeon level. Returns true when the body is lost.
+    /// </summary>
+    public static bool ApplyPartyDeathPenalty(Character c, int dungeonLevel, Func<int, int> rollDie, out int itemsBroken)
+    {
+        c.GoldPieces /= 2;
+
+        var luck = c.Abilities.Charisma;
+        var broken = c.Inventory.Where(i => !i.IsCursed && rollDie(21) - 1 > luck).ToList();
+        foreach (var item in broken)
+        {
+            c.Inventory.Remove(item);
+            foreach (var slot in c.Equipment.Where(e => ReferenceEquals(e.Value, item)).Select(e => e.Key).ToList())
+                c.Equipment[slot] = null;
+        }
+        itemsBroken = broken.Count;
+
+        return rollDie(50) - 1 < dungeonLevel;
+    }
 
     /// <summary>Wizardry: chance (percent) that a spell-casting item breaks after being used (Porfic ring 5, Manifo ring 10, Mahalito rod 10, Makanito ring 5).</summary>
     public static int ItemBreakChancePercent(string? itemName) => itemName switch

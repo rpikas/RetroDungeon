@@ -120,7 +120,7 @@ function build(T, src, rig) {
     if (t > t0 && cx > 0.1 * H && c.y > 0.4 * H) {
       const isHand = t > tW - 0.01 * H && perp < radF * 2.8;
       if (isHand) push(seg, 'h' + side, a, b, d);   // real hand, reaching a little under the sleeve
-      const radius = t < 0.5 * tE ? radU : (t < tE + 0.25 * (tW - tE) ? 0.078 * H : 0.062 * H);
+      const radius = t < 0.5 * tE ? (t > 0.2 * tE ? 0.075 * H : radU) : (t < tE + 0.25 * (tW - tE) ? 0.078 * H : 0.062 * H);
       if (perp < radius && t <= tW + 0.08 * armLen) {
         const f = t > tE;
         push(seg, (f ? 'f' : 'u') + side, a, b, d);
@@ -128,6 +128,9 @@ function build(T, src, rig) {
         continue;
       }
       if (isHand) continue;
+      // slivers just outside the sleeve belong to the arm; letting them fall through to the leg or torso pieces
+      // leaves them unbent and sticking out beside the hip
+      if (t > tE && perp < radius * 1.5) continue;
     }
     if (c.y < yH + PAD && cx < 0.3 * H) {
       if (c.y < aY) continue;                                          // bare feet: under the boots

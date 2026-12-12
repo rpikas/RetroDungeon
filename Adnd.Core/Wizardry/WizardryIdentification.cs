@@ -65,8 +65,8 @@ public static class WizardryIdentification
     public static bool IsNinja(Character c) =>
         c.Ruleset == Ruleset.Wizardry && c.WizardryClass == WizardryClass.Ninja;
 
-    /// <summary>A Wizardry Lord dispells undead from level 4, as a Priest three levels lower.</summary>
-    public static int LordDispellLevel(int lordLevel) => Math.Max(0, lordLevel - 3);
+    /// <summary>A Wizardry Lord may dispel undead only above level 8, as a Priest three levels lower.</summary>
+    public static int LordDispellLevel(int lordLevel) => lordLevel > 8 ? lordLevel - 3 : 0;
 
     /// <summary>A Wizardry Bishop dispells undead from level 4 (when priest spellcasting starts), as a Priest three levels lower.</summary>
     public static int BishopDispellLevel(int bishopLevel) => Math.Max(0, bishopLevel - 3);

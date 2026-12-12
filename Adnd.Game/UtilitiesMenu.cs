@@ -95,6 +95,8 @@ public sealed class UtilitiesMenu
         var character = roster[pick.Value - 1];
         Console.Write($"\nNew name for {character.Name} (Enter cancels): ");
         var newName = (Console.ReadLine() ?? string.Empty).Trim();
+        if (character.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+            newName = Adnd.Core.Wizardry.WizardryRules.NormalizeEnteredText(newName, MaxNameLength).Trim();
         if (newName.Length == 0)
             return;
 

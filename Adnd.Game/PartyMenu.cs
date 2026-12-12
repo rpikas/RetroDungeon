@@ -219,7 +219,7 @@ public class PartyMenu
             var levelDisplay = GetLevelDisplay(c);
             var align = c.AlignmentAbbreviation;
 
-            Console.WriteLine($"{i + 1,-3} {c.Name,-15} {c.RaceDisplayName,-10} {align,-5} {cls,-18} {levelDisplay,-7} {hpDisplay,7} {c.ArmorClass,3} {statusInfo,-20}");
+            Console.WriteLine($"{i + 1,-3} {c.RankedName,-15} {c.RaceDisplayName,-10} {align,-5} {cls,-18} {levelDisplay,-7} {hpDisplay,7} {c.ArmorClass,3} {statusInfo,-20}");
         }
 
         Console.Write("\nChoose #: ");
@@ -1157,7 +1157,7 @@ public class PartyMenu
             return;
         }
 
-        var pooled = 0;
+        var pooled = 0L;
         foreach (var member in members)
         {
             if (string.Equals(member.Name, receiver.Name, StringComparison.OrdinalIgnoreCase))

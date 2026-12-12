@@ -371,11 +371,51 @@ public sealed partial class CombatResolver
         }
         else
         {
-            var partyInitiative = _dice.Roll(6);
-            var monsterInitiative = _dice.Roll(6);
-            var tieBroken = partyInitiative == monsterInitiative;
-            monstersActFirst = tieBroken ? _dice.Roll(2) == 1 : monsterInitiative > partyInitiative;
-            events.Add(new CombatEvent($"Initiative: party {partyInitiative} vs monsters {monsterInitiative}"
+            int partyInitiative, monsterInitiative;
+            var wizardry = session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry);
+            if (wizardry)
+            {
+                // Wizardry: the LOWEST initiative acts first (the original melee loop runs 1..10). The party side
+                // uses its quickest acting character (a parrying character does not act), the monsters their quickest group.
+                partyInitiative = int.MaxValue;
+                foreach (var member in session.AliveParty)
+                {
+                    if (partyActions.TryGetValue(member.Name, out var act) && act.Type == CombatActionType.Parry)
+                    {
+                        parrying.Add(member.Name); // parry protects even when the monsters act first
+                        continue;
+                    }
+                    partyInitiative = Math.Min(partyInitiative, Adnd.Core.Wizardry.WizardryRules.CharacterInitiative(
+                        member.Abilities.Dexterity, _dice.Roll(10) - 1, Adnd.Core.Wizardry.WizardryRules.UnarmedNinjaInitiativeBonus(member)));
+                }
+
+                monsterInitiative = int.MaxValue;
+                foreach (var _ in session.GetDistinctGroupIds())
+                    monsterInitiative = Math.Min(monsterInitiative,
+                        Adnd.Core.Wizardry.WizardryRules.MonsterInitiative(_dice.Roll(8) - 1));
+            }
+            else
+            {
+                partyInitiative = _dice.Roll(6);
+                monsterInitiative = _dice.Roll(6);
+            }
+
+            bool tieBroken;
+            if (wizardry)
+            {
+                // The original resolves equal initiative in group order, so the party goes first.
+                tieBroken = false;
+                monstersActFirst = monsterInitiative < partyInitiative;
+            }
+            else
+            {
+                tieBroken = partyInitiative == monsterInitiative;
+                monstersActFirst = tieBroken ? _dice.Roll(2) == 1 : monsterInitiative > partyInitiative;
+            }
+            var partyText = partyInitiative == int.MaxValue ? "none" : partyInitiative.ToString();
+            var monsterText = monsterInitiative == int.MaxValue ? "none" : monsterInitiative.ToString();
+            events.Add(new CombatEvent($"Initiative: party {partyText} vs monsters {monsterText}"
+                + (wizardry ? " (lowest acts first)" : string.Empty)
                 + (tieBroken ? " (tie, decided by chance)" : string.Empty)
                 + (monstersActFirst ? " - the monsters act first." : " - the party acts first.")));
         }
@@ -393,12 +433,31 @@ public sealed partial class CombatResolver
             TimeStopExtraRound = timeStopExtraRound,
         };
 
+        var partyLostRound = false;
+        if (!session.CannotRun
+            && !(session.RoundNumber == 1 && session.PartySurprisedRound1)
+            && session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+            && partyActions.Any(kv => kv.Value.Type == CombatActionType.Run
+                && session.Party.Any(p => IsAlive(p) && string.Equals(p.Name, kv.Key, StringComparison.OrdinalIgnoreCase))))
+        {
+            // Wizardry: the run is decided when the orders are given; a failed run costs every character the round.
+            ResolveRunAttempt(session, out var wizardryEscaped);
+            if (wizardryEscaped)
+            {
+                session.Outcome = CombatOutcome.Escaped;
+                return FinalizeRound(session, events);
+            }
+            partyLostRound = true;
+        }
+
         if (monstersActFirst)
             goto MonsterPhase;
 
     PartyPhase:
         foreach (var member in session.Party)
         {
+            if (partyLostRound)
+                break;
             if (ResolvePartyMemberTurn(state, member))
                 return FinalizeRound(session, events);
         }
@@ -582,8 +641,22 @@ public sealed partial class CombatResolver
         return Math.Max(1, Math.Max(10, 20 - Math.Max(0, monster.Template.HitDice - 1)) + monster.Thac0Modifier);
     }
 
-    private Character? SelectMonsterTarget(CombatSession session)
+    private Character? SelectMonsterTarget(CombatSession session, MonsterInstance? monster = null)
     {
+        if (monster?.Template.Source == Sources.Wizardry)
+        {
+            if (_wizardryPlannedVictim.TryGetValue(monster, out var planned) && IsAlive(planned))
+                return planned;
+
+            // Original: pick a random living member, then CHARX mod 3, so only the front three are hit.
+            var living = session.ExposedParty.Where(IsAlive).ToList();
+            if (living.Count == 0)
+                return null;
+
+            var picked = _dice.Roll(living.Count) - 1;
+            return living[Adnd.Core.Wizardry.WizardryRules.EnemyMeleeVictimIndex(picked)];
+        }
+
         var frontline = session.ExposedParty.Where(member => CombatFormation.CanFight(member, session)).Take(3).ToList();
         if (frontline.Count == 0)
             frontline = session.ExposedParty.ToList();
@@ -761,12 +834,12 @@ public sealed partial class CombatResolver
 
         if (session.Party.Any(c => c.Ruleset == Adnd.Core.Config.Ruleset.Wizardry) && !session.PyrotechnicsCast)
         {
-            var wizChance = GetWizardryEscapeChance(party, session.AliveMonsters.Where(m => !m.HasFled), out var partyAvg, out var monsterLevel);
-            var wizRoll = _dice.Roll(100);
-            escaped = wizRoll <= wizChance;
+            var wizChance = GetWizardryRunChance(session, out var partyStrength, out var enemyStrength);
+            var wizRoll = _dice.Roll(100) - 1;
+            escaped = Adnd.Core.Wizardry.WizardryRules.RunSucceeds(wizChance, wizRoll);
             RuleApplicationInfo.Publish(
-                $"Wizardry Run: average party level {partyAvg:0.##}, highest monster level {monsterLevel}: escape chance {wizChance}% "
-                + $"(rolled {wizRoll}). {(escaped ? "The party escapes." : "The party fails to escape.")}");
+                $"Wizardry Run: dungeon level {session.DungeonLevel}, party size {session.Party.Count}, party strength {partyStrength} vs enemy {enemyStrength}: "
+                + $"run chance {wizChance} (rolled {wizRoll}, must be at most the chance). {(escaped ? "The party escapes." : "The party fails to escape and loses the round.")}");
             return string.Empty;
         }
 
@@ -796,14 +869,13 @@ public sealed partial class CombatResolver
             : $"{summary} Equal speed: 50% chance to escape (rolled {roll}). The party fails to escape!";
     }
 
-    // Wizardry: 50% +/- 5% per level the average party level exceeds/falls below the highest monster level, kept within 25-75%.
-    internal static int GetWizardryEscapeChance(IEnumerable<Character> party, IEnumerable<MonsterInstance> monsters,
-        out double partyAverageLevel, out int highestMonsterLevel)
+    // Wizardry: original run chance (see WizardryRules.RunChance); party strength = total level of the healthy members,
+    // enemy strength = sum of (healthy monsters x level) per group.
+    internal static int GetWizardryRunChance(CombatSession session, out int partyStrength, out int enemyStrength)
     {
-        var members = party.ToList();
-        partyAverageLevel = members.Count == 0 ? 1 : members.Average(c => c.Level);
-        highestMonsterLevel = monsters.Select(m => Math.Max(1, m.InstanceHitDice)).DefaultIfEmpty(1).Max();
-        return Adnd.Core.Wizardry.WizardryRules.EscapeChancePercent(partyAverageLevel, highestMonsterLevel);
+        partyStrength = session.Party.Where(IsAlive).Sum(c => c.Level);
+        enemyStrength = session.AliveMonsters.Where(m => !m.HasFled).Sum(m => Math.Max(1, m.InstanceHitDice));
+        return Adnd.Core.Wizardry.WizardryRules.RunChance(session.DungeonLevel, session.Party.Count, partyStrength > enemyStrength);
     }
 
     private static int GetPartyRunSpeed(CombatSession session, Character member)

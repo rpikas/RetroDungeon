@@ -904,7 +904,7 @@ public sealed class CampCharacterInspectForm : Form
             : c.Level.ToString();
 
         var sb = new System.Text.StringBuilder();
-        var ageText = $"{Math.Max(0, c.Age)}y {Math.Max(0, c.AgeDays)}d";
+        var ageText = c.FormatAge();
         static string RowWithRightColumn(string left, string middle, string rightLabel, string rightValue)
             => $"{left,-20}{middle,-26}{rightLabel,-5}{rightValue,4}";
 
@@ -1355,7 +1355,7 @@ public sealed class CampCharacterInspectForm : Form
         if (receiver == null)
             return;
 
-        var pooled = 0;
+        var pooled = 0L;
         foreach (var member in members)
         {
             if (string.Equals(member.Name, receiver.Name, StringComparison.OrdinalIgnoreCase))
@@ -2778,7 +2778,7 @@ public sealed class CampCharacterInspectForm : Form
                 return;
             }
 
-            var amountToTrade = PromptNumberInput("Trade Gold", "Enter gold amount:", 1, giver.GoldPieces);
+            var amountToTrade = PromptNumberInput("Trade Gold", "Enter gold amount:", 1, (int)Math.Min(giver.GoldPieces, int.MaxValue));
             if (!amountToTrade.HasValue)
                 return;
 

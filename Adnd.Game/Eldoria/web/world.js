@@ -166,6 +166,8 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   sun.position.set(120, 180, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03; // stops the striped self-shadowing (acne) on the party's arms and clothes
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 10, far: 500 });
   scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight(0xbcd6ff, 0x4a5a2a, 0.9);
@@ -259,6 +261,11 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   const sunWhite = new THREE.Color(0xfff1d0), sunOrange = new THREE.Color(0xff8a40);
   let hour = 9;
   let indoors = false;
+  // Weather: `wx` is what is drawn now, `wxTarget` what the weather simulation wants; wx eases towards it.
+  const wx = { cloud: 0.1, dark: 0, rain: 0, snow: 0, cover: 0, puddle: 0, wet: 0 };
+  let wxTarget = { ...wx, lightning: false };
+  let dayLevel = 1, flash = 0, flashing = false;
+  const grey = new THREE.Color(0x6f7782), white = new THREE.Color(0xffffff);
 
   function applyTime() {
     const a = (hour - 6) / 12 * Math.PI;
@@ -267,21 +274,29 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     const el = sunDir.y;
     const day = smooth(-0.08, 0.3, el);
     const dusk = Math.exp(-Math.pow((el - 0.02) / 0.16, 2));
-    sky.copy(skyNight).lerp(skyDay, day).lerp(skyDusk, dusk * 0.55);
+    dayLevel = day;
+    const gloom = Math.max(wx.cloud * 0.45, wx.dark) * 0.85;
+    sky.copy(skyNight).lerp(skyDay, day).lerp(skyDusk, dusk * 0.55 * (1 - gloom));
+    sky.lerp(grey.clone().multiplyScalar(0.12 + 0.88 * day), gloom);
     sun.color.copy(sunWhite).lerp(sunOrange, dusk);
-    sun.intensity = 2.4 * Math.min(1, Math.max(0, (el + 0.02) * 4));
+    sun.intensity = 2.4 * Math.min(1, Math.max(0, (el + 0.02) * 4)) * (1 - gloom * 0.85);
     sunDisc.material.color.copy(sunWhite).lerp(sunOrange, dusk);
     sunDisc.visible = el > -0.12;
     moonDisc.visible = el < 0.12 && moonIllum > 0.01;
     moonLight.intensity = 0.4 * (1 - day) * moonIllum;
     for (const [o] of skyObjs) { o.material.opacity = (1 - day) * (1 - day); o.visible = o.material.opacity > 0.02; }
-    hemi.intensity = 0.14 + 0.76 * day;
+    hemi.intensity = (0.14 + 0.76 * day) * (1 - gloom * 0.25);
     hemi.color.set(0x4a5a9a).lerp(new THREE.Color(0xbcd6ff), day);
-    scene.environmentIntensity = 0.08 + 0.67 * day;
-    stars.material.opacity = (1 - day) * (1 - day);
+    scene.environmentIntensity = (0.08 + 0.67 * day) * (1 - gloom * 0.4);
+    stars.material.opacity = (1 - day) * (1 - day) * (1 - wx.cloud * 0.9);
     stars.visible = stars.material.opacity > 0.02;
     if (scene.background?.isColor) scene.background.copy(sky);
-    if (scene.fog) scene.fog.color.copy(sky);
+    if (scene.fog) {
+      scene.fog.color.copy(sky);
+      const precip = Math.max(wx.rain, wx.snow);
+      scene.fog.near = 150 * (1 - precip * 0.65);
+      scene.fog.far = 520 * (1 - precip * 0.5);
+    }
   }
   function setTimeOfDay(h) { hour = ((h % 24) + 24) % 24; applyTime(); }
   applyTime();
@@ -297,6 +312,201 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   const trunkGeometry = new THREE.CylinderGeometry(0.25, 0.35, 2, 6).translate(0, 1, 0);
   const treeMaterial = new THREE.MeshStandardMaterial({ color: 0x1f4a22, roughness: 1 });
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x5a3b21, roughness: 1 });
+  const treeGreen = new THREE.Color(0x1f4a22), treeSnow = new THREE.Color(0xe8eef2);
+
+  // Snow cover and puddles are painted by the terrain shader from world position and slope, so they change without rebuilding chunks.
+  const wxUniforms = { uSnow: { value: 0 }, uPuddle: { value: 0 }, uWet: { value: 0 } };
+  terrainMaterial.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, wxUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWN;\nvarying vec3 vWP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWN;
+varying vec3 vWP;
+uniform float uSnow;
+uniform float uPuddle;
+uniform float uWet;
+float wxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wxNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wxHash(i), wxHash(i + vec2(1.0, 0.0)), f.x), mix(wxHash(i + vec2(0.0, 1.0)), wxHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float wxPuddle = 0.0;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float land = step(0.6, vWP.y);
+  diffuseColor.rgb *= 1.0 - 0.25 * uWet;
+  float pn = wxNoise(vWP.xz * 0.07) * 0.65 + wxNoise(vWP.xz * 0.23) * 0.35;
+  float th = 0.9 - 0.35 * uPuddle;
+  wxPuddle = uPuddle * smoothstep(th, th + 0.06, pn) * smoothstep(0.9, 0.97, vWN.y) * land;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.28, 0.4), wxPuddle * 0.8);
+  float sn = clamp((uSnow * 1.4 - wxNoise(vWP.xz * 0.5) * 0.5) * 3.0, 0.0, 1.0) * smoothstep(0.55, 0.8, vWN.y) * land;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98), sn);
+  wxPuddle *= 1.0 - sn;
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.06, wxPuddle);\nroughnessFactor *= 1.0 - 0.3 * uWet;');
+  };
+
+  // ---- Clouds: big soft horizontal sheets drifting overhead; more of them and darker as the weather turns.
+  const cloudTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const CLOUD_RANGE = 1400;
+  const clouds = [];
+  const cloudGroup = new THREE.Group();
+  const cloudRnd = mulberry(seed + 555);
+  for (let i = 0; i < 70; i++) {
+    const size = 260 + cloudRnd() * 320;
+    const mat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, opacity: 0 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * (0.5 + cloudRnd() * 0.4)).rotateX(Math.PI / 2), mat);
+    m.rotation.y = cloudRnd() * Math.PI;
+    m.renderOrder = -1;
+    m.frustumCulled = false;
+    m.userData = { x: (cloudRnd() - 0.5) * 2 * CLOUD_RANGE, z: (cloudRnd() - 0.5) * 2 * CLOUD_RANGE, y: 240 + cloudRnd() * 90, thr: cloudRnd(), speed: 4 + cloudRnd() * 3 };
+    clouds.push(m);
+    cloudGroup.add(m);
+  }
+  scene.add(cloudGroup);
+
+  // ---- Rain streaks and snowflakes: world-fixed particles wrapped around the player.
+  const BOX = 60, BOX_H = 40;
+  const RAIN_N = 2500, SNOW_N = 2500;
+  const rainRnd = mulberry(seed + 808);
+  const rainBase = new Float32Array(RAIN_N * 3), snowBase = new Float32Array(SNOW_N * 3);
+  for (let i = 0; i < RAIN_N; i++) rainBase.set([rainRnd() * BOX, rainRnd() * BOX_H, rainRnd() * BOX], i * 3);
+  for (let i = 0; i < SNOW_N; i++) snowBase.set([rainRnd() * BOX, rainRnd() * BOX_H, rainRnd() * BOX], i * 3);
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 6), 3));
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaecbe6, transparent: true, opacity: 0.45, fog: true }));
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SNOW_N * 3), 3));
+  const snowfall = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }));
+  rain.frustumCulled = snowfall.frustumCulled = false;
+  rain.visible = snowfall.visible = false;
+  scene.add(rain, snowfall);
+  let precipTime = 0;
+  const wrap = (v, size) => ((v % size) + size) % size;
+
+  // ---- Lightning: a jagged bolt, a white flash of light and a brightened sky.
+  const boltLight = new THREE.DirectionalLight(0xdde6ff, 0);
+  boltLight.position.set(0, 300, 0);
+  scene.add(boltLight, boltLight.target);
+  const boltLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xeef3ff, fog: false }));
+  boltLine.frustumCulled = false;
+  boltLine.visible = false;
+  scene.add(boltLine);
+  let nextBolt = 6, boltCooldown = 0, wxForce = false;
+  let onLightning = null;
+  function strike(p) {
+    const a = Math.random() * Math.PI * 2, d = 150 + Math.random() * 350;
+    const bx = p.x + Math.cos(a) * d, bz = p.z + Math.sin(a) * d;
+    const pts = [];
+    let x = bx, z = bz;
+    const top = 260;
+    const segs = 12;
+    for (let i = 0; i <= segs; i++) {
+      pts.push(new THREE.Vector3(x, top - (top - heightAt(bx, bz)) * i / segs, z));
+      x += (Math.random() - 0.5) * 18;
+      z += (Math.random() - 0.5) * 18;
+    }
+    boltLine.geometry.setFromPoints(pts);
+    boltLine.visible = true;
+    flash = 1;
+    flashing = true;
+    boltCooldown = 0.45;
+    onLightning?.();
+  }
+  function updateWeather(dt, p) {
+    const k = Math.min(1, dt * 0.35);
+    let changed = wxForce;
+    wxForce = false;
+    for (const key of ['cloud', 'dark', 'rain', 'snow']) {
+      const d = wxTarget[key] - wx[key];
+      if (Math.abs(d) > 0.002) { wx[key] += d * k; changed = true; }
+    }
+    for (const key of ['cover', 'puddle', 'wet']) {
+      const d = wxTarget[key] - wx[key];
+      if (Math.abs(d) > 0.002) { wx[key] += d * Math.min(1, dt * 0.5); changed = true; }
+    }
+    if (changed) {
+      applyTime();
+      wxUniforms.uSnow.value = wx.cover;
+      wxUniforms.uPuddle.value = wx.puddle;
+      wxUniforms.uWet.value = wx.wet;
+      treeMaterial.color.copy(treeGreen).lerp(treeSnow, wx.cover * 0.85);
+      const bright = 0.15 + 0.85 * dayLevel;
+      const cloudy = wx.cloud;
+      for (const c of clouds) {
+        const on = c.userData.thr < cloudy ? Math.min(1, (cloudy - c.userData.thr) * 6) : 0;
+        c.material.opacity = on * (0.55 + 0.4 * wx.dark);
+        c.visible = on > 0.01;
+        c.material.color.copy(white).lerp(new THREE.Color(0x2c3038), wx.dark * 0.9).multiplyScalar(bright);
+      }
+    }
+    for (const c of clouds) {
+      const u = c.userData;
+      u.x += u.speed * dt;
+      c.position.set(p.x + wrap(u.x - p.x + CLOUD_RANGE, CLOUD_RANGE * 2) - CLOUD_RANGE, u.y, p.z + wrap(u.z - p.z + CLOUD_RANGE, CLOUD_RANGE * 2) - CLOUD_RANGE);
+    }
+    precipTime += dt;
+    rain.visible = wx.rain > 0.02;
+    snowfall.visible = wx.snow > 0.02;
+    if (rain.visible) {
+      const pos = rainGeo.attributes.position.array;
+      const n = Math.floor(RAIN_N * wx.rain);
+      for (let i = 0; i < n; i++) {
+        const x = p.x + wrap(rainBase[i * 3] - p.x, BOX) - BOX / 2;
+        const y = p.y + wrap(rainBase[i * 3 + 1] - precipTime * 45, BOX_H) - 8;
+        const z = p.z + wrap(rainBase[i * 3 + 2] - p.z, BOX) - BOX / 2;
+        pos.set([x, y, z, x + 0.15, y + 1.1, z + 0.05], i * 6);
+      }
+      rainGeo.setDrawRange(0, n * 2);
+      rainGeo.attributes.position.needsUpdate = true;
+    }
+    if (snowfall.visible) {
+      const pos = snowGeo.attributes.position.array;
+      const n = Math.floor(SNOW_N * wx.snow);
+      for (let i = 0; i < n; i++) {
+        const sway = Math.sin(precipTime * 0.8 + i) * 0.6;
+        const x = p.x + wrap(snowBase[i * 3] - p.x + sway, BOX) - BOX / 2;
+        const y = p.y + wrap(snowBase[i * 3 + 1] - precipTime * 2.2, BOX_H) - 8;
+        const z = p.z + wrap(snowBase[i * 3 + 2] - p.z + Math.cos(precipTime * 0.6 + i) * 0.6, BOX) - BOX / 2;
+        pos.set([x, y, z], i * 3);
+      }
+      snowGeo.setDrawRange(0, n);
+      snowGeo.attributes.position.needsUpdate = true;
+    }
+    boltCooldown -= dt;
+    if (wxTarget.lightning && wx.dark > 0.7) {
+      nextBolt -= dt;
+      if (nextBolt <= 0) { strike(p); nextBolt = 4 + Math.random() * 14; }
+    }
+    if (flashing) {
+      flash = Math.max(0, flash - dt * 3.5);
+      boltLight.intensity = flash * 3;
+      boltLine.visible = flash > 0.35;
+      if (scene.background?.isColor) scene.background.copy(sky).lerp(white, flash * 0.55);
+      if (flash <= 0) { flashing = false; boltLine.visible = false; applyTime(); }
+    }
+  }
+  function setWeather(w, instant = false) {
+    wxTarget = { ...w };
+    if (instant) { Object.assign(wx, w); wxForce = true; }
+  }
 
   const chunks = new Map();
 
@@ -370,6 +580,7 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     moonLight.target.position.set(p.x, 0, p.z);
     stars.position.set(p.x, 0, p.z);
     for (const [o, v] of skyObjs) o.position.set(p.x + v.x * 1400, v.y * 1400, p.z + v.z * 1400);
+    updateWeather(dt, p);
     if (cx === lastCx && cz === lastCz) return;
     lastCx = cx; lastCz = cz;
 
@@ -401,6 +612,8 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     sun.visible = !on;
     for (const o of [sunDisc, moonDisc, stars, saturn, redPlanet, galaxy]) o.visible = !on && o.visible;
     moonLight.visible = !on;
+    cloudGroup.visible = !on;
+    if (on) { rain.visible = snowfall.visible = boltLine.visible = false; boltLight.intensity = 0; flashing = false; flash = 0; }
     hemi.intensity = on ? 0.7 : 0.9;
     hemi.color.set(0xbcd6ff);
     scene.background = new THREE.Color(on ? 0x050407 : 0x9ec3e6);
@@ -413,8 +626,8 @@ export function createWorld(THREE, scene, seed, renderer = null) {
 
   // Everything the world put straight into the scene (not in `group`): a leftover sea plane at y=0 flashes blue over the dungeon floor.
   function dispose() {
-    scene.remove(group, sun, sun.target, hemi, sunDisc, moonDisc, stars, saturn, redPlanet, galaxy, moonLight, moonLight.target, water);
+    scene.remove(group, sun, sun.target, hemi, sunDisc, moonDisc, stars, saturn, redPlanet, galaxy, moonLight, moonLight.target, water, cloudGroup, rain, snowfall, boltLight, boltLight.target, boltLine);
   }
 
-  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, setMoonPhase, dispose, waterLevel: WATER_LEVEL, seed };
+  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, setMoonPhase, setWeather, set onLightning(fn) { onLightning = fn; }, dispose, waterLevel: WATER_LEVEL, seed };
 }

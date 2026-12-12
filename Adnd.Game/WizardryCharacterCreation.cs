@@ -60,7 +60,7 @@ public class WizardryCharacterCreation
 
         Console.WriteLine();
         Console.WriteLine($"{WizardryRules.RaceName(race.Value)} {cls}, {alignment}");
-        Console.WriteLine($"HP: {character.MaxHitPoints}, GP: {character.GoldPieces}, Age: {character.Age}\n");
+        Console.WriteLine($"HP: {character.MaxHitPoints}, GP: {character.GoldPieces}, Age: {character.FormatAge()}\n");
 
         Console.Write("Save character? (Y/N): ");
         if (Console.ReadKey(true).Key == ConsoleKey.N)
@@ -343,7 +343,7 @@ public class WizardryCharacterCreation
         while (true)
         {
             Console.Write("Name: ");
-            var name = (Console.ReadLine() ?? string.Empty).Trim();
+            var name = WizardryRules.NormalizeEnteredText(Console.ReadLine(), 15).Trim();
             if (name.Length == 0)
             {
                 Console.WriteLine("Name is mandatory. Please enter a name.");

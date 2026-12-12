@@ -1,5 +1,6 @@
 import * as THREE from './lib/three.module.js';
 import { createWorld } from './world.js';
+import { createWeather } from './weather.js';
 import { createParty } from './party.js';
 import { preloadHeads } from './realhead.js';
 preloadHeads();
@@ -59,6 +60,8 @@ try {
   if (saved && Number.isFinite(saved.day) && Number.isFinite(saved.hour)) { gameDay = Math.max(0, Math.floor(saved.day)); gameHour = ((saved.hour % 24) + 24) % 24; }
 } catch { /* keep the default start */ }
 let savedQuarter = -1;
+const weather = createWeather(gameDay * 24 + Math.floor(gameHour));
+let lastThunderLog = 0;
 const settings = { showYear: true, showMonth: true, showDate: true, nameTags: false, wildlife: true, timeScale: null, combatDialogs: true, combatLog: false, spellTip: 'both' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('eldoria.settings') ?? '{}')); } catch { /* keep defaults */ }
 const dateText = () => {
@@ -165,6 +168,8 @@ function advanceClock(hours) {
   gameDay += Math.floor(total / 24);
   gameHour = total % 24;
   world?.setTimeOfDay(gameHour);
+  for (const line of weather.advanceTo(gameDay * 24 + Math.floor(gameHour))) if (!dungeon) addLog(line);
+  world?.setWeather(weather.render);
   const crossed = h => hours >= 24 || (before <= gameHour ? before < h && gameHour >= h : before < h || gameHour >= h);
   const events = [];
   if (hours > 0 && crossed(6)) events.push('sunrise');
@@ -704,6 +709,8 @@ function start(info) {
   document.getElementById('oldStyleBox').checked = info.oldStyleUi !== false;
   document.getElementById('minimapBox').checked = !!info.minimap;
   world.setTimeOfDay(gameHour);
+  world.setWeather(weather.render, true);
+  world.onLightning = () => { if (Date.now() - lastThunderLog > 60000) { lastThunderLog = Date.now(); addLog('Lightning flashes across the sky.'); } };
   showClock();
   city = createCity(THREE, scene, world);
   npcs = createNpcs(THREE, scene, city);

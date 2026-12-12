@@ -438,6 +438,7 @@ public sealed partial class CombatResolver
         _nightHagEnfeeblementUses.Clear();
         _nightHagGateAttempted.Clear();
         _wizardryHelpCalled.Clear();
+        _wizardryMonsterSpellLevelLoss.Clear();
         _frightenedRounds.Clear();
         _iceDevilSpears.Clear();
         _iceStormUsed.Clear();
@@ -2064,7 +2065,7 @@ public sealed partial class CombatResolver
 
         var currencyGetters = new List<(string Label, Func<Character, int> Get, Action<Character, int> Set)>
         {
-            ("gp", c => c.GoldPieces, (c, v) => c.GoldPieces = v),
+            ("gp", c => (int)Math.Min(c.GoldPieces, int.MaxValue), (c, v) => c.GoldPieces = v),
             ("pp", c => c.PlatinumPieces, (c, v) => c.PlatinumPieces = v),
             ("ep", c => c.ElectrumPieces, (c, v) => c.ElectrumPieces = v),
             ("sp", c => c.SilverPieces, (c, v) => c.SilverPieces = v),

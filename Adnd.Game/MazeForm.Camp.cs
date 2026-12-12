@@ -246,7 +246,7 @@ public sealed partial class MazeForm
         };
         form.Controls.Add(text);
 
-        string Row(int number, Character c) => $"{number}. {c.Name,-12} {c.GetClassesDisplayText("/"),-26} HP {c.CurrentHitPoints + "/" + c.MaxHitPoints,-7} AC {c.ArmorClass,2}";
+        string Row(int number, Character c) => $"{number}. {c.RankedName,-12} {c.GetClassesDisplayText("/"),-26} HP {c.CurrentHitPoints + "/" + c.MaxHitPoints,-7} AC {c.ArmorClass,2}";
 
         void Refresh()
         {

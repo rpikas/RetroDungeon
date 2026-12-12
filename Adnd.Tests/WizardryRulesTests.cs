@@ -33,10 +33,10 @@ public class WizardryRulesTests
     }
 
     [Fact]
-    public void Lord_dispells_undead_from_level_4_as_priest_three_levels_lower()
+    public void Lord_dispells_undead_from_level_9_as_priest_three_levels_lower()
     {
-        Assert.Equal(0, WizardryIdentification.LordDispellLevel(3));
-        Assert.Equal(1, WizardryIdentification.LordDispellLevel(4));
+        Assert.Equal(0, WizardryIdentification.LordDispellLevel(8));
+        Assert.Equal(6, WizardryIdentification.LordDispellLevel(9));
         Assert.Equal(7, WizardryIdentification.LordDispellLevel(10));
 
         bool Dispels(int level, bool monstersSurprised = false)
@@ -55,8 +55,8 @@ public class WizardryRulesTests
             return session.DispelledMonsters.Count == 1;
         }
 
-        Assert.False(Dispels(3));
-        Assert.True(Dispels(4));
+        Assert.False(Dispels(8));
+        Assert.True(Dispels(9));
 
         bool BishopDispels(int level)
         {
@@ -79,7 +79,7 @@ public class WizardryRulesTests
         Assert.False(BishopDispels(3));
         Assert.True(BishopDispels(4));
 
-        Assert.True(Dispels(4, monstersSurprised: true));
+        Assert.True(Dispels(9, monstersSurprised: true));
     }
 
     [Fact]
@@ -119,13 +119,150 @@ public class WizardryRulesTests
     }
 
     [Fact]
-    public void Escape_chance_depends_on_levels_within_25_to_75_percent()
+    public void Run_chance_follows_the_original_formula()
     {
-        Assert.Equal(50, WizardryRules.EscapeChancePercent(5, 5));
-        Assert.Equal(60, WizardryRules.EscapeChancePercent(7, 5));
-        Assert.Equal(40, WizardryRules.EscapeChancePercent(3, 5));
-        Assert.Equal(75, WizardryRules.EscapeChancePercent(20, 1));
-        Assert.Equal(25, WizardryRules.EscapeChancePercent(1, 20));
+        Assert.Equal(35, WizardryRules.RunChance(1, 6, false));
+        Assert.Equal(55, WizardryRules.RunChance(1, 6, true));
+        Assert.Equal(38 - 6 + 20 - 15, WizardryRules.RunChance(2, 3, false));
+        Assert.Equal(-1, WizardryRules.RunChance(10, 6, true));
+        Assert.True(WizardryRules.RunSucceeds(35, 35));
+        Assert.False(WizardryRules.RunSucceeds(35, 36));
+        Assert.False(WizardryRules.RunSucceeds(-1, 0));
+    }
+
+    [Fact]
+    public void Failed_run_costs_the_whole_party_the_round_and_success_escapes()
+    {
+        Adnd.Core.Combat.Sessions.CombatSession Make(int dungeonLevel)
+        {
+            var heroes = new[] { "A", "B" }.Select(n => new Character { Name = n, Ruleset = Ruleset.Wizardry, Level = 1, MaxHitPoints = 50, CurrentHitPoints = 50, ArmorClass = 10, Damage = "1d4" }).ToList();
+            var orc = new Adnd.Core.Combat.Sessions.MonsterInstance(
+                new Adnd.Core.Monsters.Monster { Name = "Orc", HitDice = 5, ArmorClass = 10, Source = Adnd.Core.Config.Sources.Wizardry }, 0);
+            return new Adnd.Core.Combat.Sessions.CombatSession(heroes, [orc]) { DungeonLevel = dungeonLevel };
+        }
+
+        var actions = new System.Collections.Generic.Dictionary<string, Adnd.Core.Combat.Actions.CombatActionType>
+        {
+            ["A"] = Adnd.Core.Combat.Actions.CombatActionType.Run,
+            ["B"] = Adnd.Core.Combat.Actions.CombatActionType.Fight
+        };
+
+        // Level 10 never succeeds and B does not get to attack.
+        var failed = Make(10);
+        new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(1)).ResolveRound(failed, actions);
+        Assert.NotEqual(Adnd.Core.Combat.Sessions.CombatOutcome.Escaped, failed.Outcome);
+        Assert.Equal(failed.Monsters[0].MaxHitPoints, failed.Monsters[0].CurrentHitPoints);
+
+        // Level 1, roll 0 always succeeds.
+        var ok = Make(1);
+        new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(1)).ResolveRound(ok, actions);
+        Assert.Equal(Adnd.Core.Combat.Sessions.CombatOutcome.Escaped, ok.Outcome);
+    }
+
+    [Fact]
+    public void Initiative_uses_agility_modifier_clamped_1_to_10_and_monsters_2_to_9()
+    {
+        Assert.Equal(10, WizardryRules.CharacterInitiative(3, 9));
+        Assert.Equal(3, WizardryRules.CharacterInitiative(5, 1));
+        Assert.Equal(5, WizardryRules.CharacterInitiative(10, 5));
+        Assert.Equal(4, WizardryRules.CharacterInitiative(15, 5));
+        Assert.Equal(1, WizardryRules.CharacterInitiative(18, 2));
+        Assert.Equal(2, WizardryRules.MonsterInitiative(0));
+        Assert.Equal(9, WizardryRules.MonsterInitiative(7));
+
+        var ninja = new Character { Name = "N", Ruleset = Ruleset.Wizardry, WizardryClass = WizardryClass.Ninja, Level = 9 };
+        Assert.Equal(3, WizardryRules.UnarmedNinjaInitiativeBonus(ninja));
+        Assert.Equal(2, WizardryRules.CharacterInitiative(10, 5, 3));
+        ninja.Equipment[Adnd.Core.Items.EquipmentSlot.MainHand] = new Adnd.Core.Items.Item { Name = "Sword", Type = Adnd.Core.Items.ItemType.Weapon };
+        Assert.Equal(0, WizardryRules.UnarmedNinjaInitiativeBonus(ninja));
+    }
+
+    [Fact]
+    public void Party_wipe_halves_gold_breaks_items_by_luck_and_may_lose_the_body()
+    {
+        var c = WizardryCharacterFactory.Create(Race.Human, new WizardryStats(15, 12, 12, 15, 14, 10), WizardryAlignment.Good, WizardryClass.Fighter, new Random(1));
+        c.GoldPieces = 101;
+        var normal = new Adnd.Core.Items.Item { Name = "Sword" };
+        var cursed = new Adnd.Core.Items.Item { Name = "Cursed Helmet", IsCursed = true };
+        c.Inventory.Clear();
+        c.Inventory.AddRange([normal, cursed]);
+
+        // d21 roll 21 => 20 > luck 10: breaks. d50 roll 1 => 0 < level 1: body lost.
+        var lost = WizardryRules.ApplyPartyDeathPenalty(c, 1, sides => sides, out var broken);
+        Assert.Equal(50, c.GoldPieces);
+        Assert.Equal(1, broken);
+        Assert.Equal([cursed], c.Inventory);
+        Assert.False(lost);
+
+        Assert.True(WizardryRules.ApplyPartyDeathPenalty(c, 1, _ => 1, out broken));
+        Assert.Equal(0, broken);
+    }
+
+    [Fact]
+    public void Honor_guard_chevron_is_shown_before_the_name()
+    {
+        var c = WizardryCharacterFactory.Create(Race.Human, new WizardryStats(15, 12, 12, 15, 14, 10), WizardryAlignment.Good, WizardryClass.Fighter, new Random(1));
+        c.Name = "Rolf";
+        Assert.Equal("Rolf", c.RankedName);
+        c.HasHonorGuardChevron = true;
+        Assert.Equal(">Rolf", c.RankedName);
+    }
+
+    [Fact]
+    public void Entered_text_is_upper_case_limited_to_ascii_32_to_90_and_23_characters()
+    {
+        Assert.Equal("ROLF THE 2ND!", WizardryRules.NormalizeEnteredText("Rolf the 2nd!"));
+        Assert.Equal("ABC", WizardryRules.NormalizeEnteredText("a{b}c"));
+        Assert.Equal(23, WizardryRules.NormalizeEnteredText(new string('x', 40)).Length);
+        Assert.Equal(15, WizardryRules.NormalizeEnteredText(new string('x', 40), 15).Length);
+    }
+
+    [Fact]
+    public void Wizardry_gold_is_capped_at_999_999_999_999_and_never_negative()
+    {
+        var wiz = new Character { Name = "W", Ruleset = Ruleset.Wizardry };
+        wiz.GoldPieces = 999_999_999_000L;
+        wiz.GoldPieces += 5_000;
+        Assert.Equal(WizardryRules.MaxGold, wiz.GoldPieces);
+        wiz.GoldPieces = -10;
+        Assert.Equal(0, wiz.GoldPieces);
+
+        var adnd = new Character { Name = "A", Ruleset = Ruleset.ADND };
+        adnd.GoldPieces = 2_000_000_000_000L;
+        Assert.Equal(2_000_000_000_000L, adnd.GoldPieces);
+    }
+
+    [Fact]
+    public void Wizardry_age_is_shown_in_years_and_weeks()
+    {
+        var wiz = new Character { Name = "W", Ruleset = Ruleset.Wizardry, Age = 18, AgeDays = 15 };
+        Assert.Equal("18y 2w", wiz.FormatAge());
+        var adnd = new Character { Name = "A", Ruleset = Ruleset.ADND, Age = 18, AgeDays = 15 };
+        Assert.Equal("18y 15d", adnd.FormatAge());
+    }
+
+    [Fact]
+    public void Wizardry_enemy_group_size_is_capped_by_dungeon_level_and_nine()
+    {
+        Assert.Equal(5, WizardryRules.CapEnemyGroupSize(12, 1));
+        Assert.Equal(9, WizardryRules.CapEnemyGroupSize(20, 8));
+        Assert.Equal(9, WizardryRules.CapEnemyGroupSize(20, null));
+        Assert.Equal(1, WizardryRules.CapEnemyGroupSize(0, 3));
+        Assert.Equal(3, WizardryRules.CapEnemyGroupSize(3, 5));
+    }
+
+    [Fact]
+    public void Wizardry_friendly_group_roll_uses_class_limit()
+    {
+        Assert.False(WizardryRules.IsFriendlyRoll(49, 0));
+        Assert.True(WizardryRules.IsFriendlyRoll(50, 0));
+        Assert.True(WizardryRules.IsFriendlyRoll(60, 0));
+        Assert.False(WizardryRules.IsFriendlyRoll(61, 0));
+        Assert.True(WizardryRules.IsFriendlyRoll(80, 4));
+        Assert.True(WizardryRules.IsFriendlyRoll(75, 7));
+        Assert.False(WizardryRules.IsFriendlyRoll(51, -1));
+        Assert.True(WizardryRules.IsFriendlyRoll(50, -1));
+        Assert.Equal(53, WizardryRules.FriendlyRollLimit(3));
     }
 
     [Fact]
@@ -232,6 +369,55 @@ public class WizardryRulesTests
         new Adnd.Core.Combat.Resolution.CombatResolver(new FixedValueDice(2)).ResolveRound(session, actions);
 
         Assert.True(session.IsPartySilenced(hero.Name));
+    }
+
+    [Fact]
+    public void Monster_spell_choice_follows_the_original_tables()
+    {
+        Assert.Equal("Katino", WizardryRules.MonsterMageSpell(1, true));
+        Assert.Equal("Halito", WizardryRules.MonsterMageSpell(1, false));
+        Assert.Equal("Mahalito", WizardryRules.MonsterMageSpell(3, false));
+        Assert.Equal("Lahalito", WizardryRules.MonsterMageSpell(5, true));
+        Assert.Equal("Madalto", WizardryRules.MonsterMageSpell(6, true));
+        Assert.Equal("Tiltowait", WizardryRules.MonsterMageSpell(7, false));
+        Assert.Equal("Montino", WizardryRules.MonsterPriestSpell(2, true));
+        Assert.Equal("Badial", WizardryRules.MonsterPriestSpell(3, false));
+        Assert.Equal("Badi", WizardryRules.MonsterPriestSpell(5, false));
+        Assert.Equal("Lorto", WizardryRules.MonsterPriestSpell(6, true));
+        Assert.Equal("Mabadi", WizardryRules.MonsterPriestSpell(7, true));
+
+        Assert.Equal(1, WizardryRules.LowerMonsterSpellLevel(5, () => 99));
+        Assert.Equal(5, WizardryRules.LowerMonsterSpellLevel(5, () => 70));
+        Assert.True(WizardryRules.MonsterCastsSpell(74));
+        Assert.False(WizardryRules.MonsterCastsSpell(75));
+        Assert.True(WizardryRules.MonsterMayCallHelp(4));
+        Assert.False(WizardryRules.MonsterMayCallHelp(5));
+        Assert.True(WizardryRules.MonsterCallsHelp(74));
+        Assert.False(WizardryRules.MonsterCallsHelp(75));
+        Assert.True(WizardryRules.MonsterBreathes(59));
+        Assert.False(WizardryRules.MonsterBreathes(60));
+        Assert.Equal(0, WizardryRules.EnemyMeleeVictimIndex(3));
+        Assert.Equal(2, WizardryRules.EnemyMeleeVictimIndex(5));
+        Assert.True(WizardryRules.MonsterInMeleeRange(3, 1));
+        Assert.False(WizardryRules.MonsterInMeleeRange(4, 1));
+        Assert.False(WizardryRules.MonsterInMeleeRange(1, 4));
+        Assert.True(WizardryRules.MonsterMeleeRollAllows(2, 40));
+        Assert.False(WizardryRules.MonsterMeleeRollAllows(2, 39));
+
+        var fighter = new Character { Name = "F", Ruleset = Ruleset.Wizardry, WizardryClass = WizardryClass.Fighter };
+        var dragon = new Adnd.Core.Monsters.Monster { Name = "Red Dragon", Type = Adnd.Core.Monsters.MonsterType.Dragon };
+        var orc = new Adnd.Core.Monsters.Monster { Name = "Orc", Type = Adnd.Core.Monsters.MonsterType.Humanoid };
+        Assert.Null(WizardryRules.StrongItemAgainst(fighter, dragon));
+        fighter.Equipment[Adnd.Core.Items.EquipmentSlot.MainHand] = new Adnd.Core.Items.Item { Name = "Dragon Slayer", Type = Adnd.Core.Items.ItemType.Weapon };
+        Assert.Equal("Dragon Slayer", WizardryRules.StrongItemAgainst(fighter, dragon));
+        Assert.Null(WizardryRules.StrongItemAgainst(fighter, orc));
+        Assert.True(WizardryRules.MonsterMayActAgainstStrongItem(49));
+        Assert.False(WizardryRules.MonsterMayActAgainstStrongItem(50));
+        Assert.False(WizardryRules.ProtectsAgainstMonsterSpecials(fighter));
+        fighter.Equipment[Adnd.Core.Items.EquipmentSlot.Body] = new Adnd.Core.Items.Item { Name = "Garb of Lords" };
+        Assert.True(WizardryRules.ProtectsAgainstMonsterSpecials(fighter));
+        Assert.True(WizardryRules.MonsterLosesSpellSlot(3, 5));
+        Assert.False(WizardryRules.MonsterLosesSpellSlot(3, 4));
     }
 
     [Fact]

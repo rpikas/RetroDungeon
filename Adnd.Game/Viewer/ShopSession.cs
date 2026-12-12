@@ -234,7 +234,7 @@ public sealed class ShopSession
     /// <summary>Everyone else's gold into the shopper's purse, which is what makes a big purchase possible.</summary>
     private bool Pool(Character shopper)
     {
-        var moved = 0;
+        long moved = 0;
 
         foreach (var c in Members().Where(c => !Same(c.Name, shopper.Name) && c.GoldPieces > 0))
         {

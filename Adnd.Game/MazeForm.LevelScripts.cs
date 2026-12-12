@@ -222,7 +222,6 @@ public sealed partial class MazeForm
 
     private bool _werdnaDefeated;
 
-    private bool _werdnaRewardGiven;
 
     // Werdna waits behind the door at E17-N3 with one or two groups of 1-4 Vampires, Liches or Demon Princes.
     // The fight happens in the monsters' lair and can't be fled. Returns true when the party left the maze.
@@ -278,13 +277,13 @@ public sealed partial class MazeForm
         return true;
     }
 
-    // Returning the amulet to the surface earns 50,000 XP each and 50,000 GP for the party.
+    // Returning the amulet to the surface earns 50,000 XP each and 50,000 GP for the party. In Wizardry it can be
+    // repeated whenever the amulet is brought back, and every member gets the honor guard chevron.
     private void AwardWerdnaAmuletReward()
     {
-        if (_werdnaRewardGiven || !PartyHasItem("Amulet of Werdna"))
+        if (!PartyHasItem("Amulet of Werdna"))
             return;
 
-        _werdnaRewardGiven = true;
         foreach (var holder in GetViewerParty())
         {
             if (holder.Inventory.RemoveAll(i => string.Equals(i.Name, "Amulet of Werdna", StringComparison.OrdinalIgnoreCase)) > 0)
@@ -296,6 +295,8 @@ public sealed partial class MazeForm
         foreach (var member in members)
         {
             levelUp.ApplyExperienceAndAutoLevel(member, 50000, spells);
+            if (member.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
+                member.HasHonorGuardChevron = true;
             _characterRepository.Save(member);
         }
 

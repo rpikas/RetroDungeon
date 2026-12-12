@@ -232,12 +232,15 @@ public sealed class CombatCoordinator
     public CombatOutcome StartEncounter(IWin32Window owner, string monsterName, int monsterCount, List<Character> party, CharacterRepository characterRepository, int? dungeonLevel = null, bool skipSurpriseRoll = false, List<int>? dragonHitPointsPerDieProfile = null, int? dungeonDay = null)
     {
         monsterCount = ScaleMonsterCountForSoloParty(monsterCount, party.Count);
+        if (party.Any(c => c.Ruleset == Ruleset.Wizardry) && (dragonHitPointsPerDieProfile == null || dragonHitPointsPerDieProfile.Count == 0))
+            monsterCount = Adnd.Core.Wizardry.WizardryRules.CapEnemyGroupSize(monsterCount, dungeonLevel);
         var monsters = dragonHitPointsPerDieProfile != null && dragonHitPointsPerDieProfile.Count > 0
             ? _monsterFactory.CreateGroupWithDragonHitPointsPerDie(monsterName, dragonHitPointsPerDieProfile, "default", dungeonLevel)
             : _monsterFactory.CreateGroup(monsterName, monsterCount, "default", dungeonLevel);
         var session = new CombatSession(party, monsters)
         {
             DungeonDay = Math.Max(0, dungeonDay ?? 0),
+            DungeonLevel = Math.Max(1, dungeonLevel ?? 1),
             CannotRun = CannotRun
         };
         ApplyEncounterSleepingMonsters(session);
@@ -337,9 +340,12 @@ public sealed class CombatCoordinator
 
     public CombatOutcome StartEncounterWithGroupCounts(IWin32Window owner, List<(string name, int count)> groups, List<Character> party, CharacterRepository characterRepository, int? dungeonLevel = null, bool skipSurpriseRoll = false, int? dungeonDay = null)
     {
+        var wizardryParty = party.Any(c => c.Ruleset == Ruleset.Wizardry);
         var normalized = groups
             .Where(g => !string.IsNullOrWhiteSpace(g.name))
-            .Select(g => (g.name, Math.Max(1, ScaleMonsterCountForSoloParty(g.count, party.Count))))
+            .Select(g => (g.name, wizardryParty
+                ? Adnd.Core.Wizardry.WizardryRules.CapEnemyGroupSize(ScaleMonsterCountForSoloParty(g.count, party.Count), dungeonLevel)
+                : Math.Max(1, ScaleMonsterCountForSoloParty(g.count, party.Count))))
             .ToList();
 
         if (normalized.Count == 0)
@@ -349,6 +355,7 @@ public sealed class CombatCoordinator
         var session = new CombatSession(party, monsters)
         {
             DungeonDay = Math.Max(0, dungeonDay ?? 0),
+            DungeonLevel = Math.Max(1, dungeonLevel ?? 1),
             CannotRun = CannotRun
         };
         ApplyEncounterSleepingMonsters(session);
@@ -442,7 +449,8 @@ public sealed class CombatCoordinator
         var monsters = _monsterFactory.CreateMultipleGroups(groups, dungeonLevel);
         var session = new CombatSession(party, monsters)
         {
-            DungeonDay = Math.Max(0, dungeonDay ?? 0)
+            DungeonDay = Math.Max(0, dungeonDay ?? 0),
+            DungeonLevel = Math.Max(1, dungeonLevel ?? 1)
         };
         ApplyEncounterSleepingMonsters(session);
         RestorePersistedRoundEffects(session);
@@ -979,7 +987,7 @@ public sealed class CombatCoordinator
 
         var totalAwardedXp = levelUpResults.Sum(r => r.ExperienceAfter - r.ExperienceBefore);
 
-        var coinsBefore = survivors.Select(c => (c.CopperPieces, c.SilverPieces, c.ElectrumPieces, c.GoldPieces, c.PlatinumPieces)).ToArray();
+        var coinsBefore = survivors.Select(c => (c.CopperPieces, c.SilverPieces, c.ElectrumPieces, (int)Math.Min(c.GoldPieces, int.MaxValue), c.PlatinumPieces)).ToArray();
         DistributeCoin(survivors, effectiveTreasure.CopperPieces, (c, amount) => c.CopperPieces += amount);
         DistributeCoin(survivors, effectiveTreasure.SilverPieces, (c, amount) => c.SilverPieces += amount);
         DistributeCoin(survivors, effectiveTreasure.ElectrumPieces, (c, amount) => c.ElectrumPieces += amount);
@@ -4115,7 +4123,7 @@ public sealed class CombatCoordinator
             for (var i = 0; i < survivors.Count; i++)
             {
                 var c = survivors[i];
-                var text = CoinText(c.CopperPieces - before[i].cp, c.SilverPieces - before[i].sp, c.ElectrumPieces - before[i].ep, c.GoldPieces - before[i].gp, c.PlatinumPieces - before[i].pp);
+                var text = CoinText(c.CopperPieces - before[i].cp, c.SilverPieces - before[i].sp, c.ElectrumPieces - before[i].ep, (int)(c.GoldPieces - before[i].gp), c.PlatinumPieces - before[i].pp);
                 if (text.Length > 0)
                     shares.Add(new ChestLootShare(c, text));
             }
