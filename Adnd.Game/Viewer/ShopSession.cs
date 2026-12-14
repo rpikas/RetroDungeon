@@ -32,6 +32,7 @@ public sealed class ShopSession
     private readonly PartyRepository _parties;
 
     private readonly List<string> _events = new();
+    private string? _pendingUnusable;
 
     public ShopSession(ItemRepository items, CharacterRepository characters, PartyRepository parties)
     {
@@ -141,6 +142,13 @@ public sealed class ShopSession
 
         var options = new List<ViewerPromptOption>();
 
+        if (_pendingUnusable != null)
+        {
+            options.Add(new ViewerPromptOption("confirm:yes", "Yes, buy it"));
+            options.Add(new ViewerPromptOption("confirm:no", "No"));
+            return new ViewerPrompt("shop", $"{Shop.UnusableConfirmPrompt}: {_pendingUnusable}?", null, options);
+        }
+
         foreach (var it in Shop.Stock(_items))
         {
             if (Shop.CostInCopperPieces(it) > Shop.TotalCopperPieces(shopper)) continue;
@@ -199,7 +207,25 @@ public sealed class ShopSession
             var shelf = Shop.Stock(_items).FirstOrDefault(i => Same(i.Name, name));
             if (shelf == null) return false;
 
+            if (Shop.NeedsUnusableConfirmation(shopper, shelf))
+            {
+                _pendingUnusable = shelf.Name;
+                return true;
+            }
+
             _events.Add(Shop.Buy(shopper, shelf, _items, _characters, _parties, Party()));
+            return true;
+        }
+
+        if (command is "confirm:yes" or "confirm:no" && _pendingUnusable != null)
+        {
+            var name = _pendingUnusable;
+            _pendingUnusable = null;
+            var shelf = Shop.Stock(_items).FirstOrDefault(i => Same(i.Name, name));
+            if (command == "confirm:no" || shelf == null)
+                _events.Add(Shop.UnusableDeclined);
+            else
+                _events.Add(Shop.Buy(shopper, shelf, _items, _characters, _parties, Party(), 1, unusableConfirmed: true));
             return true;
         }
 

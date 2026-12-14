@@ -1,4 +1,4 @@
-﻿// What Boltac sells, what he pays, and what happens when a deal goes through.
+// What Boltac sells, what he pays, and what happens when a deal goes through.
 //
 // Lifted out of ShopMenu for the reason the temple's rules were: the console and the tabletop both trade here,
 // and stock is the kind of thing two implementations get wrong in a way nobody notices until an item has been
@@ -11,6 +11,7 @@ using System.Linq;
 using Adnd.Core.Characters;
 using Adnd.Core.Config;
 using Adnd.Core.Items;
+using Adnd.Core.Wizardry;
 using Adnd.Data.Characters;
 using Adnd.Data.Items;
 using Adnd.Data.Party;
@@ -179,8 +180,22 @@ public static class Shop
         !string.IsNullOrWhiteSpace(source)
         && source.Contains("wizardry", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Boltac buys at half value, tracked in silver pieces.</summary>
-    public static int SellPriceInSilverPieces(Item item) => CostInSilverPieces(item) / 2;
+    /// <summary>Boltac buys at half value, tracked in silver pieces. Wizardry pays only 1 gp for an unidentified item.</summary>
+    public static int SellPriceInSilverPieces(Item item) =>
+        GoldOnly
+            ? WizardryIdentification.ShopSellPriceSilverPieces(item, CostInSilverPieces(item))
+            : CostInSilverPieces(item) / 2;
+
+    /// <summary>Wizardry Boltac never buys cursed items, in the pack or worn.</summary>
+    public static bool RefusesCursedSale(Item item) => GoldOnly && !WizardryIdentification.ShopBuysItem(item);
+
+    public const string CursedSaleRefusal = "** WE DO NOT BUY CURSED ITEMS **";
+
+    /// <summary>Wizardry asks for confirmation before a class buys something it cannot use.</summary>
+    public static bool NeedsUnusableConfirmation(Character buyer, Item item) => GoldOnly && !IsUsableBy(buyer, item);
+
+    public const string UnusableConfirmPrompt = "UNUSABLE ITEM - CONFIRM BUY (Y/N)";
+    public const string UnusableDeclined = "WE ALL MAKE MISTAKES";
 
     /// <summary>Legacy GP sell price, kept for compatibility.</summary>
     public static int SellPrice(Item item) => SellPriceInSilverPieces(item) / 10;
@@ -257,8 +272,12 @@ public static class Shop
     /// than failing before.
     /// </summary>
     public static string Buy(Character buyer, Item shelfItem, ItemRepository items,
-                             CharacterRepository characters, PartyRepository parties, Party party, int quantity = 1)
+                             CharacterRepository characters, PartyRepository parties, Party party, int quantity = 1,
+                             bool unusableConfirmed = false)
     {
+        if (!unusableConfirmed && NeedsUnusableConfirmation(buyer, shelfItem))
+            return UnusableConfirmPrompt;
+
         quantity = Math.Max(1, quantity);
         var bought = 0;
         var spentCp = 0;
@@ -285,14 +304,20 @@ public static class Shop
                                       CharacterRepository characters, PartyRepository parties, Party party)
     {
         if (!InStock(shelfItem))
-            return $"{shelfItem.Name} is out of stock.";
+            return GoldOnly ? "YOU BOUGHT THE LAST ONE" : $"{shelfItem.Name} is out of stock.";
 
         var priceCp = CostInCopperPieces(shelfItem);
         var availableCp = ToCopperPieces(buyer);
-        if (availableCp < priceCp)
-            return $"{buyer.Name} cannot afford {shelfItem.Name} ({FormatCostFromCopperPieces(priceCp)}).";
-
         var purchased = CopyOf(shelfItem);
+
+        // The original checks the 8-item limit before the price.
+        if (GoldOnly && !buyer.CanCarry(purchased))
+            return WizardryIdentification.ShopCannotCarryMessage;
+
+        if (availableCp < priceCp)
+            return GoldOnly
+                ? "YOU CANNOT AFFORD IT"
+                : $"{buyer.Name} cannot afford {shelfItem.Name} ({FormatCostFromCopperPieces(priceCp)}).";
 
         if (!buyer.CanCarry(purchased))
             return buyer.CannotCarryMessage;
@@ -301,6 +326,8 @@ public static class Shop
             return $"Boltac cannot find another {shelfItem.Name}.";
 
         SubtractCopperPieces(buyer, priceCp);
+        purchased.IsIdentified = true;
+        purchased.IsCursed = false;
         buyer.TryReceiveItem(purchased);
         characters.Save(buyer);
         parties.Save(party);
@@ -358,6 +385,9 @@ public static class Shop
                              CharacterRepository characters, PartyRepository parties, Party party)
     {
         var priceSp = SellPriceInSilverPieces(item);
+
+        if (RefusesCursedSale(item))
+            return CursedSaleRefusal;
 
         if (equippedIn.HasValue)
         {

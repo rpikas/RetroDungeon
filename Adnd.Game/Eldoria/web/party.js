@@ -1,5 +1,6 @@
 import { buildFigure } from './figure.js';
 import { createCreature } from './creatures.js';
+import { CITY } from './citylayout.js';
 
 // The party in formation: three in the front row, up to three in a second row behind. The dead are dragged along.
 export function createParty(THREE, world, members, opts = {}) {
@@ -54,7 +55,9 @@ export function createParty(THREE, world, members, opts = {}) {
   const dead = figures.map(() => false);
   figures.forEach(f => { f.rotation.order = 'YXZ'; });
 
-  const ground = (x, z) => Math.max(world.heightAt(x, z), world.waterLevel - 0.4);
+  const ground = (x, z) => Math.max(world.walkHeight(x, z), world.surfaceAt(x, z) - 0.4);
+  const SWIM_DEPTH = 0.9;
+  const waterDepth = (x, z) => world.surfaceAt(x, z) - world.walkHeight(x, z);
 
   // Spawn on open, gently sloping dry land: every spot of the formation (and a margin) must be dry and level.
   const goodSpot = (x, z) => {
@@ -217,7 +220,10 @@ export function createParty(THREE, world, members, opts = {}) {
       const fig = figures[fi];
       if (rest) { restPose(fig, fi, k, alive.length); return; }
       const w = world3(slot.get(fi));
-      fig.position.set(w.x, ground(w.x, w.z) + alt, w.z);
+      // paving and road ribbons lie slightly above the terrain, so walkers are lifted to stand on them
+      const lift = isRiding(fi) ? 0 : (Math.hypot(w.x - CITY.x, w.z - CITY.z) < CITY.flatInner ? 0.2 : 0.12);
+      if (alt <= 0.05 && waterDepth(w.x, w.z) > SWIM_DEPTH) { swimPose(fig, fi, k, w, moving); return; }
+      fig.position.set(w.x, ground(w.x, w.z) + alt + lift, w.z);
       fig.rotation.set(0, heading, 0);
       fig.userData.arms.forEach(arm => { arm.shoulder.rotation.z = 0; });
       fig.userData.legs.forEach(l => { l.hip.rotation.z = 0; l.knee.rotation.z = 0; });
@@ -271,6 +277,24 @@ export function createParty(THREE, world, members, opts = {}) {
       body.rotation.y = 0;
     });
   }
+  // In deep water the party swims face down, crawling along the surface.
+  function swimPose(fig, fi, k, w, moving) {
+    const { legs, arms, body } = fig.userData;
+    const t = performance.now() / 1000;
+    const p = (moving ? walk * 0.55 : t * 2.2) + k * 1.1;
+    const bob = Math.sin(t * 2 + fi) * 0.05;
+    if (mounts[fi]) mounts[fi].visible = false;
+    fig.position.set(w.x, world.surfaceAt(w.x, w.z) - 0.2 + bob, w.z);
+    fig.rotation.set(1.4, heading, 0);
+    body.position.y = 0;
+    body.rotation.y = 0;
+    legs.forEach((l, j) => { l.hip.rotation.x = Math.sin(p * 2 + j * Math.PI) * 0.4; l.hip.rotation.z = 0; l.knee.rotation.x = 0.1; l.knee.rotation.z = 0; });
+    arms.forEach((arm, j) => {
+      arm.shoulder.rotation.x = -1.55 + 1.25 * Math.sin(p + j * Math.PI);
+      arm.shoulder.rotation.z = (j === 0 ? 1 : -1) * 0.15;
+      arm.elbow.rotation.x = -0.3;
+    });
+  }
   // Camping: everyone is off their horse and rests around a small fire; every other member sits, the rest lie down.
   let rest = null;
   const sleepers = [];
@@ -312,8 +336,8 @@ export function createParty(THREE, world, members, opts = {}) {
   function move(dx, dz, dt) {
     let nx = leader.position.x + dx, nz = leader.position.z + dz;
     if (resolver && alt < WALL_CLEAR) ({ x: nx, z: nz } = resolver(nx, nz, leader.position.x, leader.position.z));
-    // Deep water blocks walking; shallows are wadeable. Flyers cross it.
-    if (alt > 1 || world.heightAt(nx, nz) > world.waterLevel - 1.2) {
+    // The mountain cannot be climbed and the open sea is too deep to swim far; lakes and shallows can be crossed.
+    if (alt > 1 || (!world.isBlocked(nx, nz) && world.heightAt(nx, nz) > world.waterLevel - 12)) {
       leader.position.x = nx;
       leader.position.z = nz;
     }

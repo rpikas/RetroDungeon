@@ -2,6 +2,7 @@
 using System.Linq;
 using Adnd.Core.Characters;
 using Adnd.Core.Config;
+using Adnd.Core.Items;
 using Adnd.Core.Wizardry;
 using Xunit;
 
@@ -691,6 +692,46 @@ public class WizardryRulesTests
     }
 
     [Fact]
+    public void Di_uses_four_times_vitality_percent_and_the_original_messages()
+    {
+        Assert.Equal(60, WizardryRules.DiRaiseChancePercent(15));
+        Assert.Equal(100, WizardryRules.DiRaiseChancePercent(30));
+        var di = Adnd.Core.Spells.WizardrySpells.All.Single(s => s.Name == "Di");
+
+        (Adnd.Core.Spells.Casting.SpellCastResult Result, Character Target) Cast(Adnd.Core.Characters.CharacterStatus? status, int vitality, int seed)
+        {
+            var target = new Character { Name = "T", Ruleset = Ruleset.Wizardry, MaxHitPoints = 30, CurrentHitPoints = 30 };
+            target.Abilities.Constitution = vitality;
+            if (status is { } s) { target.AddStatus(s); target.CurrentHitPoints = 0; }
+            var result = new Adnd.Core.Spells.Casting.Handlers.WizardrySpellHandler().Resolve(new Adnd.Core.Spells.Casting.SpellCastRequest
+            {
+                Caster = new Character { Name = "Priest", Ruleset = Ruleset.Wizardry },
+                SpellId = di.Id,
+                Spell = di,
+                Context = Adnd.Core.Spells.Casting.SpellUseContext.Exploration,
+                Rng = new Random(seed),
+                Targets = new List<Adnd.Core.Spells.Casting.SpellCastTarget> { Adnd.Core.Spells.Casting.SpellCastTarget.Ally(target) },
+                PartyTargets = new List<Character> { target }
+            });
+            return (result, target);
+        }
+
+        Assert.Equal("NOT DEAD", Cast(null, 10, 1).Result.Error);
+        Assert.Contains("KADORTO", Cast(Adnd.Core.Characters.CharacterStatus.Ashes, 10, 1).Result.Error);
+
+        var outcomes = Enumerable.Range(0, 300).Select(seed => Cast(Adnd.Core.Characters.CharacterStatus.Dead, 10, seed)).ToList();
+        var raised = outcomes.First(o => o.Result.Events.Any(e => e.Contains("EXCELSIOR")));
+        Assert.Equal(1, raised.Target.CurrentHitPoints);
+        Assert.Equal(9, raised.Target.Abilities.Constitution);
+        var failed = outcomes.First(o => o.Result.Events.Any(e => e.Contains("OOPPS!")));
+        Assert.True(failed.Target.HasStatus(Adnd.Core.Characters.CharacterStatus.Ashes));
+
+        var lowVitality = Enumerable.Range(0, 300).Select(seed => Cast(Adnd.Core.Characters.CharacterStatus.Dead, 3, seed))
+            .First(o => o.Result.Events.Any(e => e.Contains("EXCELSIOR")));
+        Assert.True(lowVitality.Target.HasStatus(Adnd.Core.Characters.CharacterStatus.Lost));
+    }
+
+    [Fact]
     public void Locate_object_reports_the_chosen_characters_position_and_needs_a_choice()
     {
         var handler = new Adnd.Core.Spells.Casting.Handlers.LocateObjectHandler();
@@ -1376,7 +1417,40 @@ public class WizardryRulesTests
         Assert.Equal(300, WizardryRules.TempleCost(CharacterStatus.Paralyzed, 3));
         Assert.Equal(600, WizardryRules.TempleCost(CharacterStatus.Petrified, 3));
         Assert.Equal(750, WizardryRules.TempleCost(CharacterStatus.Dead, 3));
-        Assert.Equal(1500, WizardryRules.TempleCost(CharacterStatus.Ashes, 3));
+    }
+
+    [Fact]
+    public void Wizardry_temple_raise_chance_uses_vitality()
+    {
+        Assert.Equal(50 + 3 * 10, WizardryRules.TempleRaiseChancePercent(10, fromAshes: false));
+        Assert.Equal(40 + 3 * 10, WizardryRules.TempleRaiseChancePercent(10, fromAshes: true));
+        Assert.True(WizardryRules.TempleRaiseSucceeds(80, 80));
+        Assert.False(WizardryRules.TempleRaiseSucceeds(80, 81));
+    }
+
+    [Fact]
+    public void Wizardry_boltac_pays_one_gold_for_unidentified_and_refuses_cursed()
+    {
+        var known = new Item { Name = "Long Sword", IsIdentified = true };
+        var unknown = new Item { Name = "Long Sword +1", IsIdentified = false };
+        Assert.Equal(250, WizardryIdentification.ShopSellPriceSilverPieces(known, 500));
+        Assert.Equal(10, WizardryIdentification.ShopSellPriceSilverPieces(unknown, 5000));
+        Assert.False(WizardryIdentification.ShopBuysItem(new Item { Name = "Evil Sword", IsCursed = true }));
+        Assert.True(WizardryIdentification.ShopBuysItem(known));
+    }
+
+    [Fact]
+    public void Wizardry_temple_aging_is_one_to_52_weeks()
+    {
+        Assert.Equal(1, WizardryRules.TempleAgingWeeks(0));
+        Assert.Equal(52, WizardryRules.TempleAgingWeeks(51));
+    }
+
+    [Fact]
+    public void Wizardry_temple_only_treats_paralysis_and_stoning()
+    {
+        Assert.False(WizardryRules.TempleTreatsExtraAilments(new Character { Ruleset = Ruleset.Wizardry }));
+        Assert.True(WizardryRules.TempleTreatsExtraAilments(new Character { Ruleset = Ruleset.ADND }));
     }
 
     [Fact]
@@ -1424,18 +1498,51 @@ public class WizardryRulesTests
 
     [Theory]
     [InlineData(WizardryClass.Fighter, 1, null, 1)]
-    [InlineData(WizardryClass.Fighter, 4, null, 2)]
-    [InlineData(WizardryClass.Ninja, 12, null, 3)]
-    [InlineData(WizardryClass.Samurai, 7, null, 1)]
-    [InlineData(WizardryClass.Lord, 8, null, 2)]
-    [InlineData(WizardryClass.Samurai, 28, null, 7)]
-    [InlineData(WizardryClass.Fighter, 31, null, 8)]
+    [InlineData(WizardryClass.Fighter, 5, null, 2)]
+    [InlineData(WizardryClass.Ninja, 1, null, 2)]
+    [InlineData(WizardryClass.Ninja, 12, null, 4)]
+    [InlineData(WizardryClass.Samurai, 7, null, 2)]
+    [InlineData(WizardryClass.Lord, 10, null, 3)]
+    [InlineData(WizardryClass.Samurai, 60, null, 10)]
+    [InlineData(WizardryClass.Fighter, 31, null, 7)]
     [InlineData(WizardryClass.Mage, 20, null, 1)]
     [InlineData(WizardryClass.Mage, 3, "Dagger of Speed", 7)]
-    [InlineData(WizardryClass.Fighter, 20, "Long Sword +1", 6)]
+    [InlineData(WizardryClass.Fighter, 20, "Long Sword +1", 5)]
     [InlineData(WizardryClass.Fighter, 4, "Blade Cusinart", 4)]
     public void Attacks_are_class_progression_with_weapon_swing_minimum(WizardryClass cls, int level, string weapon, int expected)
     {
         Assert.Equal(expected, WizardryAttacks.AttacksPerRound(cls, level, weapon));
+    }
+
+    [Theory]
+    [InlineData(WizardryClass.Fighter, 1, 10, 2)]
+    [InlineData(WizardryClass.Priest, 6, 10, 4)]
+    [InlineData(WizardryClass.Mage, 10, 10, 2)]
+    [InlineData(WizardryClass.Thief, 4, 10, 0)]
+    [InlineData(WizardryClass.Fighter, 1, 18, 5)]
+    [InlineData(WizardryClass.Mage, 1, 3, -3)]
+    public void Hit_modifier_depends_on_class_level_and_strength(WizardryClass cls, int level, int strength, int expected)
+    {
+        Assert.Equal(expected, WizardryRules.HitModifier(cls, level, strength));
+    }
+
+    [Fact]
+    public void Unarmed_damage_and_strength_damage_follow_the_original()
+    {
+        Assert.Equal("2d2", WizardryRules.UnarmedDamage(WizardryClass.Fighter));
+        Assert.Equal("2d8", WizardryRules.UnarmedDamage(WizardryClass.Ninja));
+        Assert.Equal(3, WizardryRules.StrengthDamageBonus(18));
+        Assert.Equal(0, WizardryRules.StrengthDamageBonus(4));
+    }
+
+    [Fact]
+    public void Unarmed_ninja_armor_class_drops_by_level_and_returns_when_armed()
+    {
+        var ninja = new Character { Ruleset = Ruleset.Wizardry, WizardryClass = WizardryClass.Ninja, Level = 4, ArmorClass = 10 };
+        ninja.RefreshWizardryNinjaArmorClass();
+        Assert.Equal(6, ninja.ArmorClass);
+        ninja.Equipment[EquipmentSlot.MainHand] = new Adnd.Core.Items.Item { Name = "Dagger", Type = Adnd.Core.Items.ItemType.Weapon };
+        ninja.RefreshWizardryNinjaArmorClass();
+        Assert.Equal(10, ninja.ArmorClass);
     }
 }

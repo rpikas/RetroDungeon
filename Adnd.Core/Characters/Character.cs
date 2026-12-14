@@ -506,6 +506,17 @@ public class Character
         return result;
     }
 
+    /// <summary>Armour class points currently granted to an unarmed Wizardry Ninja.</summary>
+    public int WizardryNinjaArmorClassApplied { get; set; }
+
+    /// <summary>Keeps the unarmed Ninja armour class bonus in step with equipment and level.</summary>
+    public void RefreshWizardryNinjaArmorClass()
+    {
+        var wanted = Adnd.Core.Wizardry.WizardryRules.UnarmedNinjaArmorClassBonus(this);
+        ArmorClass += WizardryNinjaArmorClassApplied - wanted;
+        WizardryNinjaArmorClassApplied = wanted;
+    }
+
     public void RefreshRingWizardryEffects(Random? rng = null)
     {
         var muState = Spellcasting.FirstOrDefault(s => s.SpellClass == SpellClass.MagicUser);
@@ -2003,6 +2014,8 @@ public class Character
         var equipmentAcBonus = GetStaticEquipmentArmorClassBonusExcludingRingOfProtection();
 
         ArmorClass = baseAc + dexAcModifier - equipmentAcBonus - TemporaryArmorClassBonusUntilDungeonExit;
+        WizardryNinjaArmorClassApplied = 0;
+        RefreshWizardryNinjaArmorClass();
 
         // Ring of Protection AC is profile-driven and handled dynamically.
         RingProtectionArmorClassBonusApplied = 0;

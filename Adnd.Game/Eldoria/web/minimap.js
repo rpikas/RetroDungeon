@@ -1,6 +1,7 @@
 // Overland minimap: north-up terrain colours around the party, with the city of Mythgar and an arrow for the camera heading.
 // A second, larger overview (the world map) can be toggled with M.
-import { CITY, PLACES, ROADS, STATIONS, DUNGEON_ENTRANCE } from './citylayout.js';
+import { CITY, PLACES, ROADS, STATIONS, DUNGEON_ENTRANCE, HALAS, halasDist } from './citylayout.js';
+import { mountainRise, everfrostSnow } from './landmarks.js';
 
 const SIZE = 320;          // on-screen pixels
 const CELL = 4;            // world units per map cell
@@ -15,7 +16,15 @@ const COLORS = {
   Water: '#2a6f9e', Marsh: '#6e8f7a', Mountains: '#8a8478', Hills: '#8f8a5a', Forest: '#2f5a2a',
   Desert: '#d2bd7a', Scrub: '#8c8a4a', Rough: '#6f7f45', Plain: '#4f7f35'
 };
-const colorAt = (world, x, z) => (world.heightAt(x, z) > 62 ? '#f2f4f7' : (COLORS[world.terrainAt(x, z)] ?? '#4f7f35'));
+const colorAt = (world, x, z) => {
+  const hd = halasDist(x, z);
+  if (hd < 0) return '#f2f6fc';
+  if (hd < 14) return '#9ec8e6';
+  if (world.surfaceAt(x, z) > 1) return '#2a6f9e';
+  if (everfrostSnow(x, z) > 0.5) return '#f2f6fc';
+  if (mountainRise(x, z) > 20) return mountainRise(x, z) > 80 ? '#f2f4f7' : '#8d8d92';
+  return world.heightAt(x, z) > 62 ? '#f2f4f7' : (COLORS[world.terrainAt(x, z)] ?? '#4f7f35');
+};
 
 const MAX_ZOOM = 4;
 const clampZoom = z => Math.min(MAX_ZOOM, Math.max(1, z));
@@ -54,6 +63,9 @@ function drawCity(g, sx, sz, k, labelSize, dots) {
   g.textAlign = 'center';
   g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText('Mythgar', cx, cz - w - 4);
   g.fillStyle = '#ffe9a8'; g.fillText('Mythgar', cx, cz - w - 4);
+  const hx = sx + HALAS.labelAt[0] * k, hz = sz + HALAS.labelAt[1] * k;
+  g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText(HALAS.name, hx, hz);
+  g.fillStyle = '#d8ecff'; g.fillText(HALAS.name, hx, hz);
 }
 
 // Dragonfly stations: an orange diamond with the station name.

@@ -353,7 +353,12 @@ public sealed partial class CombatResolver
                 thac0Modifier += GetHammerOfThunderboltsToHitBonus(member, rangedWeapon);
             }
 
-            var strengthToHitBonus = useRanged ? 0 : member.Thac0StrengthModifier;
+            // Wizardry: chance is 10 + AC + hit modifier (needed 11 - AC - modifier on 1d20); the modifier includes Strength.
+            var wizardryClass = member.Ruleset == Adnd.Core.Config.Ruleset.Wizardry ? member.WizardryClass : null;
+            var attackThac0 = wizardryClass != null ? 11 : member.Thac0;
+            var strengthToHitBonus = wizardryClass is { } hitClass
+                ? Adnd.Core.Wizardry.WizardryRules.HitModifier(hitClass, member.Level, member.Abilities.Strength)
+                : useRanged ? 0 : member.Thac0StrengthModifier;
             thac0Modifier += strengthToHitBonus;
 
             var nauseaPenaltyApplied = 0;
@@ -380,9 +385,9 @@ public sealed partial class CombatResolver
             var nonProficiencyPenalty = WeaponProficiencyRules.GetNonProficiencyPenalty(member, mainHand, useRanged);
             if (nonProficiencyPenalty > 0)
             {
-                var neededBeforeNonProficiencyPenalty = (member.Thac0 - thac0Modifier) - target.ArmorClass;
+                var neededBeforeNonProficiencyPenalty = (attackThac0 - thac0Modifier) - target.ArmorClass;
                 thac0Modifier -= nonProficiencyPenalty;
-                var neededAfterNonProficiencyPenalty = (member.Thac0 - thac0Modifier) - target.ArmorClass;
+                var neededAfterNonProficiencyPenalty = (attackThac0 - thac0Modifier) - target.ArmorClass;
                 var profWeaponType = WeaponProficiencyRules.ResolveWeaponProficiencyKey(mainHand, useRanged, member.IsMonk());
                 var profWeaponName = mainHand?.Name ?? (member.IsMonk() ? "Fist or Open Hand" : "Unarmed");
                 RuleApplicationInfo.PublishLinked(
@@ -473,8 +478,8 @@ public sealed partial class CombatResolver
                 }
             }
 
-            int needed = (member.Thac0 - thac0Modifier) - targetArmorClass;
-            var neededFromThac0AndAcOnly = member.Thac0 - targetArmorClass;
+            int needed = (attackThac0 - thac0Modifier) - targetArmorClass;
+            var neededFromThac0AndAcOnly = attackThac0 - targetArmorClass;
             if (member.Ruleset == Adnd.Core.Config.Ruleset.Wizardry)
             {
                 // The original adds 3 x group - 6 (front group easier, rear groups harder) and keeps the chance between 5% and 95%.
@@ -523,7 +528,7 @@ public sealed partial class CombatResolver
                     $"{(nonProficiencyPenalty >= 0 ? "+" : string.Empty)}{nonProficiencyPenalty}(non-prof)" +
                     $"{(nauseaPenaltyApplied > 0 ? $"+{nauseaPenaltyApplied}(nausea)" : string.Empty)}={needed}";
 
-                var toHitMessage = $"TO-HIT: {member.Name} THAC0 {member.Thac0},{weaponAdjText}{nonProfText}{nauseaPenaltyText} {target.DisplayName} AC {targetArmorClass}, needs {needed}{neededBreakdownText} on 1d20, rolled {roll}.";
+                var toHitMessage = $"TO-HIT: {member.Name} {(wizardryClass != null ? "base" : "THAC0")} {attackThac0},{weaponAdjText}{nonProfText}{nauseaPenaltyText} {target.DisplayName} AC {targetArmorClass}, needs {needed}{neededBreakdownText} on 1d20, rolled {roll}.";
                 events.Add(new CombatEvent(toHitMessage));
                 RuleApplicationInfo.Publish(toHitMessage);
 
@@ -532,7 +537,7 @@ public sealed partial class CombatResolver
                     RuleApplicationInfo.PublishLinked(
                         "DMG",
                         "74ToHitTables",
-                        $"{member.Name} THAC0 {member.Thac0} from class:{member.Class.ToDisplayString()}/level:{member.GetClassLevel(member.Class)}");
+                        $"{member.Name} THAC0 {attackThac0} from class:{member.Class.ToDisplayString()}/level:{member.GetClassLevel(member.Class)}");
 
                     RuleApplicationInfo.PublishLinked(
                         "MM",
@@ -672,9 +677,13 @@ public sealed partial class CombatResolver
                 break;
 
             var damageExpression = ResolveWeaponDamageExpression(member, mainHand, target);
-            var strengthDamageBonus = mainHand != null && mainHand.Type == ItemType.Weapon
-                ? AbilitiesTables.StrengthDamageModifier(member.Abilities.Strength, member.ExceptionalStrengthPercentile)
-                : 0;
+            if (wizardryClass is { } damageClass && !useRanged && mainHand == null)
+                damageExpression = Adnd.Core.Wizardry.WizardryRules.UnarmedDamage(damageClass);
+            var strengthDamageBonus = wizardryClass != null
+                ? (useRanged ? 0 : Adnd.Core.Wizardry.WizardryRules.StrengthDamageBonus(member.Abilities.Strength))
+                : mainHand != null && mainHand.Type == ItemType.Weapon
+                    ? AbilitiesTables.StrengthDamageModifier(member.Abilities.Strength, member.ExceptionalStrengthPercentile)
+                    : 0;
 
             int damage = RollDamage(damageExpression) + strengthDamageBonus;
             if (IsSwordPlusFiveHolyAvenger(mainHand) && !member.IsPaladin())

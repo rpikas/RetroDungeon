@@ -1556,25 +1556,81 @@ public sealed class CombatCoordinator
             .Select((w, i) => $"{(char)('A' + i)}) {w}")
             .ToList();
 
-        var body = new Label
+        var header = new Label
         {
             Left = 16,
             Top = 48,
             Width = framePanel.ClientSize.Width - 32,
-            Height = framePanel.ClientSize.Height - 72,
+            Height = 44,
             Text = $"{character.Name} ({primaryClass.ToDisplayString()}) reached a new level.{Environment.NewLine}"
-                 + $"Select weapon proficiency {pickNumber} of {totalPicks}:{Environment.NewLine}{Environment.NewLine}"
-                 + string.Join(Environment.NewLine, lines)
-                 + Environment.NewLine + Environment.NewLine
-                 + "B)ack",
+                 + $"Select weapon proficiency {pickNumber} of {totalPicks} (click an option or press its letter):",
             TextAlign = ContentAlignment.TopLeft,
             BackColor = Color.Black,
             ForeColor = GameRulesProvider.Current.DefaultColor,
             Font = new Font("Consolas", 11f, FontStyle.Bold)
         };
 
+        var optionsPanel = new Panel
+        {
+            Left = 16,
+            Top = 96,
+            Width = framePanel.ClientSize.Width - 32,
+            Height = framePanel.ClientSize.Height - 120,
+            AutoScroll = true,
+            BackColor = Color.Black
+        };
+
         string chosen = string.Empty;
-        form.KeyDown += (_, e) =>
+        void Choose(string value)
+        {
+            chosen = value;
+            form.DialogResult = DialogResult.OK;
+            form.Close();
+        }
+
+        var optionLabels = lines.Select((line, i) =>
+        {
+            var lbl = new Label
+            {
+                Left = 0,
+                Top = i * 24,
+                Width = optionsPanel.ClientSize.Width - 24,
+                Height = 22,
+                Text = line,
+                TextAlign = ContentAlignment.MiddleLeft,
+                BackColor = Color.Black,
+                ForeColor = GameRulesProvider.Current.DefaultColor,
+                Font = new Font("Consolas", 11f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            var value = options[i];
+            lbl.MouseEnter += (_, _) => { lbl.BackColor = GameRulesProvider.Current.DefaultColor; lbl.ForeColor = Color.Black; };
+            lbl.MouseLeave += (_, _) => { lbl.BackColor = Color.Black; lbl.ForeColor = GameRulesProvider.Current.DefaultColor; };
+            lbl.Click += (_, _) => Choose(value);
+            return lbl;
+        }).ToList();
+
+        var backLabel = new Label
+        {
+            Left = 0,
+            Top = lines.Count * 24 + 12,
+            Width = 120,
+            Height = 22,
+            Text = "B)ack",
+            BackColor = Color.Black,
+            ForeColor = GameRulesProvider.Current.DefaultColor,
+            Font = new Font("Consolas", 11f, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        backLabel.Click += (_, _) =>
+        {
+            form.DialogResult = DialogResult.Cancel;
+            form.Close();
+        };
+        optionsPanel.Controls.AddRange(optionLabels.ToArray());
+        optionsPanel.Controls.Add(backLabel);
+
+                form.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.B)
             {
@@ -1589,15 +1645,14 @@ public sealed class CombatCoordinator
                 var idx = keyValue - (int)Keys.A;
                 if (idx >= 0 && idx < lines.Count)
                 {
-                    chosen = options[idx];
-                    form.DialogResult = DialogResult.OK;
-                    form.Close();
+                    Choose(options[idx]);
                 }
             }
         };
 
         framePanel.Controls.Add(titleLabel);
-        framePanel.Controls.Add(body);
+        framePanel.Controls.Add(header);
+        framePanel.Controls.Add(optionsPanel);
         form.Controls.Add(framePanel);
 
         var result = form.ShowDialog(owner);

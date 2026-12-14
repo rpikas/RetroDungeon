@@ -161,6 +161,7 @@ public sealed class LevelUpService
         }
 
         character.Level = Math.Max(1, entry.Level);
+        character.RefreshWizardryNinjaArmorClass();
 
         ApplyBasicWarriorAttackProgression(character, entry.Level);
     }

@@ -32,13 +32,16 @@ public static class Temple
 
     public static bool HealsHitPoints(Character c) => WizardryRules.TempleHealsHitPoints(c);
 
+    /// <summary>The Wizardry temple only cures Paralyzed and Stoned; poison and disease are not treated.</summary>
+    private static bool TreatsExtraAilments(Character c) => WizardryRules.TempleTreatsExtraAilments(c);
+
     public static bool NeedsHealing(Character c) =>
         (HealsHitPoints(c) && c.CurrentHitPoints < c.MaxHitPoints)
-        || c.HasStatus(CharacterStatus.Poisoned)
+        || (TreatsExtraAilments(c) && c.HasStatus(CharacterStatus.Poisoned))
         || c.HasStatus(CharacterStatus.Paralyzed)
         || c.HasStatus(CharacterStatus.Petrified)
-        || c.HasStatus(CharacterStatus.Diseased)
-        || c.HasStatus(CharacterStatus.Feeblemind);
+        || (TreatsExtraAilments(c) && c.HasStatus(CharacterStatus.Diseased))
+        || (TreatsExtraAilments(c) && c.HasStatus(CharacterStatus.Feeblemind));
 
     public static int CostToHeal(Character c)
     {
@@ -47,7 +50,7 @@ public static class Temple
         if (HealsHitPoints(c) && c.CurrentHitPoints < c.MaxHitPoints)
             cost += (c.MaxHitPoints - c.CurrentHitPoints) * HealCostPerHp;
 
-        if (c.HasStatus(CharacterStatus.Poisoned))
+        if (TreatsExtraAilments(c) && c.HasStatus(CharacterStatus.Poisoned))
             cost += CurePoisonCost;
 
         if (c.HasStatus(CharacterStatus.Paralyzed))
@@ -56,10 +59,10 @@ public static class Temple
         if (c.HasStatus(CharacterStatus.Petrified))
             cost += c.Ruleset == Ruleset.Wizardry ? WizardryRules.TempleCost(CharacterStatus.Petrified, c.Level) : RestorePetrificationCost;
 
-        if (c.HasStatus(CharacterStatus.Diseased))
+        if (TreatsExtraAilments(c) && c.HasStatus(CharacterStatus.Diseased))
             cost += CureDiseaseCost;
 
-        if (c.HasStatus(CharacterStatus.Feeblemind))
+        if (TreatsExtraAilments(c) && c.HasStatus(CharacterStatus.Feeblemind))
             cost += CureFeeblemindCost;
 
         return cost;
@@ -173,13 +176,29 @@ public static class Temple
         return true;
     }
 
+    private static void ApplyWizardryTempleAging(Character target)
+    {
+        var roll = Random.Shared.Next(0, 52);
+        var weeks = WizardryRules.TempleAgingWeeks(roll);
+        Adnd.Core.Diagnostics.RuleApplicationInfo.Publish("Temple", "Aging",
+            $"Temple treatment ages {target.Name}",
+            "RANDOM MOD 52 + 1 weeks.", "0", "51", roll.ToString(), $"Ages {weeks} weeks.");
+        target.AdvanceAgeByDays(weeks * WizardryRules.DaysPerWeek);
+    }
+
     private static void ApplyHealing(Character target)
     {
+        if (target.Ruleset == Ruleset.Wizardry)
+            ApplyWizardryTempleAging(target);
+
         if (HealsHitPoints(target))
             target.CurrentHitPoints = target.MaxHitPoints;
-        target.RemoveStatus(CharacterStatus.Poisoned);
         target.ClearParalysis();
         target.RemoveStatus(CharacterStatus.Petrified);
+        if (!TreatsExtraAilments(target))
+            return;
+
+        target.RemoveStatus(CharacterStatus.Poisoned);
         target.CureDiseaseAndRestoreConstitution();
         target.RemoveStatus(CharacterStatus.Feeblemind);
     }
@@ -216,6 +235,14 @@ public static class Temple
 
         var fromAshes = target.HasStatus(CharacterStatus.Ashes);
         payer.GoldPieces -= cost;
+
+        if (target.Ruleset == Ruleset.Wizardry)
+        {
+            ResolveWizardryRaise(target, fromAshes, cost, events);
+            events.Add($"{payer.Name} paid {cost} gp.");
+            Save(target, payer, repo);
+            return events;
+        }
 
         // Constitution 0 means there is nothing left to shock. Lost immediately, and the fee still paid.
         if (target.Abilities.Constitution <= 0)
@@ -323,7 +350,13 @@ public static class Temple
 
         var fromAshes = target.HasStatus(CharacterStatus.Ashes);
 
-        if (target.Abilities.Constitution <= 0)
+        if (target.Ruleset == Ruleset.Wizardry)
+        {
+            ResolveWizardryRaise(target, fromAshes, cost, events);
+            Save(target, contributors, repo);
+            return events;
+        }
+
         {
             target.RemoveStatus(CharacterStatus.Dead);
             target.RemoveStatus(CharacterStatus.Ashes);
@@ -375,6 +408,49 @@ public static class Temple
 
         Save(target, contributors, repo);
         return events;
+    }
+
+    /// <summary>
+    /// Original Temple of Radiant Cant: Dead returns with 1 HP on RANDOM MOD 100 &lt;= 50 + 3 x Vitality, otherwise
+    /// turns to Ashes; Ashes return with full HP on a roll &lt;= 40 + 3 x Vitality, otherwise Lost. No attribute
+    /// loss. Chance and roll go to the rule log only.
+    /// </summary>
+    private static void ResolveWizardryRaise(Character target, bool fromAshes, int cost, List<string> events)
+    {
+        var what = fromAshes ? "Resurrection" : "Raise Dead";
+        var chance = WizardryRules.TempleRaiseChancePercent(target.Abilities.Constitution, fromAshes);
+        var roll = Random.Shared.Next(0, 100);
+        var success = WizardryRules.TempleRaiseSucceeds(chance, roll);
+
+        Adnd.Core.Diagnostics.RuleApplicationInfo.Publish("Temple", what,
+            $"{what} for {target.Name} ({cost} gp): Vitality {target.Abilities.Constitution}",
+            $"Succeeds on {chance} or less on 0-99.", "0", "99", roll.ToString(),
+            success ? (fromAshes ? "Raised with full HP." : "Raised with 1 HP.")
+                    : fromAshes ? "Failed: Lost forever." : "Failed: turned to ashes.");
+
+        target.RemoveStatus(CharacterStatus.Dead);
+        target.RemoveStatus(CharacterStatus.Ashes);
+        if (success)
+        {
+            target.RemoveStatus(CharacterStatus.Lost);
+            target.CurrentHitPoints = fromAshes ? target.MaxHitPoints : 1;
+            target.ClearMummyRotDeathCurse();
+            events.Add($"{target.Name} has been raised.");
+        }
+        else if (fromAshes)
+        {
+            target.AddStatus(CharacterStatus.Lost);
+            target.CurrentHitPoints = 0;
+            events.Add($"Revival failed. {target.Name} is now Lost and can never be revived again.");
+        }
+        else
+        {
+            target.AddStatus(CharacterStatus.Ashes);
+            target.CurrentHitPoints = 0;
+            events.Add($"Raise Dead failed. {target.Name} is now ashes.");
+        }
+
+        ApplyWizardryTempleAging(target);
     }
 
     /// <summary>Saves both, and only once when one character is both target and payer.</summary>

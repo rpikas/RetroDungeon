@@ -1,5 +1,6 @@
 // Procedural Eldoria: seeded fBm terrain, rivers/lakes at a water level, biomes by height and moisture.
-import { CITY, STATIONS } from './citylayout.js';
+import { CITY, STATIONS, HALAS, halasDist } from './citylayout.js';
+import { applyLandmarks, surfaceAt, walkHeight, isBlocked, everfrostSnow, LAKE, CANAL_SEG, WATER_Y, mountainRise, LAKE_COLOR_AT, inPortalCut, inExitClearing } from './landmarks.js';
 function mulberry(seed) {
   let a = seed >>> 0;
   return () => {
@@ -93,7 +94,16 @@ export function createWorld(THREE, scene, seed, renderer = null) {
       const t = 1 - u * u * (3 - 2 * u);
       h += (CITY.height - h) * t;
     }
-    return h;
+    // Halas: snow-covered land at the city's level, frozen water a little lower, blending into the wilderness.
+    const hd = halasDist(x, z);
+    if (hd < 70) {
+      const ice = Math.min(1, Math.max(0, hd / 5));
+      const fade = Math.min(1, Math.max(0, (hd - 10) / 20));
+      const target = HALAS.snowH - HALAS.iceDrop * ice * ice * (3 - 2 * ice) * (1 - fade * fade * (3 - 2 * fade));
+      const u = Math.min(1, Math.max(0, (hd - 30) / 40));
+      h += (target - h) * (1 - u * u * (3 - 2 * u));
+    }
+    return applyLandmarks(h, x, z);
   }
 
   // Each dragonfly station sits on a level, dry pad that blends back into the wilderness.
@@ -306,6 +316,13 @@ export function createWorld(THREE, scene, seed, renderer = null) {
     new THREE.MeshStandardMaterial({ color: 0x2a6f9e, transparent: true, opacity: 0.82, roughness: 0.15, metalness: 0.2 }));
   water.position.y = WATER_LEVEL;
   scene.add(water);
+  // The lake, its canal and the flooded start of the tunnel lie above the sea, so they get their own surface.
+  const lakeWater = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(LAKE.rx * 1.02, 1, LAKE.rz * 1.02), water.material);
+  lakeWater.position.set(LAKE.x, WATER_Y, LAKE.z);
+  scene.add(lakeWater);
+  const canalWater = new THREE.Mesh(new THREE.PlaneGeometry(CANAL_SEG.x1 - CANAL_SEG.x0, CANAL_SEG.r * 2).rotateX(-Math.PI / 2), water.material);
+  canalWater.position.set((CANAL_SEG.x0 + CANAL_SEG.x1) / 2, WATER_Y, LAKE.z);
+  scene.add(canalWater);
 
   const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: false });
   const treeGeometry = new THREE.ConeGeometry(1.6, 6, 7).translate(0, 4.5, 0);
@@ -525,8 +542,24 @@ float wxPuddle = 0.0;`)
       const cd = Math.hypot(x - CITY.x, z - CITY.z);
       if (Math.max(Math.abs(x - CITY.x), Math.abs(z - CITY.z)) < CITY.wall) c.set(0x8a7f66);
       else if (cd < CITY.flatInner) c.lerp(new THREE.Color(0x6a8a3a), 0.85);
+      const hd = halasDist(x, z);
+      if (hd < 60) {
+        const sheen = 0.97 + 0.03 * Math.sin(x * 0.9) * Math.sin(z * 0.8);
+        if (hd < 0) c.set(0xf2f6fc).multiplyScalar(sheen);
+        else c.lerp(new THREE.Color(0x7fb0dc), 1 - Math.min(1, Math.max(0, (hd - 12) / 28))).lerp(new THREE.Color(0xf2f6fc), Math.max(0, 1 - hd / 3));
+      }
+      if (LAKE_COLOR_AT(x, z) && h < WATER_Y + 0.8) c.lerp(new THREE.Color(0xb9a97a), 0.9);
+      const es = everfrostSnow(x, z);
+      if (es > 0) c.lerp(new THREE.Color(0xf2f6fc), es);
       colors.set([c.r, c.g, c.b], i * 3);
     }
+    const keep = [];
+    const idx = geo.index.array;
+    for (let i = 0; i < idx.length; i += 3) {
+      const cxm = (pos.getX(idx[i]) + pos.getX(idx[i + 1]) + pos.getX(idx[i + 2])) / 3 + ox, czm = (pos.getZ(idx[i]) + pos.getZ(idx[i + 1]) + pos.getZ(idx[i + 2])) / 3 + oz;
+      if (!inPortalCut(cxm, czm)) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    if (keep.length !== idx.length) geo.setIndex(keep);
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, terrainMaterial);
@@ -545,6 +578,7 @@ float wxPuddle = 0.0;`)
       const m = moistureAt(x, z);
       if (h < WATER_LEVEL + 1.5 || h > 45) continue;
       if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 10) continue;
+      if (halasDist(x, z) < 60 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z)) continue;
       if (STATIONS.some(s => Math.hypot(x - s.x, z - s.z) < 30)) continue;
       if (Math.hypot(x - clearing.x, z - clearing.z) < clearing.r) continue;
       if (rnd() > (m > 0.58 ? 0.9 : m > 0.42 ? 0.2 : 0.05)) continue;
@@ -629,5 +663,5 @@ float wxPuddle = 0.0;`)
     scene.remove(group, sun, sun.target, hemi, sunDisc, moonDisc, stars, saturn, redPlanet, galaxy, moonLight, moonLight.target, water, cloudGroup, rain, snowfall, boltLight, boltLight.target, boltLine);
   }
 
-  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, setMoonPhase, setWeather, set onLightning(fn) { onLightning = fn; }, dispose, waterLevel: WATER_LEVEL, seed };
+  return { group, heightAt, biomeAt, terrainAt, moistureAt, update, setClearing, setIndoors, setTimeOfDay, setMoonPhase, setWeather, set onLightning(fn) { onLightning = fn; }, dispose, waterLevel: WATER_LEVEL, surfaceAt: (x, z) => surfaceAt(x, z, WATER_LEVEL), walkHeight: (x, z) => walkHeight(x, z, heightAt), isBlocked, seed };
 }

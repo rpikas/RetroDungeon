@@ -1237,7 +1237,7 @@ public sealed class CampCharacterInspectForm : Form
         if (SlotFor(item) is { } special)
             return special == slot;
 
-        if (item.Slot is EquipmentSlot.Ring1 or EquipmentSlot.Ring2)
+        if (EquipmentManager.IsRing(item) || item.Slot is EquipmentSlot.Ring1 or EquipmentSlot.Ring2)
             return slot is EquipmentSlot.Ring1 or EquipmentSlot.Ring2;
 
         return item.Slot == slot;

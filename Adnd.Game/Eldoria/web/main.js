@@ -9,6 +9,8 @@ import { createCreature } from './creatures.js';
 import { createCombatFx } from './combatfx.js';
 import { createMinimap } from './minimap.js';
 import { createCity } from './city.js';
+import { createHalas } from './halas.js';
+import { createMountain } from './mountain.js';
 import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
 import { createDungeon, createEntrance } from './dungeon.js';
 import { createDungeonMap } from './dungeonmap.js';
@@ -713,6 +715,8 @@ function start(info) {
   world.onLightning = () => { if (Date.now() - lastThunderLog > 60000) { lastThunderLog = Date.now(); addLog('Lightning flashes across the sky.'); } };
   showClock();
   city = createCity(THREE, scene, world);
+  createHalas(THREE, scene, world, city);
+  createMountain(THREE, scene);
   npcs = createNpcs(THREE, scene, city);
   stations = createStations(THREE, scene, world);
   stables = createStables(THREE, scene, world);
@@ -1722,7 +1726,7 @@ function frame() {
       target.x + Math.sin(view.yaw) * horizontal,
       target.y + 1.6 + Math.sin(orbitPitch) * view.distance,
       target.z + Math.cos(view.yaw) * horizontal);
-    const minHeight = world.heightAt(camera.position.x, camera.position.z) + 0.8;
+    const minHeight = world.walkHeight(camera.position.x, camera.position.z) + 0.8;
     if (camera.position.y < minHeight) camera.position.y = minHeight;
     if (view.pitch < 0.08) {
       // Looking up: stay behind the party and tilt the view towards the sky.

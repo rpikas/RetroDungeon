@@ -1,5 +1,6 @@
 // Harmless decoration: squirrels, rabbits, hedgehogs, frogs, small birds and big birds around the party.
 // They cannot be interacted with and have no effect on the game; they only make the countryside feel alive.
+import { inLakeArea, mountainRise } from './landmarks.js';
 import { CITY } from './citylayout.js';
 
 export function createWildlife(THREE, scene, world) {
@@ -112,7 +113,7 @@ export function createWildlife(THREE, scene, world) {
   const critters = [];
   const player = new THREE.Vector3();
   const rand = (a, b) => a + Math.random() * (b - a);
-  const insideCity = (x, z) => Math.abs(x - CITY.x) < CITY.wall + 4 && Math.abs(z - CITY.z) < CITY.wall + 4;
+  const insideCity = (x, z) => (Math.abs(x - CITY.x) < CITY.wall + 4 && Math.abs(z - CITY.z) < CITY.wall + 4) || inLakeArea(x, z) || mountainRise(x, z) > 2;
   const ground = (x, z) => world.heightAt(x, z);
   const dry = (x, z) => ground(x, z) > world.waterLevel + 0.5 && !insideCity(x, z);
 

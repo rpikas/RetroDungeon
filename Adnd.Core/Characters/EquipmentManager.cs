@@ -161,11 +161,20 @@ public static class EquipmentManager
                || BowOrAmmoName.IsMatch(item.Name ?? "");
     }
 
+    /// <summary>Rings (not Ring Mail) can only be worn on the finger slots.</summary>
+    public static bool IsRing(Item? item) =>
+        item != null && item.Type != ItemType.Armor && item.Type != ItemType.Weapon && item.Type != ItemType.Shield
+        && System.Text.RegularExpressions.Regex.IsMatch(item.Name ?? string.Empty, @"\bring\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        && !(item.Name ?? string.Empty).Contains("Ring Mail", StringComparison.OrdinalIgnoreCase);
+
     public static bool Equip(Character c, Item item)
     {
         EnsureEquipmentSlots(c);
 
         if (item.Slot == null)
+            return false;
+
+        if (IsRing(item) && item.Slot is not (EquipmentSlot.Ring1 or EquipmentSlot.Ring2))
             return false;
 
         if (!IsSlotAvailable(item.Slot.Value))
@@ -223,6 +232,7 @@ public static class EquipmentManager
 
         c.RefreshRingProtectionEffects();
         c.RefreshRingWizardryEffects();
+        c.RefreshWizardryNinjaArmorClass();
 
         RecalculateDamage(c);
         c.RefreshMoveFromArmorAndClass();
@@ -256,6 +266,7 @@ public static class EquipmentManager
 
         c.RefreshRingProtectionEffects();
         c.RefreshRingWizardryEffects();
+        c.RefreshWizardryNinjaArmorClass();
 
         RecalculateDamage(c);
         c.RefreshMoveFromArmorAndClass();

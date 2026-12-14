@@ -93,6 +93,60 @@ export function createCombatFx(THREE, scene, lookup) {
 
   const flameMat = (hex) => new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
 
+  // Soft flame tongue: bright yellow-white core, orange body and red wavering edges, drawn once and shared.
+  let flameTex = null;
+  function flameTextures() {
+    if (flameTex) return flameTex;
+    flameTex = [];
+    for (let v = 0; v < 4; v++) {
+      const cv = document.createElement('canvas');
+      cv.width = 128; cv.height = 256;
+      const g = cv.getContext('2d');
+      const rnd = (a) => (Math.sin(a * 12.9898 + v * 78.233) * 43758.5453) % 1;
+      const shape = (scale, lean) => {
+        g.beginPath();
+        g.moveTo(64, 252);
+        for (let y = 252; y >= 8; y -= 6) {
+          const t = (252 - y) / 244;
+          const half = 56 * scale * Math.sin(Math.PI * Math.pow(t, 0.55)) * (1 - 0.25 * t) + rnd(y) * 3;
+          g.lineTo(64 + lean * t * t - half, y);
+        }
+        for (let y = 8; y <= 252; y += 6) {
+          const t = (252 - y) / 244;
+          const half = 56 * scale * Math.sin(Math.PI * Math.pow(t, 0.55)) * (1 - 0.25 * t) + rnd(y + 1) * 3;
+          g.lineTo(64 + lean * t * t + half, y);
+        }
+        g.closePath();
+      };
+      const lean = (v - 1.5) * 10;
+      for (const [scale, c0, c1] of [[1, 'rgba(210,40,0,0.0)', 'rgba(220,50,0,0.85)'], [0.72, 'rgba(255,110,10,0.2)', 'rgba(255,130,20,0.95)'], [0.42, 'rgba(255,230,120,0.4)', 'rgba(255,250,200,1)']]) {
+        const grad = g.createLinearGradient(0, 8, 0, 252);
+        grad.addColorStop(0, c0);
+        grad.addColorStop(0.55, c1);
+        grad.addColorStop(1, c1);
+        g.fillStyle = grad;
+        g.filter = 'blur(3px)';
+        shape(scale, lean * scale);
+        g.fill();
+      }
+      const t = new THREE.CanvasTexture(cv);
+      flameTex.push(t);
+    }
+    return flameTex;
+  }
+  let emberTex = null, smokeTex = null;
+  function radialTexture(stops) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    stops.forEach(([o, c]) => grad.addColorStop(o, c));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cv);
+  }
+  const emberTexture = () => (emberTex ??= radialTexture([[0, 'rgba(255,240,170,1)'], [0.35, 'rgba(255,150,30,0.8)'], [1, 'rgba(255,60,0,0)']]));
+  const smokeTexture = () => (smokeTex ??= radialTexture([[0, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']]));
   // Spells that keep burning for several rounds live here instead of in the short-lived effects list.
   const lingers = new Map();
   function emit(kind, obj, fn) {
@@ -106,24 +160,33 @@ export function createCombatFx(THREE, scene, lookup) {
       const g = new THREE.Group();
       const side = new THREE.Vector3(-info.toward.z, 0, info.toward.x);
       const w = info.width + 3, d = 1.4;
-      const flames = [];
-      // A thin, tall wall of flame standing across the group, with a glowing scorched strip on the ground.
+      const tongues = [], embers = [], smoke = [];
+      // A glowing scorched strip on the ground under the wall.
       const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, d + 0.8).rotateX(-Math.PI / 2), flameMat(0xff4a08));
-      strip.material.opacity = 0.45;
+      strip.material.opacity = 0.4;
       strip.position.y = 0.05;
       strip.rotation.y = Math.atan2(-side.z, side.x);
       g.add(strip);
-      const count = Math.max(10, Math.round(w / 0.42));
-      for (let i = 0; i < count; i++) {
-        const u = -w / 2 + (i + Math.random() * 0.6) * (w / count), v = (Math.random() - 0.5) * d;
-        const h = 2.8 + Math.random() * 1.8;
-        for (const [hex, s] of [[0xe02800, 1], [0xff7a10, 0.72], [0xffd040, 0.42]]) {
-          const f = new THREE.Mesh(new THREE.ConeGeometry(0.55 * s, h * s, 7, 1, true), flameMat(hex));
-          f.position.copy(side).multiplyScalar(u).addScaledVector(info.toward, v);
-          f.position.y = h * s / 2;
-          f.userData.seed = Math.random() * 10; f.userData.h = h * s;
-          g.add(f); flames.push(f);
+      // Camera-facing flame tongues rise from the ground, lick upward, narrow and fade, each on its own cycle.
+      const columns = Math.max(12, Math.round(w / 0.5));
+      for (let c = 0; c < columns; c++) {
+        const u = -w / 2 + (c + Math.random() * 0.8) * (w / columns), v = (Math.random() - 0.5) * d;
+        const tall = 0.75 + 0.5 * Math.sin(c * 1.7) * Math.sin(c * 0.6 + 1) + Math.random() * 0.3;
+        for (let k = 0; k < 5; k++) {
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTextures()[(c + k) % 4], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+          s.userData = { u, v, tall, phase: Math.random(), speed: 0.7 + Math.random() * 0.5, sway: Math.random() * 6, width: 1.0 + Math.random() * 0.6, k };
+          g.add(s); tongues.push(s);
         }
+      }
+      for (let i = 0; i < Math.round(w * 3); i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emberTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+        s.userData = { u: (Math.random() - 0.5) * w, v: (Math.random() - 0.5) * d, phase: Math.random(), speed: 0.25 + Math.random() * 0.35, drift: (Math.random() - 0.5) * 2, size: 0.12 + Math.random() * 0.16 };
+        g.add(s); embers.push(s);
+      }
+      for (let i = 0; i < Math.round(w * 0.7); i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTexture(), transparent: true, depthWrite: false, color: 0x2a2220 }));
+        s.userData = { u: (Math.random() - 0.5) * w, v: (Math.random() - 0.5) * d, phase: Math.random(), speed: 0.12 + Math.random() * 0.1, size: 2 + Math.random() * 1.6 };
+        g.add(s); smoke.push(s);
       }
       const lights = [];
       for (let i = 0; i < 3; i++) {
@@ -132,21 +195,37 @@ export function createCombatFx(THREE, scene, lookup) {
         g.add(l); lights.push(l);
       }
       g.position.copy(info.center);
+      const place = (s, u, v, y) => { s.position.copy(side).multiplyScalar(u).addScaledVector(info.toward, v); s.position.y = y; };
       emit(linger, g, p => {
         const grow = Math.min(1, p * 4) * (p > 0.85 ? (1 - p) / 0.15 : 1);
-        const now = performance.now();
-        flames.forEach(f => {
-          const s = f.userData.seed;
-          const k = 0.8 + 0.4 * Math.sin(now / 60 + s);
-          const hh = grow * (0.75 + 0.5 * Math.abs(Math.sin(now / 85 + s * 2)));
-          f.scale.set(grow * k, hh, grow * k);
-          f.position.y = f.userData.h * hh / 2;
-          f.rotation.z = Math.sin(now / 140 + s) * 0.12;
+        const now = performance.now() / 1000;
+        tongues.forEach(s => {
+          const q = s.userData, life = (now * q.speed + q.phase) % 1;
+          const rise = Math.pow(life, 0.8) * 3.4 * q.tall;
+          // the tongue is widest and brightest low down, then thins and flickers out as it climbs
+          const flick = 0.85 + 0.15 * Math.sin(now * 17 + q.sway * 3);
+          const wd = q.width * (1 - 0.75 * life) * flick * grow;
+          const ht = (1.5 + 2.4 * q.tall) * (1 - 0.35 * life) * flick * grow;
+          place(s, q.u + Math.sin(now * 3.2 + q.sway + life * 5) * 0.28 * life, q.v, ht * 0.5 + rise * 0.5);
+          s.scale.set(Math.max(0.01, wd), Math.max(0.01, ht), 1);
+          s.material.opacity = Math.min(1, Math.sin(Math.PI * Math.min(1, life * 1.05)) * 1.3) * (q.k === 0 ? 0.7 : 0.45) * grow;
+          s.material.rotation = Math.sin(now * 2 + q.sway) * 0.08;
         });
-        lights.forEach(l => { l.intensity = 12 * grow * (0.85 + 0.15 * Math.sin(now / 50)); });
+        embers.forEach(s => {
+          const q = s.userData, life = (now * q.speed + q.phase) % 1;
+          place(s, q.u + Math.sin(now * 2 + q.drift * 5) * 0.5 + q.drift * life, q.v, 0.3 + life * 6);
+          s.scale.setScalar(q.size * (1 - life * 0.6));
+          s.material.opacity = (1 - life) * grow * 0.9;
+        });
+        smoke.forEach(s => {
+          const q = s.userData, life = (now * q.speed + q.phase) % 1;
+          place(s, q.u + life * 1.5, q.v, 3.6 + life * 4.5);
+          s.scale.setScalar(q.size * (0.6 + life));
+          s.material.opacity = Math.sin(Math.PI * life) * 0.28 * grow;
+        });
+        lights.forEach((l, i) => { l.intensity = 12 * grow * (0.8 + 0.2 * Math.sin(now * 23 + i * 2) * Math.sin(now * 11 + i)); });
       });
     },
-
     blind(info) {
       // Dark wisps spiral in and settle over the target's eyes; the blindfold itself is kept by the linger code.
       const g = new THREE.Group();

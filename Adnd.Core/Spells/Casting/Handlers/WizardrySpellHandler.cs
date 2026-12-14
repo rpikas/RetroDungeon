@@ -246,12 +246,15 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
         if (target.HasStatus(CharacterStatus.Lost))
             return SpellCastResult.Failure($"{spell.Name} cannot restore {target.Name}; the character is lost.");
         if (target.HasStatus(CharacterStatus.Ashes) && !full)
-            return SpellCastResult.Failure($"{spell.Name} cannot restore {target.Name}; only a dead character can be raised.");
+            return SpellCastResult.Failure("\"KADORTO\" NEEDED");
         if (!target.HasStatus(CharacterStatus.Dead) && !target.HasStatus(CharacterStatus.Ashes) && target.CurrentHitPoints > 0)
-            return SpellCastResult.Failure($"{spell.Name} can only target a dead character.");
+            return SpellCastResult.Failure(full ? $"{spell.Name} can only target a dead character." : "NOT DEAD");
 
         var result = new SpellCastResult { Success = true };
         result.Events.Add($"{request.Caster.Name} casts {spell.Name}. {spell.EffectDescription}");
+
+        if (!full)
+            return ResolveDi(target, spell, rng, result);
 
         var constitution = target.Abilities.Constitution;
         var chance = RaiseDeadHandler.SystemShockSurvivalChance(constitution);
@@ -286,6 +289,41 @@ public sealed class WizardrySpellHandler : ISpellEffectHandler
             target.AddStatus(CharacterStatus.Ashes);
             result.Events.Add($"{spell.Name} fails. {target.Name} turns to ashes.");
         }
+        return result;
+    }
+
+    /// <summary>Di (original): succeeds on 1d100 - 1 &lt;= 4 x Vitality; the character gets 1 HP and loses 1 Vitality (a Vitality of 3 is lost instead); failure turns Dead into Ashes.</summary>
+    private static SpellCastResult ResolveDi(Character target, Spell spell, Random rng, SpellCastResult result)
+    {
+        var vitality = target.Abilities.Constitution;
+        var chance = WizardryRules.DiRaiseChancePercent(vitality);
+        var roll = rng.Next(0, 100);
+        result.Events.Add($"Di for {target.Name}: Vitality {vitality} gives {chance}% (roll 0-99 must be {chance} or less). Rolled {roll}.");
+
+        target.RemoveStatus(CharacterStatus.Dead);
+        target.RemoveStatus(CharacterStatus.Ashes);
+        if (roll <= chance)
+        {
+            if (vitality <= 3)
+            {
+                target.CurrentHitPoints = 0;
+                target.AddStatus(CharacterStatus.Lost);
+                result.Events.Add($"EXCELSIOR, but {target.Name} had too little Vitality and is lost forever.");
+                return result;
+            }
+
+            target.CurrentHitPoints = 1;
+            target.Abilities.Constitution = vitality - 1;
+            target.ClearMummyRotDeathCurse();
+            target.ClearPoisonSporesDeathCurse();
+            result.HpChanges[target.Name] = 1;
+            result.Events.Add($"EXCELSIOR! {target.Name} is restored to life with 1 HP and loses 1 Vitality (now {target.Abilities.Constitution}).");
+            return result;
+        }
+
+        target.CurrentHitPoints = 0;
+        target.AddStatus(CharacterStatus.Ashes);
+        result.Events.Add($"OOPPS! {target.Name} turns to ashes.");
         return result;
     }
 

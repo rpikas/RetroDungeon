@@ -1,7 +1,8 @@
 // The walled city of Mythgar, its roads, and the Training Grounds outside the gate. Everything stands on the
 // levelled ground defined in citylayout.js. The party starts on the road outside the south gate.
 import { makeKit, buildWeapon, buildShield } from './gear.js';
-import { CITY, CITY_START, PLACES, ROADS } from './citylayout.js';
+import { CITY, CITY_START, PLACES, ROADS, halasDist } from './citylayout.js';
+import { inLakeArea, mountainRise } from './landmarks.js';
 
 const H = CITY.height;
 
@@ -16,7 +17,7 @@ function mulberry(seed) {
   };
 }
 
-function signTexture(T, text, bg, fg) {
+export function signTexture(T, text, bg, fg) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 128;
   const g = c.getContext('2d');
@@ -587,7 +588,7 @@ export function createCity(T, scene, world) {
     return { x, z };
   }
 
-  const isSafe = (x, z) => Math.hypot(x - CITY.x, z - CITY.z) < CITY.safe;
+  const isSafe = (x, z) => Math.hypot(x - CITY.x, z - CITY.z) < CITY.safe || halasDist(x, z) < 20 || inLakeArea(x, z) || mountainRise(x, z) > 12;
 
-  return { group, resolve, isSafe, places, start: CITY_START, walkway, walkY: WALK_Y, addBlocker: circle, helpers: { box, wood, timber, add } };
+  return { group, resolve, isSafe, places, start: CITY_START, walkway, walkY: WALK_Y, addBlocker: circle, addRect: rect, helpers: { box, wood, timber, add } };
 }

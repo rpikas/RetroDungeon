@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Adnd.Core.Characters;
 using Adnd.Core.Items;
 using Xunit;
@@ -21,6 +21,16 @@ public class CursedItemTests
         c.Inventory.Add(ring);
         Assert.True(EquipmentManager.Equip(c, ring));
         return (c, ring);
+    }
+
+    [Fact]
+    public void Ring_CannotBeEquippedInRangeSlot()
+    {
+        var c = new Character { Name = "Bubba" };
+        var ring = new Item { Name = "Ring of Protection", Type = ItemType.MagicItem, Slot = EquipmentSlot.Range };
+        Assert.False(EquipmentManager.Equip(c, ring));
+        ring.Slot = EquipmentSlot.Ring2;
+        Assert.True(EquipmentManager.Equip(c, ring));
     }
 
     [Fact]

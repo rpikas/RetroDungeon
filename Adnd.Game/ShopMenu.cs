@@ -253,13 +253,16 @@ public class ShopMenu
             return;
         }
 
-        var cursed = shopper.Equipment.Values.Where(i => i != null && i.IsCursed).Select(i => i!).Distinct().ToList();
+        var wizardry = Adnd.Core.Config.GameRulesProvider.Current.Rules == Adnd.Core.Config.Ruleset.Wizardry;
+        var cursed = shopper.Equipment.Values.Where(i => i != null && i.IsCursed).Select(i => i!)
+            .Concat(wizardry ? shopper.Inventory.Where(i => i.IsCursed) : Enumerable.Empty<Item>())
+            .Distinct().ToList();
 
         Console.Clear();
         Console.WriteLine($"=== REMOVE CURSE ===\nShopper: {shopper.Name} - Gold: {shopper.GoldPieces} gp\n");
         if (cursed.Count == 0)
         {
-            Console.WriteLine("No equipped item is cursed.");
+            Console.WriteLine(wizardry ? "** THAT IS NOT A CURSED ITEM **" : "No equipped item is cursed.");
             Console.ReadKey(true);
             return;
         }
@@ -282,6 +285,18 @@ public class ShopMenu
 
         shopper.GoldPieces -= cost;
         EquipmentManager.RemoveCurse(item);
+        if (wizardry)
+        {
+            // The original uncurse takes the cursed item out of the pack altogether.
+            foreach (var kv in shopper.Equipment.Where(e => ReferenceEquals(e.Value, item)).ToList())
+                EquipmentManager.Unequip(shopper, kv.Key);
+            shopper.Inventory.Remove(item);
+            _charRepo.Save(shopper);
+            Console.WriteLine($"\nThe curse is lifted and {item.Name} is taken away (paid {cost} gp).");
+            Console.ReadKey(true);
+            return;
+        }
+
         _charRepo.Save(shopper);
         Console.WriteLine($"\nThe curse on {item.Name} is lifted (paid {cost} gp). It can be unequipped now.");
         Console.ReadKey(true);
@@ -509,8 +524,18 @@ public class ShopMenu
             quantity = Math.Min(quantity, 99);
         }
 
+        var unusableConfirmed = false;
+        if (Shop.NeedsUnusableConfirmation(buyer, it))
+        {
+            Console.Write($"\n{Shop.UnusableConfirmPrompt} ? ");
+            var answer = Console.ReadKey(true).Key;
+            if (answer != ConsoleKey.Y)
+                return Shop.UnusableDeclined;
+            unusableConfirmed = true;
+        }
+
         var before = Shop.FormatMoney(buyer);
-        var result = Shop.Buy(buyer, it, _itemRepo, _charRepo, _partyRepo, party, quantity);
+        var result = Shop.Buy(buyer, it, _itemRepo, _charRepo, _partyRepo, party, quantity, unusableConfirmed);
         return $"Money before: {before}{Environment.NewLine}{result}{Environment.NewLine}Money after: {Shop.FormatMoney(buyer)}";
     }
 
@@ -708,7 +733,7 @@ public class ShopMenu
         {
             var equippedSet = new HashSet<Item>(seller.Equipment.Values.Where(v => v != null)!);
             var toSell = seller.Inventory
-                .Where(i => i != null && !equippedSet.Contains(i))
+                .Where(i => i != null && !equippedSet.Contains(i) && !Shop.RefusesCursedSale(i))
                 .ToList();
 
             if (toSell.Count == 0)
@@ -752,6 +777,13 @@ public class ShopMenu
             Console.WriteLine($"Gold before: {Shop.FormatPurse(seller)}");
             var sellPriceSp = Shop.SellPriceInSilverPieces(it);
             var sellPriceText = Shop.FormatCostFromSilverPieces(sellPriceSp);
+
+            if (Shop.RefusesCursedSale(it))
+            {
+                Console.WriteLine(Shop.CursedSaleRefusal);
+                Console.ReadKey(true);
+                return;
+            }
 
             if (entry.equipped && entry.slot.HasValue)
             {

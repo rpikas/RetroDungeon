@@ -160,7 +160,7 @@ export function buildHelm(T, kit, style) {
   dome.scale.set(1.06, 1.32, 1.12);
   add(g, new T.TorusGeometry(0.126, 0.011, 8, 32), gold(), 0, 0.045).rotation.x = Math.PI / 2;
   add(g, new T.BoxGeometry(0.022, 0.1, 0.012), steel(), 0, -0.04, 0.128);                  // nasal
-  for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.012, 0.09, 0.07), steel(), s * 0.12, -0.07, 0.02); // cheek plates
+  for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.012, 0.09, 0.07), steel(), s * 0.122, -0.002, 0.02); // cheek plates, hanging from the dome rim
   if (style === 'crest') {
     const crest = add(g, new T.CylinderGeometry(0.01, 0.02, 0.2, 10), kit.mat('cloth', 0xb03a2e), 0, 0.15, -0.02);
     crest.rotation.x = -0.3;

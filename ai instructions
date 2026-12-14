@@ -11048,3 +11048,72 @@ Wiz1B.DSK/COMBAT5.TEXT.txt Yell help Reinforcement heard if RANDOM MOD 200 <= 10
 level; max 9 per group; new monster gets full HP.
 Wiz1B.DSK/COMBAT5.TEXT.txt Dispel Chance 50 + 5 x level - 10 x monster level; Lord -40, Bishop
 -20; only affects class 10 (undead) per monster.
+
+go trhough the rest of files and under
+https://github.com/snafaru/Wizardry.Code/tree/main/Wiz1B.DSK and update the
+Wizardry-Code-vs-RetroDungeon file for example this and other files
+https://github.com/snafaru/Wizardry.Code/blob/main/Wiz1B.DSK/SHOPS.TEXT.txt
+
+Update this for wizardry only: Wiz1B.DSK/SHOPS.TEXT.txt Temple fee Donation per character
+level: Paralyzed 100, Stoned 200, Dead 250, Ashes 500 gp.
+
+Update this for wizardry only:
+Wiz1B.DSK/SHOPS.TEXT.txt Raise dead Dead: fails (becomes Ashes) when RANDOM MOD 100 > 50 + 3 x
+Vitality; success sets HP to 1.
+Wiz1B.DSK/SHOPS.TEXT.txt Raise from ashes Ashes: fails (becomes Lost) when RANDOM MOD 100 > 40 + 3
+x Vitality; success sets HP to maximum.
+
+update this for wizardry only: Wiz1B.DSK/SHOPS.TEXT.txt Temple aging Every treatment (cure or
+raise) ages the character by 1 to 52 weeks (RANDOM MOD 52 + 1).
+Wiz1B.DSK/SHOPS.TEXT.txt Temple Constitution loss No attribute loss; only the age increase.
+Wiz1B.DSK/SHOPS.TEXT.txt Temple cures Only Paralyzed, Stoned, Dead and Ashes are treated; Poison
+and HP are not touched.
+
+implement this in wizardry only Wiz1B.DSK/SHOPS.TEXT.txt Boltac stock -1 = unlimited; buying
+decrements the stock ('YOU BOUGHT THE LAST ONE'); selling an item adds one back unless unlimited.
+Wiz1B.DSK/SHOPS.TEXT.txt Boltac carry limit Maximum 8 items: 'YOU CANNOT CARRY ANYTHING MORE'.
+Wiz1B.DSK/SHOPS.TEXT.txt Boltac unusable item Buying an item the class cannot use asks 'UNUSABLE
+ITEM - CONFIRM BUY (Y/N)'; 'WE ALL MAKE MISTAKES' if no.
+Wiz1B.DSK/SHOPS.TEXT.txt Boltac sell price Sale price is half the item price (HALFPRIC = 2); an
+unidentified item is bought for only 1 gp.
+Wiz1B.DSK/SHOPS.TEXT.txt Boltac cursed items Cursed items are never bought: 'WE DO NOT BUY CURSED
+ITEMS'.
+Wiz1B.DSK/SHOPS.TEXT.txt Boltac uncurse Costs half the price; only for cursed items ('THAT IS NOT A
+CURSED ITEM'); the item is REMOVED from the character's pack.
+
+in eldorian, if you can not fix the upper arms and the skirt that look like a hollow culinder, bort
+circled in red then remove the skrits just have normal pants. also remove the plate with a cross on
+it since it is floating in the air. The feet of the charateres are under ground, please fix that.
+
+can you redesign the northen part of the eldorian map (north of the city walls ) so it looks like Halas in Everquest.
+
+have a small lake inbetween halas and the town. It should be possible to swim for the party in the
+water. to the west of the town a huge mountain should be just beside the city walls. An entrance
+from the lake into the mountaion should lead straight throug the mountain to Everfrost peaks.
+
+I added DogWild and DogWildMM files, make sure they are used when encountering Dog, Wild in
+Adnd outdoor and also update the Adnd Monster manual with the outdoor monsters that could be
+encountered.
+
+in eldorian the anmation of fire wall could have more reaslistic fire with flames
+
+When selecting a new proficiency in adnd it should be possible to click on the options.
+Rings, like Ring of protection should not be possible to equip in range slot, only in finger slots
+
+In Eldoraian animation some helmet got levitating pieced on the side. make them connected to the
+helmet also studs on the chest and belts on the chest are levetating, so remove them also.
+
+Go through all files in https://github.com/snafaru/Wizardry.Code/tree/main/Wiz1C.DSK and
+update the excel for code omparance in wizardry
+
+can you implement this for wizardry?
+Wiz1B.DSK/UTILITIE2.TEXT.txt hit modifier (HPCALCMD), weapon damage / unarmed, swing count,
+Ninja unarmed armour class, critical hit flag, alignment mismatch equipment, cursed item equip,
+item healing (HEALPTS), protection flags, item special power.
+
+can you implemnt this for wizardy only: Di (raise dead) in camp    Success chance (RANDOM MOD 100) <= 4 x
+target VITALITY%. Success: status OK, HP=1, Vitality -1 (a Vitality of 3 becomes LOST instead).
+Failure: status steps up one (Dead -> Ashes). Di on Ashes says '"KADORTO" NEEDED'; on a non-dead
+target 'NOT DEAD'; success shows 'EXCELSIOR', failure 'OOPPS!'.
+
+refer to this link in the excel that compare code for wizardy https://github.com/snafaru/Wizardry.Code

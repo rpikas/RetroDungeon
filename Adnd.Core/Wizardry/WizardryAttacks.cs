@@ -23,11 +23,11 @@ public static class WizardryAttacks
     public static int SwingsFor(string? weaponName) =>
         weaponName != null && Swings.TryGetValue(weaponName, out var swings) ? swings : 0;
 
-    /// <summary>Fighter gains one attack every 4 levels from level 4; Samurai, Lord and Ninja gain theirs from level 8; others keep one.</summary>
+    /// <summary>Base 1; Fighter, Samurai, Lord and Ninja add level DIV 5 (Ninja one more); at most 10.</summary>
     public static int ClassAttacks(WizardryClass cls, int level) => cls switch
     {
-        WizardryClass.Fighter => 1 + Math.Max(0, level) / 4,
-        WizardryClass.Samurai or WizardryClass.Lord or WizardryClass.Ninja => Math.Max(1, level / 4),
+        WizardryClass.Fighter or WizardryClass.Samurai or WizardryClass.Lord => Math.Min(10, 1 + Math.Max(0, level) / 5),
+        WizardryClass.Ninja => Math.Min(10, 2 + Math.Max(0, level) / 5),
         _ => 1
     };
 

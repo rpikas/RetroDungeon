@@ -1,11 +1,10 @@
 import { makeKit, buildWeapon, buildShield, buildHelm } from './gear.js';
-import { emblem } from './textures.js';
 import { attachRealHead } from './realhead.js';
 import { attachRealBody } from './realbody.js';
 
 const CLASS_LOOK = {
   Fighter:     { cloth: 0x7a2a2a, trim: 0x8a8a8a, robe: false },
-  Paladin:     { cloth: 0xe8e8f0, trim: 0xd4af37, robe: false, tabard: true },
+  Paladin:     { cloth: 0xe8e8f0, trim: 0xd4af37, robe: false },
   Ranger:      { cloth: 0x3d6a32, trim: 0x5a3b21, robe: false, hood: true, quiver: true },
   Cleric:      { cloth: 0xe6e2d6, trim: 0x2e6db0, robe: true, symbol: true },
   Druid:       { cloth: 0x6a5a34, trim: 0x3aa05a, robe: true, leaves: true },
@@ -179,7 +178,7 @@ export function buildFigure(T, info, index) {
     P(add(knee, new T.SphereGeometry(0.056 * w, 14, 10), pants));
     P(add(knee, new T.CylinderGeometry(0.056 * w, 0.04 * w, 0.43, 20), pants, 0, -0.215));
     const boot = new T.Group();
-    boot.position.y = -0.43;
+    boot.position.y = -0.38;   // lifted so the sole rests on y = 0
     knee.add(boot);
     add(knee, new T.CylinderGeometry(0.052 * w, 0.06 * w, 0.24, 20), bootMat, 0, -0.31);
     add(knee, new T.TorusGeometry(0.056 * w, 0.01, 8, 20), leather(0x4a3220), 0, -0.19).rotation.x = Math.PI / 2;
@@ -221,17 +220,13 @@ export function buildFigure(T, info, index) {
   if (armor === 'plate') {
     const cuirass = add(body, lathe(prof.slice(3), 1.07), steel(0xc6ccd6), 0, 0.93);
     cuirass.scale.z = 0.76;
-    add(body, new T.BoxGeometry(0.014, 0.3, 0.02), steel(0x9aa2ad), 0, 1.3, 0.17 * w);
     add(body, new T.CylinderGeometry(0.075, 0.09, 0.06, 20), steel(), 0, 1.56);                       // gorget
-    const tassets = add(body, new T.CylinderGeometry(0.2 * w, 0.255 * w, 0.2, 28, 1, true), steel(), 0, 0.88);
-    tassets.material = tassets.material.clone(); tassets.material.side = T.DoubleSide;
     for (let i = 0; i < 3; i++) {                                                                   // fauld lames
       const lame = add(body, new T.TorusGeometry((0.19 + i * 0.012) * w, 0.012, 8, 32), steel(0xaab2bd), 0, 1.12 - i * 0.05);
       lame.rotation.x = Math.PI / 2; lame.scale.y = 0.76;
     }
     for (const s of [-1, 1]) {
       add(body, new T.SphereGeometry(0.075 * w, 16, 12), steel(0xd0d6df), s * 0.09 * w, 1.38, 0.1 * w).scale.set(1, 1.1, 0.5); // breast
-      add(body, new T.BoxGeometry(0.012, 0.18, 0.012), steel(0x8a929c), s * 0.17 * w, 1.3, 0.09 * w).rotation.z = s * 0.1;     // side rivet strip
     }
     add(body, new T.TorusGeometry(0.19 * w, 0.01, 8, 32), gold(), 0, 1.5).rotation.x = Math.PI / 2;
   }
@@ -243,28 +238,12 @@ export function buildFigure(T, info, index) {
       const band = add(body, new T.TorusGeometry((0.2 + i * 0.01) * w, 0.008, 6, 32), mail, 0, 1.06 + i * 0.22);
       band.rotation.x = Math.PI / 2; band.scale.y = 0.76;
     }
-    // hauberk skirt starts inside the shirt so it hangs from the body
-    const skirt = add(body, new T.CylinderGeometry(0.2 * w, 0.25 * w, 0.4, 28, 4, true), torsoMat, 0, 0.87);
-    skirt.scale.z = 0.8;
-    skirt.material = skirt.material.clone(); skirt.material.side = T.DoubleSide;
-  }
-  if (armor === 'leather') {
-    for (let i = 0; i < 10; i++) {
-      const a = -0.6 + (i % 5) * 0.3, y = 1.22 + Math.floor(i / 5) * 0.12;
-      add(body, new T.SphereGeometry(0.012, 8, 6), steel(0x9aa2ad), Math.sin(a) * 0.2 * w, y, Math.cos(a) * 0.2 * w * 0.72 + 0.01);
-    }
-    add(body, new T.BoxGeometry(0.06, 0.45, 0.02), leather(0x3a2616), 0.08, 1.28, 0.15).rotation.z = 0.55;
   }
   if (armor === 'none' || armor === 'cloth') {
     if (longRobe) {
       const robe = add(body, new T.CylinderGeometry(0.2 * w, 0.38 * w, 0.86, 36, 4, true), clothDouble, 0, 0.5);
       robe.scale.z = 0.9;
       add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075).rotation.x = Math.PI / 2;
-    } else {
-      const len = female ? 0.4 : 0.22;
-      const skirt = add(body, new T.CylinderGeometry(0.17 * w, (female ? 0.28 : 0.235) * w, len + 0.12, 28, 2, true), clothDouble, 0, 0.93 - len / 2 + 0.12);
-      skirt.scale.z = 0.85;
-      add(body, new T.TorusGeometry(0.215 * w, 0.01, 8, 28), trimMat, 0, 0.93 - len + 0.06).rotation.x = Math.PI / 2;
     }
   }
 
@@ -369,8 +348,6 @@ export function buildFigure(T, info, index) {
         return o;
       };
       dome(0.095, 0.55, steel(0xc6ccd6), 0.02, 1.1, 0.85);                                                // pauldron
-      dome(0.1, 0.5, steel(0xaab2bd), -0.06, 1.05, 0.8);                                                  // lower lame
-      dome(0.095, 0.5, steel(0x9aa2ad), -0.12, 1.0, 0.7);
     } else if (armor === 'chain') {
       const pm = leather(0x4a3220).clone(); pm.side = T.DoubleSide;
       const pauldron = add(shoulder, new T.SphereGeometry(0.075 * w, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), pm, 0, 0.02);
@@ -805,13 +782,6 @@ export function buildFigure(T, info, index) {
     add(sym, new T.BoxGeometry(0.05, 0.014, 0.01), gold(), 0, 0.012);
     add(sym, new T.CylinderGeometry(0.002, 0.002, 0.12, 4), gold(), 0, 0.07);
     body.add(sym);
-  }
-  if (look.tabard) {
-    const tex = emblem(T, '#d4af37', '#f2f2f6');
-    const t = new T.MeshStandardMaterial({ map: tex, roughness: 0.9, side: T.DoubleSide });
-    const panel = add(body, new T.BoxGeometry(0.3 * w, 0.62, 0.012), t, 0, 1.0, 0.17 * w);
-    void panel;
-    add(body, new T.BoxGeometry(0.3 * w, 0.62, 0.012), t, 0, 1.0, -0.15 * w);
   }
   if (look.book) {
     const book = new T.Group();

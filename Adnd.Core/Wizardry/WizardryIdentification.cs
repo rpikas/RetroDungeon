@@ -85,6 +85,18 @@ public static class WizardryIdentification
     /// <summary>A shop lifts the curse on an equipped item for half the item's value.</summary>
     public static int ShopUncurseCost(Item item) => item.Cost / 2;
 
+    public const string ShopCannotCarryMessage = "YOU CANNOT CARRY ANYTHING MORE";
+
+    /// <summary>Boltac pays 1 gp for an item that has not been identified.</summary>
+    public const int ShopUnidentifiedSellPriceGold = 1;
+
+    /// <summary>Boltac's price for an item in silver pieces: half its value, or 1 gp when it is unidentified.</summary>
+    public static int ShopSellPriceSilverPieces(Item item, int costSilverPieces) =>
+        item.IsIdentified ? costSilverPieces / 2 : ShopUnidentifiedSellPriceGold * 10;
+
+    /// <summary>Wizardry Boltac never buys cursed items.</summary>
+    public static bool ShopBuysItem(Item item) => !item.IsCursed;
+
     /// <summary>
     /// A Bishop examines an item. First the curse risk: a cursed item is accidentally equipped.
     /// Otherwise the identify chance decides; failure leaves the item unknown and the Bishop may try again.

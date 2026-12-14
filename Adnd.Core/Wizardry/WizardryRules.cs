@@ -342,6 +342,28 @@ public static class WizardryRules
     public static int UnarmedNinjaInitiativeBonus(Character c) =>
         WizardryIdentification.IsNinja(c) && c.Equipment.Values.All(i => i == null) ? c.Level / 3 : 0;
 
+    /// <summary>To-hit modifier (HPCALCMD): Priest, Fighter, Samurai, Lord and Ninja 2 + level DIV 3, others level DIV 5; Strength above 15 adds Strength - 15, below 6 subtracts 6 - Strength.</summary>
+    public static int HitModifier(WizardryClass cls, int level, int strength)
+    {
+        var fighting = cls is WizardryClass.Priest or WizardryClass.Fighter or WizardryClass.Samurai or WizardryClass.Lord or WizardryClass.Ninja;
+        var mod = fighting ? 2 + level / 3 : level / 5;
+        if (strength > 15)
+            mod += strength - 15;
+        else if (strength < 6)
+            mod -= 6 - strength;
+        return mod;
+    }
+
+    /// <summary>Strength above 15 adds Strength - 15 to melee damage; low Strength never reduces it.</summary>
+    public static int StrengthDamageBonus(int strength) => Math.Max(0, strength - 15);
+
+    /// <summary>Unarmed damage is 2d2, or 2d8 for a Ninja.</summary>
+    public static string UnarmedDamage(WizardryClass cls) => cls == WizardryClass.Ninja ? "2d8" : "2d2";
+
+    /// <summary>An unarmed Ninja (nothing equipped) lowers his armour class by his level.</summary>
+    public static int UnarmedNinjaArmorClassBonus(Character c) =>
+        WizardryIdentification.IsNinja(c) && c.Equipment.Values.All(i => i == null) ? c.Level : 0;
+
     /// <summary>Monster mage spell by (possibly lowered) spell level; "strong" is the 2/3 variant. Dilto has no effect on a party, so Halito stands in.</summary>
     public static string MonsterMageSpell(int level, bool strong) => level switch
     {
@@ -603,6 +625,23 @@ public static class WizardryRules
 
     /// <summary>The Wizardry temple never heals hit points (only status ailments and the dead); AD&D's does.</summary>
     public static bool TempleHealsHitPoints(Character c) => c.Ruleset != Adnd.Core.Config.Ruleset.Wizardry;
+
+    /// <summary>The Wizardry temple only treats Paralyzed, Stoned, Dead and Ashes, never poison, disease or feeblemind.</summary>
+    public static bool TempleTreatsExtraAilments(Character c) => c.Ruleset != Adnd.Core.Config.Ruleset.Wizardry;
+
+    /// <summary>Di raise chance in percent: 4 x Vitality, at most 100.</summary>
+    public static int DiRaiseChancePercent(int vitality) => Math.Min(100, 4 * vitality);
+
+    /// <summary>Wizardry temple raise: Dead needs 50 + 3 x Vitality, Ashes 40 + 3 x Vitality (percent).</summary>
+    public static int TempleRaiseChancePercent(int vitality, bool fromAshes) => (fromAshes ? 40 : 50) + 3 * vitality;
+
+    /// <summary>The original fails when RANDOM MOD 100 is above the chance, so a roll of 0-99 at or below it succeeds.</summary>
+    public static bool TempleRaiseSucceeds(int chancePercent, int roll0To99) => roll0To99 <= chancePercent;
+
+    /// <summary>Every Wizardry temple treatment ages the character by RANDOM MOD 52 + 1 weeks.</summary>
+    public static int TempleAgingWeeks(int roll0To51) => roll0To51 + 1;
+
+    public const int DaysPerWeek = 7;
 
     public static int RollStartingGold(Random random) => random.Next(1, StartingGoldDie + 1) + StartingGoldBase;
 }
