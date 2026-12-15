@@ -136,6 +136,8 @@ public class GameRules
 
     // Eldoria: how many times faster game time runs than real time (100 = one real second is 100 game seconds).
     public int EldoriaTimeScale { get; set; } = 100;
+    // Multiplier for Eldoria's running speed; walking and flying are unaffected.
+    public double RunspeedFactor { get; set; } = 1.0;
     // Null retains terrain-based defaults; otherwise this is a percent chance per outdoor encounter check.
     public int? EldoriaOutdoorEncounterChance { get; set; }
     // AD&D only: allow tattoos and piercings in the looks editor and show them on characters (under development).

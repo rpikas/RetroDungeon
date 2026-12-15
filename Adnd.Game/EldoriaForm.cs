@@ -1494,6 +1494,7 @@ public sealed class EldoriaForm : Form
             seed = _seed,
             minimap = GameRulesProvider.Current.AdndMinimap,
             timeScale = GameRulesProvider.Current.EldoriaTimeScale,
+            runSpeedFactor = GameRulesProvider.Current.RunspeedFactor,
             ruleInfo = GameRulesProvider.Current.ShowDiceRollAndRuleApplicationInfo,
             oldStyleUi = GameRulesProvider.Current.UIOldStyle,
             start = _startAt is { } s ? new { x = s.X, z = s.Y, heading = _startHeading } : null,

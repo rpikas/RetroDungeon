@@ -11171,3 +11171,11 @@ and the black bourrow south of everfrost [image: copilot-image-5d2a15.png]
 
 If you can add level 2 in black burrow [image: copilot-image-c8533d.png] and level 3 found here:
 https://eqatlas.ca/map/blackburrow
+
+implement in setting RunspeedFactor that specifies how much the run speed should be multipled with.
+Default is 1. In user settings have a checkbox for autorun. Animation when charater is running
+should be different then walking
+
+When you complete implementing what you are doing now, you can start with: outside the city gates on
+the west side place a book on a pilar that sais Black burrow. When clicked on the party is
+transferred to blackburrow

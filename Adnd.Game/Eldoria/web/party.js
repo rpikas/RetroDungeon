@@ -51,7 +51,7 @@ export function createParty(THREE, world, members, opts = {}) {
   const leader = new THREE.Object3D();
   group.add(leader);
   let heading = 0;
-  let walk = 0, walkAmount = 0;
+  let walk = 0, walkAmount = 0, runAmount = 0;
   const dead = figures.map(() => false);
   figures.forEach(f => { f.rotation.order = 'YXZ'; });
 
@@ -84,9 +84,9 @@ export function createParty(THREE, world, members, opts = {}) {
   leader.position.set(sx, ground(sx, sz), sz);
 
   // Rotation about x: negative swings a hanging limb forward, positive swings it back.
-  function pose(fig, phase, amount, dt) {
+  function pose(fig, phase, amount, run, dt) {
     const { legs, arms, body, armed } = fig.userData;
-    const armSwing = armed ? 0.25 : 0.55;
+    const armSwing = armed ? 0.25 + 0.12 * run : 0.55 + 0.35 * run;
     const blend = dt === undefined ? 1 : 1 - Math.exp(-12 * dt);
     const toward = (current, target) => current + (target - current) * blend;
     const scale = fig.scale.y, forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
@@ -98,7 +98,8 @@ export function createParty(THREE, world, members, opts = {}) {
     };
     legs.forEach((leg, i) => {
       const p = phase + i * Math.PI;
-      let hip = -Math.sin(p) * 0.55 * amount, knee = Math.max(0, Math.cos(p)) * 0.85 * amount;
+      let hip = -Math.sin(p) * (0.55 + 0.3 * run) * amount;
+      let knee = Math.max(0, Math.cos(p)) * (0.85 + 0.4 * run) * amount;
       const foot = footPoint(leg, hip, knee);
       const planted = 1 - amount * Math.max(0, Math.cos(p));
       const rise = Math.max(-0.12, Math.min(0.12, (ground(foot.x, foot.z) - ground(fig.position.x, fig.position.z)) / scale)) * planted;
@@ -115,9 +116,10 @@ export function createParty(THREE, world, members, opts = {}) {
     arms.forEach((arm, i) => {
       const p = phase + (1 - i) * Math.PI;   // arm opposes the leg on its own side
       arm.shoulder.rotation.x = toward(arm.shoulder.rotation.x, -Math.sin(p) * armSwing * amount);
-      arm.elbow.rotation.x = toward(arm.elbow.rotation.x, -0.15 - Math.max(0, Math.sin(p)) * 0.5 * amount);
+      arm.elbow.rotation.x = toward(arm.elbow.rotation.x, -0.15 - run * 0.5 * amount - Math.max(0, Math.sin(p)) * 0.5 * amount);
     });
-    body.position.y = toward(body.position.y, Math.abs(Math.cos(phase)) * 0.035 * amount);
+    fig.rotation.x = 0.14 * run * amount;
+    body.position.y = toward(body.position.y, Math.abs(Math.cos(phase)) * (0.035 + 0.055 * run) * amount);
     body.rotation.y = toward(body.rotation.y, Math.sin(phase) * 0.05 * amount);
     const sample = 0.12 * scale;
     legs.forEach((leg, i) => {
@@ -267,7 +269,7 @@ export function createParty(THREE, world, members, opts = {}) {
           mounts[fi].visible = parked[fi] && parkedShown;
           if (mounts[fi].visible) mounts[fi].userData.tick?.(performance.now() / 1000 + fi);
         }
-        pose(fig, walk + k * 0.9, walkAmount, dt);
+        pose(fig, walk + k * 0.9, walkAmount, runAmount, dt);
       }
       fig.userData.animateSecondary(dt ?? 0, alt > 0.05 || isRiding(fi) ? (moving ? 1 : 0) : walkAmount, walk + k * 0.9);
     });
@@ -364,12 +366,19 @@ export function createParty(THREE, world, members, opts = {}) {
     layout(false);
   }
 
-  function move(dx, dz, dt) {
+  function move(dx, dz, dt, running = false) {
     const oldX = leader.position.x, oldZ = leader.position.z;
-    let nx = leader.position.x + dx, nz = leader.position.z + dz;
-    if (resolver && alt < WALL_CLEAR) ({ x: nx, z: nz } = resolver(nx, nz, leader.position.x, leader.position.z));
-    // The mountain cannot be climbed and the open sea is too deep to swim far; lakes and shallows can be crossed.
-    if (alt > 1 || (!world.isBlocked(nx, nz) && world.heightAt(nx, nz) > world.waterLevel - 12)) {
+    const length = Math.hypot(dx, dz);
+    const distanceLimit = Math.min(length, 512);
+    const steps = Math.max(1, Math.ceil(distanceLimit));
+    const sx = length ? dx / length * distanceLimit / steps : 0;
+    const sz = length ? dz / length * distanceLimit / steps : 0;
+    for (let i = 0; i < steps; i++) {
+      let nx = leader.position.x + sx, nz = leader.position.z + sz;
+      if (resolver && alt < WALL_CLEAR) ({ x: nx, z: nz } = resolver(nx, nz, leader.position.x, leader.position.z));
+      // The mountain cannot be climbed and the open sea is too deep to swim far; lakes and shallows can be crossed.
+      if (alt <= 1 && (world.isBlocked(nx, nz) || world.heightAt(nx, nz) <= world.waterLevel - 12)) break;
+      if (nx === leader.position.x && nz === leader.position.z) break;
       leader.position.x = nx;
       leader.position.z = nz;
     }
@@ -383,7 +392,8 @@ export function createParty(THREE, world, members, opts = {}) {
 
     const distance = Math.hypot(leader.position.x - oldX, leader.position.z - oldZ);
     const moving = distance > 1e-6;
-    walk += distance * (Math.PI * 2 / 2.4);
+    runAmount += ((moving && running ? 1 : 0) - runAmount) * (1 - Math.exp(-8 * dt));
+    walk += distance * (Math.PI * 2 / (2.4 + 0.8 * runAmount));
     walkAmount += ((moving ? 1 : 0) - walkAmount) * (1 - Math.exp(-8 * dt));
     layout(moving, dt);
   }
@@ -391,6 +401,7 @@ export function createParty(THREE, world, members, opts = {}) {
   function idle(dt) {
     leader.position.y = ground(leader.position.x, leader.position.z) + alt;
     walkAmount *= Math.exp(-8 * (dt ?? 0));
+    runAmount *= Math.exp(-8 * (dt ?? 0));
     layout(false, dt);
   }
 

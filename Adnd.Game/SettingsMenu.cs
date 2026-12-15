@@ -189,6 +189,21 @@ public class SettingsMenu
         Console.WriteLine();
         Console.WriteLine($"Editing {property.Name}");
 
+        if (property.Name == nameof(GameRules.RunspeedFactor))
+        {
+            Console.Write("Run speed multiplier (positive number; Enter to cancel): ");
+            var factorInput = Console.ReadLine()?.Trim();
+            if (!string.IsNullOrEmpty(factorInput))
+            {
+                if (double.TryParse(factorInput, NumberStyles.Float, CultureInfo.InvariantCulture, out var factor)
+                    && double.IsFinite(factor) && factor > 0)
+                    rules.RunspeedFactor = factor;
+                else
+                    _notice = "Enter a positive, finite run speed multiplier.";
+            }
+            return;
+        }
+
         if (property.Name == nameof(GameRules.EldoriaOutdoorEncounterChance))
         {
             Console.WriteLine("Outdoor encounter chance per check (every 20 units walked).");

@@ -181,6 +181,38 @@ export function createCity(T, scene, world) {
   box(group, gateR - gateL - 0.4, 0.5, wallT + 0.2, timber(), 0, H + 7.6, wc);                       // gate beam
   for (const s of [-1, 1]) box(group, 0.4, 7.6, 3.6, wood(0x5a3a1e), s * (gateR - 0.3), H + 3.8, wc - 2.6);   // gate leaves, swung open
 
+  // The Blackburrow travel book stands just outside the west side of the south gate.
+  {
+    const x = -16, z = 70;
+    const stand = new T.Group();
+    stand.position.set(x, H, z);
+    group.add(stand);
+    box(stand, 1.6, 0.24, 1.5, stoneM(0x8c8271, 1), 0, 0.12, 0);
+    box(stand, 0.95, 1.9, 0.9, stoneM(0xaba08b, 1), 0, 1.18, 0);
+    box(stand, 1.6, 0.22, 1.4, stoneM(0x8c8271, 1), 0, 2.24, 0);
+    circle(x, z, 0.85);
+
+    const book = new T.Group();
+    book.position.set(0, 2.42, 0);
+    book.userData.blackburrowBook = true;
+    stand.add(book);
+    box(book, 1.5, 0.22, 1.08, leather(0x502218), 0, 0, 0);
+    box(book, 1.38, 0.12, 1.02, plain(0xe4d3a9), 0, 0, 0);
+    box(book, 1.54, 0.06, 1.12, leather(0x632d21), 0, 0.14, 0);
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 384;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#632d21'; g.fillRect(0, 0, 512, 384);
+    g.strokeStyle = '#d9bc72'; g.lineWidth = 9; g.strokeRect(16, 16, 480, 352);
+    g.fillStyle = '#f3dc98'; g.textAlign = 'center'; g.font = 'bold 68px Georgia, serif';
+    g.fillText('Black', 256, 170); g.fillText('burrow', 256, 252);
+    const texture = new T.CanvasTexture(cv);
+    texture.colorSpace = T.SRGBColorSpace;
+    const cover = new T.Mesh(new T.PlaneGeometry(1.45, 1.05), new T.MeshBasicMaterial({ map: texture }));
+    cover.rotation.x = -Math.PI / 2; cover.position.y = 0.18;
+    book.add(cover);
+  }
+
   // ---- houses: instanced so a whole town stays cheap ----------------------------------------------------
   const reserved = [
     [-12, 12, -39, -21],   // temple

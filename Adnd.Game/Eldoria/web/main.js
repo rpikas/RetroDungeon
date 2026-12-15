@@ -66,7 +66,7 @@ try {
 let savedQuarter = -1;
 const weather = createWeather(gameDay * 24 + Math.floor(gameHour));
 let lastThunderLog = 0;
-const settings = { showYear: true, showMonth: true, showDate: true, nameTags: false, wildlife: true, timeScale: null, combatDialogs: true, combatLog: false, spellTip: 'both' };
+const settings = { showYear: true, showMonth: true, showDate: true, nameTags: false, wildlife: true, autoRun: false, timeScale: null, combatDialogs: true, combatLog: false, spellTip: 'both' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('eldoria.settings') ?? '{}')); } catch { /* keep defaults */ }
 const dateText = () => {
   const doy = gameDay % 336;
@@ -710,6 +710,7 @@ function start(info) {
 
   world = createWorld(THREE, scene, info.seed ?? 1, renderer);
   timeScale = info.timeScale ?? 100;
+  runSpeedFactor = Number.isFinite(info.runSpeedFactor) && info.runSpeedFactor > 0 ? info.runSpeedFactor : 1;
   document.getElementById('ruleInfoBox').checked = info.ruleInfo !== false;
   document.getElementById('oldStyleBox').checked = info.oldStyleUi !== false;
   document.getElementById('minimapBox').checked = !!info.minimap;
@@ -915,6 +916,7 @@ const DUNGEON_LEVELS = 16;   // level 1 plus fifteen deeper levels
 let entrance = null;
 let blackburrowEntrance = null;
 let worldSeed = 1;
+let runSpeedFactor = 1;
 let members = [];
 let useDungeonMap = false;
 let dungeon = null;
@@ -1308,6 +1310,7 @@ window.addEventListener('keydown', e => {
     if (e.key === 'Escape') { charUi.close(); e.preventDefault(); e.stopPropagation(); }
     return;
   }
+  if (e.target instanceof Element && e.target.closest('#settingsPanel')?.style.display === 'block') return;
   if (e.code === 'NumLock') {
     e.preventDefault();
     if (!e.repeat) { autoWalk = !autoWalk; autoWalkSince = performance.now(); }
@@ -1409,6 +1412,13 @@ renderer.domElement.addEventListener('pointerup', e => {
   const npcHit = npcs?.pick(ray);
   if (npcHit && (!hit || npcHit.distance <= hit.distance)) { openNpcDialog(npcs.talk(npcHit.fig)); return; }
   for (let o = hit?.object; o; o = o.parent) {
+    if (o.userData?.blackburrowBook) {
+      if (monsterGroup || chestObj) { addLog('You cannot travel during an encounter.'); break; }
+      autoWalk = false;
+      bridge.post({ type: 'position', x: BLACKBURROW_ENTRANCE.x, z: BLACKBURROW_ENTRANCE.z - 3 });
+      enterBlackburrow(1, 'everfrost');
+      break;
+    }
     const place = o.userData?.placeId && city.places.find(p => p.id === o.userData.placeId);
     if (place) { showPrompt(place); break; }
     if (o.userData?.stationId) { showFly(stations.stations.find(s => s.id === o.userData.stationId)); break; }
@@ -1649,8 +1659,8 @@ function frame() {
       const riders = party.riders();
       const living = riders.length ? party.dead.map((d, i) => !d) : [];
       const allMounted = living.some(Boolean) && living.every((l, i) => !l || riders[i]);
-      const running = isHeld('shiftleft') || isHeld('shiftright');
-      let speed = (running ? 9 : 4.5) * (allMounted ? (running ? 2 : 1.6) : 1);
+      const running = settings.autoRun || isHeld('shiftleft') || isHeld('shiftright');
+      let speed = (running ? 9 * runSpeedFactor : 4.5) * (allMounted ? (running ? 2 : 1.6) : 1);
       // Climbing costs speed, diving adds it.
       if (alt > 0.05) speed = FLY_SPEED_SPELL * (vy > 1 ? 0.65 : vy < -1 ? 1.35 : 1);
       const length = Math.hypot(forward, strafe);
@@ -1659,7 +1669,8 @@ function frame() {
       const dx = (-sin * forward + cos * strafe) / length;
       const dz = (-cos * forward - sin * strafe) / length;
       const before = party.leader.position.clone();
-      party.move(dx * speed * dt, dz * speed * dt, dt);
+      const distance = dt > 0 ? Math.min(speed * dt, 512) : 0;
+      party.move(dx * distance, dz * distance, dt, running && alt <= 0.05);
       walked += before.distanceTo(party.leader.position);
       if (alt >= 2) walked = 0;
       if (walked >= CHECK_DISTANCE) {

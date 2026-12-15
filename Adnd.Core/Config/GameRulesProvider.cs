@@ -87,6 +87,9 @@ public static class GameRulesProvider
         rules.TreasureFindChance = ClampChance(rules.TreasureFindChance);
         rules.MonsterEncounterChance = ClampChance(rules.MonsterEncounterChance);
 
+        if (!double.IsFinite(rules.RunspeedFactor) || rules.RunspeedFactor <= 0)
+            rules.RunspeedFactor = 1;
+
         if (double.IsNaN(rules.XpMultiplier) || double.IsInfinity(rules.XpMultiplier) || rules.XpMultiplier < 0)
             rules.XpMultiplier = 0;
 

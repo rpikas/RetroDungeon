@@ -20,6 +20,10 @@ The party walks in a 3+3 formation. While moving, the spacing between members dr
 | Y / Enter, N / Esc | Answer prompts such as "Enter?" or the dragonfly flight box |
 | Esc | Close a big map, or leave Eldoria |
 
+`RunspeedFactor` in the main Settings menu multiplies Eldoria's running speed (default 1), including
+mounted running but not walking or flying. The Eldoria settings panel's **Autorun** checkbox makes
+movement run without holding Shift; it does not move the party by itself.
+
 While an encounter dialog is open you can still zoom and rotate the view, but not move.
 
 ## Buildings, stations and the dungeon
@@ -44,6 +48,8 @@ While an encounter dialog is open you can still zoom and rotate the view, but no
   pools are visual, traversable water; wandering encounters use the existing dungeon tables.
   The cave layouts are simplified from the supplied maps and the
   [EQ Atlas Blackburrow reference](https://eqatlas.ca/map/blackburrow).
+- Click the **Black burrow** book on the pedestal just outside the west side of Mythgar's south gate
+  to travel directly to Blackburrow. The Everfrost exit returns the party to the cave entrance.
 - **Fly spell** (Magic-User level 3, cast from the camp screen with C): the whole party flies for 1d6 turns
   + 1 turn per caster level (1 turn = 30 seconds in Eldoria; the time left is saved with the party). Hold
   Space to climb and X or Ctrl to descend, and W/A/S/D to fly at 12" (faster than running). Climbing
