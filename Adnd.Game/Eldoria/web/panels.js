@@ -1,3 +1,5 @@
+import { layout } from './layout.js';
+
 // Makes the small HUD views collapsible: a "-" button on the view folds it into an icon, and the icon expands it again.
 const css = document.createElement('style');
 css.textContent = `
@@ -13,11 +15,14 @@ css.textContent = `
 document.head.appendChild(css);
 
 const store = {
-  get: k => { try { return localStorage.getItem('eldoria.panel.' + k) === '1'; } catch { return false; } },
-  set: (k, v) => { try { localStorage.setItem('eldoria.panel.' + k, v ? '1' : '0'); } catch { /* storage unavailable */ } },
+  get: k => layout.get('eldoria.panel.' + k) === '1',
+  set: (k, v) => layout.set('eldoria.panel.' + k, v ? '1' : '0'),
 };
 
-const mapEl = () => document.getElementById('minimap') || document.getElementById('dungeonmap');
+const mapEl = () => {
+  const maps = [document.getElementById('minimap'), document.getElementById('dungeonmap')].filter(Boolean);
+  return maps.find(m => m.style.display !== 'none') ?? maps[0];
+};
 const mapVisible = () => { const m = mapEl(); return !!m && m.style.display !== 'none'; };
 
 // home(): where the icon sits while collapsed. el(): the view itself. apply(c): collapses or expands it.
@@ -102,6 +107,8 @@ const sizeKey = k => 'eldoria.size.' + k;
 // Positions: any view can be moved with its ✥ handle; the place is remembered and is kept inside the window.
 const posKey = k => 'eldoria.pos.' + k;
 function setPos(el, left, top) {
+  if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+  if (el.id === 'fxbar') el.style.transform = 'none';
   const b = el.getBoundingClientRect();
   left = Math.min(Math.max(0, left), Math.max(0, window.innerWidth - b.width));
   top = Math.min(Math.max(0, top), Math.max(0, window.innerHeight - b.height));
@@ -109,7 +116,7 @@ function setPos(el, left, top) {
   el.style.setProperty('right', 'auto', 'important'); el.style.setProperty('bottom', 'auto', 'important');
 }
 function savePos(key, left, top) {
-  try { localStorage.setItem(posKey(key), JSON.stringify([left, top])); } catch { /* storage unavailable */ }
+  layout.set(posKey(key), JSON.stringify([left, top]));
 }
 const moveCss = document.createElement('style');
 moveCss.textContent = `.pmove { position: fixed; z-index: 30; width: 20px; height: 20px; box-sizing: border-box; padding: 0; cursor: move; color: #f0e6c8;
@@ -144,9 +151,9 @@ for (const p of panels) {
 function restorePositions() {
   for (const p of panels) {
     const el = p.el();
-    if (!el || p.positioned === el) continue;
+    if (!el || p.positioned === el || getComputedStyle(el).display === 'none') continue;
     p.positioned = el;
-    try { const s = JSON.parse(localStorage.getItem(posKey(p.key)) ?? 'null'); if (s) setPos(el, s[0], s[1]); } catch { /* ignore */ }
+    try { const s = JSON.parse(layout.get(posKey(p.key)) ?? 'null'); if (s) setPos(el, s[0], s[1]); } catch { /* ignore */ }
   }
 }
 function placeMovers() {
@@ -164,6 +171,9 @@ for (const r of resizables) {
   const apply = (w, h) => {
     const el = r.el();
     if (!el) return;
+    w = Math.min(w, Math.max(r.min[0], window.innerWidth - 24));
+    h = Math.min(h, Math.max(r.min[1], window.innerHeight - 24));
+    if (r.square) w = h = Math.min(w, h);
     el.style.boxSizing = 'border-box';
     el.style.width = w + 'px';
     el.style.height = h + 'px';
@@ -171,7 +181,7 @@ for (const r of resizables) {
     el.style.maxWidth = 'none';
     el.style.overflow = 'auto';
   };
-  try { const s = JSON.parse(localStorage.getItem(sizeKey(r.key)) ?? 'null'); if (s) r.saved = s; } catch { /* ignore */ }
+  try { const s = JSON.parse(layout.get(sizeKey(r.key)) ?? 'null'); if (s?.every(Number.isFinite)) r.saved = s; } catch { /* ignore */ }
   r.grip = document.createElement('div');
   r.grip.className = 'pgrip ' + r.corner;
   r.grip.title = 'Drag to resize';
@@ -198,7 +208,7 @@ for (const r of resizables) {
       r.grip.removeEventListener('pointerup', up);
       const b = el.getBoundingClientRect();
       r.saved = [b.width, b.height];
-      try { localStorage.setItem(sizeKey(r.key), JSON.stringify(r.saved)); } catch { /* storage unavailable */ }
+      layout.set(sizeKey(r.key), JSON.stringify(r.saved));
       savePos(r.key, b.left, b.top);
     };
     r.grip.addEventListener('pointermove', move);
@@ -224,3 +234,8 @@ function placeGrips() {
 }
 setInterval(placeGrips, 150);
 placeGrips();
+window.addEventListener('resize', () => {
+  for (const r of resizables) r.restored = null;
+  for (const p of panels) p.positioned = null;
+  placeGrips();
+});

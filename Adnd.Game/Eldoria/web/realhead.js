@@ -4,10 +4,10 @@ import { GLTFLoader } from './lib/GLTFLoader.js';
 // Built by tools\build_character_models.py into .\models\.
 
 const loader = new GLTFLoader();
-const store = new Map();      // url -> loaded scene (or null when it failed)
+export const store = new Map();      // url -> loaded scene (or null when it failed)
 const pending = new Map();    // url -> Promise
 
-function request(url) {
+export function request(url) {
   if (!pending.has(url)) {
     pending.set(url, new Promise((resolve) => {
       loader.load(url, (g) => { store.set(url, g.scene); resolve(); }, undefined, () => { store.set(url, null); resolve(); });
@@ -21,6 +21,7 @@ const HAIR_FILES = {
   Curly: 'afro01', Cropped: 'short01', Swept: 'short04', Mohawk: 'short01', Topknot: 'ponytail01', Wild: 'long01'
 };
 const FEMALE_HAIR = { Short: 'bob01', Pixie: 'short03', Long: 'long01' };
+const LONG_FEMALE_HAIR = './models/hair_mint_long_female.glb';
 const BEARD_FILES = {
   Moustache: 'rehmanpolanski_moustache_viking', Goatee: 'culturalibre_faun_beard', Short: 'wdg_scruffy_beard',
   Full: 'grinsegold_beard_sigmund_wip', Long: 'rehmanpolanski_beard_viking', Braided: 'rehmanpolanski_beard_viking',
@@ -45,6 +46,7 @@ const DEMEANOR_SHAPE = {
 const VARIETY = ['nose_big', 'nose_small', 'chin_strong', 'chin_weak', 'mouth_wide', 'mouth_full', 'mouth_thin', 'cheeks_full', 'eyes_big', 'eyes_small', 'forehead_high'];
 
 export const SKIN_REF = [0.88, 0.72, 0.58];     // approximate average tone of the model's skin texture
+export const SKIN_BUMP_SCALE = 0.3;
 
 // Fine pore/grain noise shared by the real head and body so the skin isn't plastic-smooth.
 let skinBumpTex = null;
@@ -78,6 +80,7 @@ function neededUrls(ctx) {
   const urls = ['./models/body_' + sex + '.glb'];
   const hair = hairFile(ctx);
   if (hair) urls.push('./models/hair_' + hair + '_' + sex + '.glb');
+  if (hair && ctx.female && ctx.style === 'Long') urls.push(LONG_FEMALE_HAIR);
   const beard = beardFile(ctx);
   if (beard) urls.push('./models/beard_' + beard + '_male.glb');
   return urls;
@@ -241,7 +244,7 @@ function realize(T, head, ctx) {
     const src = mesh.material;
     // fresh materials: the exported ones carry blend/transmission settings that render the face patchy
     const opts = { map: src.map, color: 0xffffff, roughness: 0.62, metalness: 0 };
-    if (kind === 'skin') { opts.color = skinFactor; opts.bumpMap = skinBump(T); opts.bumpScale = 1.3; opts.roughness = 0.75; }
+    if (kind === 'skin') { opts.color = skinFactor; opts.bumpMap = skinBump(T); opts.bumpScale = SKIN_BUMP_SCALE; opts.roughness = 0.75; }
     else if (kind === 'eyes') { opts.roughness = 0.25; opts.alphaTest = 0.5; } // the cornea shell is transparent in the texture
     else if (kind === 'hair') { opts.color = hairFactor; opts.alphaTest = 0.4; opts.side = T.DoubleSide; opts.roughness = 0.75; }
     if (kind === 'eyes') opts.color = 0xffffff;
@@ -252,7 +255,7 @@ function realize(T, head, ctx) {
       mesh.material.onBeforeCompile = (sh) => {
         sh.uniforms.eyeTint = { value: tint };
         sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 eyeTint;\nvoid main() {').replace('#include <map_fragment>',
-          '#include <map_fragment>\n{ float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); float mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); float sat = mx > 0.03 ? smoothstep(0.5, 0.75, (mx - mn) / mx) : 0.0; float l = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) * 3.5, 0.3, 1.3); diffuseColor.rgb = mix(diffuseColor.rgb, eyeTint * l, sat); }');
+          '#include <map_fragment>\n{ float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); float mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); float sat = mx > 0.03 ? smoothstep(0.5, 0.75, (mx - mn) / mx) : 0.0; float l = clamp(sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * 2.8, 0.08, 1.3); diffuseColor.rgb = mix(diffuseColor.rgb, eyeTint * l, sat); }');
       };
     }
   };
@@ -279,7 +282,11 @@ function realize(T, head, ctx) {
   const bodyPart = parts.find((q) => q.isBody);
   const bbox = bodyPart.geometry.boundingBox;
   const hair = hairFile(ctx);
-  if (hair) extra.push(['./models/hair_' + hair + '_' + sex + '.glb', 'hair']);
+  if (hair) {
+    const url = ctx.female && ctx.style === 'Long' && store.get(LONG_FEMALE_HAIR)
+      ? LONG_FEMALE_HAIR : './models/hair_' + hair + '_' + sex + '.glb';
+    extra.push([url, url === LONG_FEMALE_HAIR ? 'mintHair' : 'hair']);
+  }
   const beard = beardFile(ctx);
   if (beard) extra.push(['./models/beard_' + beard + '_male.glb', 'hair']);
   for (const [url, kind] of extra) {
@@ -289,7 +296,17 @@ function realize(T, head, ctx) {
       if (!o.isMesh) return;
       const geo = kind === 'hair' && url.includes('/hair_') ? trimFringeSheet(T, o.geometry) : o.geometry;
       const m = new T.Mesh(geo, o.material);
-      if (url.includes('/hair_')) { m.scale.setScalar(1.03); m.position.y = -(top - 0.1) * 0.03; }
+      if (kind === 'mintHair') {
+        m.scale.set(0.235, 0.235, 0.215);
+        m.position.set(0, top + 0.025 - 0.950565 * 0.235, 0.022);
+        m.material = new T.MeshStandardMaterial({ map: o.material.map, roughness: 0.8 });
+        const tint = new T.Color(ctx.hairColor ?? 0x4a3020);
+        m.material.onBeforeCompile = (sh) => {
+          sh.uniforms.hairTint = { value: tint };
+          sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 hairTint;\nvoid main() {').replace('#include <map_fragment>',
+            '#include <map_fragment>\n{ float l = sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = hairTint * clamp(0.5 + 2.0 * l, 0.5, 1.3); }');
+        };
+      } else if (url.includes('/hair_')) { m.scale.setScalar(1.03); m.position.y = -(top - 0.1) * 0.03; }
       if (url.includes('/beard_') && (ctx.beardLength ?? 1) !== 1) {
         // stretch the beard downwards from just below the mouth
         geo.computeBoundingBox();
@@ -297,7 +314,30 @@ function realize(T, head, ctx) {
         m.scale.y = ctx.beardLength;
         m.position.y = pivot * (1 - ctx.beardLength);
       }
-      prep(m, kind);
+      if (kind !== 'mintHair') prep(m, kind);
+      if (ctx.motion && url.includes('/hair_') && ['Long', 'Braided', 'Wild', 'Curly', 'Ponytail'].includes(ctx.style)) {
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox, height = bb.max.y - bb.min.y;
+        if (height > 0.0001) {
+          const shaderKey = [kind, bb.max.y.toFixed(6), height.toFixed(6), (0.018 / m.scale.x).toFixed(6)].join(':');
+          const bend = sh => {
+            sh.uniforms.hairMotion = ctx.motion;
+            sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float hairMotion;\nvoid main() {')
+              .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.x += ${(0.018 / m.scale.x).toFixed(6)} * hairMotion * pow(clamp((${bb.max.y.toFixed(6)} - position.y) / ${height.toFixed(6)}, 0.0, 1.0), 2.0);`);
+          };
+          const previous = m.material.onBeforeCompile;
+          m.material.onBeforeCompile = (sh, renderer) => { previous.call(m.material, sh, renderer); bend(sh); };
+          m.material.customProgramCacheKey = () => 'movingHair' + shaderKey;
+          const shadow = material => {
+            material.onBeforeCompile = bend;
+            material.customProgramCacheKey = () => 'movingHair' + shaderKey;
+            return material;
+          };
+          const opts = { map: m.material.map, alphaTest: m.material.alphaTest, side: m.material.side };
+          m.customDepthMaterial = shadow(new T.MeshDepthMaterial({ ...opts, depthPacking: T.RGBADepthPacking }));
+          m.customDistanceMaterial = shadow(new T.MeshDistanceMaterial(opts));
+        }
+      }
       group.add(m);
     });
   }

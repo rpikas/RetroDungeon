@@ -2165,6 +2165,10 @@ export function createCombatFx(THREE, scene, lookup) {
       a.arm.shoulder.rotation.set(a.armRest.x, a.armRest.y, a.armRest.z);
       if (a.arm.elbow) a.arm.elbow.rotation.x = a.armRest.ex;
     }
+    if (a.offArm && a.offRest) {
+      a.offArm.shoulder.rotation.set(a.offRest.x, a.offRest.y, a.offRest.z);
+      if (a.offArm.elbow) a.offArm.elbow.rotation.x = a.offRest.ex;
+    }
     if (a.twistObj) { a.twistObj.rotation.x = a.twistRest.x; a.twistObj.rotation.y = a.twistRest.y; }
     a.limbs.forEach(l => l.sh.rotation.set(l.rest.x, l.rest.y, l.rest.z));
     if (a.legs) a.legs.forEach(l => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
@@ -2185,27 +2189,32 @@ export function createCombatFx(THREE, scene, lookup) {
     diagonal:   { wind: { x: -2.1, z: -1.0, y: 0, e: -0.9, tw: -0.5, lean: 0 }, hit: { x: -0.9, z: 0.7, y: 0, e: -0.2, tw: 0.55, lean: 0.15 } },
     horizontal: { wind: { x: -1.35, z: -1.5, y: 0, e: -0.8, tw: -0.7, lean: 0 }, hit: { x: -1.4, z: 0.9, y: 0, e: -0.2, tw: 0.8, lean: 0.05 } },
     thrust:     { wind: { x: 0.5, z: -0.1, y: 0, e: -1.7, tw: -0.35, lean: -0.1 }, hit: { x: -1.5, z: 0.05, y: 0, e: -0.05, tw: 0.25, lean: 0.25 } },
-    low:        { wind: { x: 0.3, z: -0.4, y: 0, e: -1.5, tw: -0.3, lean: 0 }, hit: { x: -1.1, z: 0.1, y: 0, e: -0.1, tw: 0.3, lean: 0.3 } }
+    low:        { wind: { x: 0.3, z: -0.4, y: 0, e: -1.5, tw: -0.3, lean: 0 }, hit: { x: -1.1, z: 0.1, y: 0, e: -0.1, tw: 0.3, lean: 0.3 } },
+    dagger:     { wind: { x: 0.1, z: -0.35, y: 0, e: -2.0, tw: -0.15, lean: -0.05 }, hit: { x: -1.15, z: 0.05, y: 0, e: -0.35, tw: 0.2, lean: 0.22 } },
+    chop:       { wind: { x: -2.85, z: -0.45, y: 0, e: -1.15, tw: -0.25, lean: -0.18 }, hit: { x: -0.45, z: 0.3, y: 0, e: -0.25, tw: 0.35, lean: 0.4 } },
+    sweep:      { wind: { x: -1.2, z: -1.15, y: 0, e: -1.0, tw: -0.65, lean: -0.05 }, hit: { x: -1.2, z: 0.75, y: 0, e: -0.35, tw: 0.7, lean: 0.1 } }
   };
 
   // Unarmed blows reuse the weapon swing poses, mirrored for the left arm.
   const FISTS = { punch: 'thrust', hook: 'horizontal', smash: 'overhead' };
   function fistPose(limb, key, q) {
     const s = SWINGS[key];
-    const ph = swingPhase(q);
+    const weights = swingWeights(q);
     const m = limb.mirror;
-    const blend = (w, h, r) => (ph < 0 ? lerp(r, w, -ph) : lerp(w, h, ph));
+    const blend = (w, h, r) => r + (w - r) * weights.wind + (h - r) * weights.hit;
     return {
       x: blend(s.wind.x, s.hit.x, limb.rest.x), y: blend(s.wind.y, s.hit.y, limb.rest.y), z: blend(s.wind.z * m, s.hit.z * m, limb.rest.z),
       tw: blend(s.wind.tw * m, s.hit.tw * m, 0), lean: blend(s.wind.lean, s.hit.lean, 0)
     };
   }
 
-  function swingPhase(q) {
-    // Slow wind-up, fast strike, then a longer recovery. Returns blend between wind (0) and hit (1) poses.
-    if (q < 0.4) return -ease(q / 0.4);          // -1..0: coming up to the wind-up pose
-    if (q < 0.6) return ease((q - 0.4) / 0.2);   // 0..1: the strike
-    return 1 - ease((q - 0.6) / 0.4) * 2;         // 1..-1: back to rest
+  function swingWeights(q) {
+    if (q < 0.4) return { wind: ease(q / 0.4), hit: 0 };
+    if (q < 0.6) {
+      const hit = ease((q - 0.4) / 0.2);
+      return { wind: 1 - hit, hit };
+    }
+    return { wind: 0, hit: 1 - ease((q - 0.6) / 0.4) };
   }
 
   // The body being raised keeps lying where it is, so it is not driven like a fighter.
@@ -2404,8 +2413,9 @@ export function createCombatFx(THREE, scene, lookup) {
       // The off hand fetches an arrow from the quiver, nocks it and draws.
       const off = archer ? from.o.userData.arms?.find(a => a !== from.arm) : null;
       if (off) {
+        const rest = from.offArm === off ? from.offRest : null;
         from.offArm = off;
-        from.offRest = { x: off.shoulder.rotation.x, y: off.shoulder.rotation.y, z: off.shoulder.rotation.z, ex: off.elbow ? off.elbow.rotation.x : 0 };
+        from.offRest = rest ?? { x: off.shoulder.rotation.x, y: off.shoulder.rotation.y, z: off.shoulder.rotation.z, ex: off.elbow ? off.elbow.rotation.x : 0 };
         const arrow = projectileMesh('bow');
         arrow.scale.setScalar(1.3);
         arrow.rotation.x = Math.PI / 2;
@@ -2417,10 +2427,14 @@ export function createCombatFx(THREE, scene, lookup) {
     }
     if (from && to) {
       const weapon = String(from.o.userData.weaponKind ?? 'none').toLowerCase();
-      const pierce = /spear|dagger|staff|lance|pike|rapier|dart/.test(weapon);
       const canKick = !!(from.legs && from.legs.length === 2);
       if (from.arm) {
-        state.style = pierce ? pick(['thrust', 'thrust', 'low', 'overhead']) : pick(['overhead', 'diagonal', 'horizontal', 'diagonal', 'thrust']);
+        const styles = weapon === 'dagger' ? ['dagger', 'dagger', 'low']
+          : weapon === 'spear' ? ['thrust', 'thrust', 'low']
+          : weapon === 'staff' ? ['sweep', 'thrust', 'sweep']
+          : weapon === 'axe' || weapon === 'mace' ? ['chop', 'chop', 'diagonal']
+          : ['overhead', 'diagonal', 'horizontal', 'diagonal', 'thrust'];
+        state.style = pick(styles);
         if (canKick && Math.random() < 0.15) state.style = 'kick';
       } else if (from.limbs.length) {
         state.style = pick(canKick ? ['punch', 'punch', 'hook', 'hook', 'smash', 'kick'] : ['punch', 'hook', 'smash']);
@@ -2439,7 +2453,7 @@ export function createCombatFx(THREE, scene, lookup) {
       const angle = from.angle;
       const ca = Math.cos(angle), sa = Math.sin(angle);
       const approach = new THREE.Vector3(dir.x * ca - dir.z * sa, 0, dir.x * sa + dir.z * ca);
-      const reach = ({ thrust: 1.9, low: 1.9, punch: 1.7, kick: 1.8, smash: 1.6 }[state.style] ?? 1.5) + Math.random() * 0.3;
+      const reach = ({ thrust: 1.9, low: 1.9, dagger: 1.3, sweep: 1.8, punch: 1.7, kick: 1.8, smash: 1.6 }[state.style] ?? 1.5) + Math.random() * 0.3;
       const goal = tp.clone().addScaledVector(approach, -reach).sub(fp);
       goal.y = 0;
       if (still || gap < reach + 0.4) goal.set(0, 0, 0);
@@ -2467,7 +2481,7 @@ export function createCombatFx(THREE, scene, lookup) {
     let trail;
     const yaw = Math.atan2(dir.x, dir.z);
     const off = step.t === 'hit' ? 0 : (Math.random() < 0.5 ? -0.7 : 0.7);
-    const straight = ['thrust', 'low', 'punch', 'kick'].includes(state.style);
+    const straight = ['thrust', 'low', 'dagger', 'punch', 'kick'].includes(state.style);
     if (straight) {
       trail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.05, 1.8, 6), hitMat);
       trail.rotation.set(Math.PI / 2, 0, 0);
@@ -2480,8 +2494,8 @@ export function createCombatFx(THREE, scene, lookup) {
       trail = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.03, 6, 24, Math.PI * 0.75), hitMat);
       const holder = new THREE.Group();
       holder.add(trail);
-      trail.rotation.z = state.style === 'overhead' ? Math.PI * 0.62 : Math.PI * 0.12;
-      if (state.style === 'horizontal') holder.rotation.set(Math.PI / 2, 0, 0);
+      trail.rotation.z = state.style === 'overhead' || state.style === 'chop' ? Math.PI * 0.62 : Math.PI * 0.12;
+      if (state.style === 'horizontal' || state.style === 'sweep') holder.rotation.set(Math.PI / 2, 0, 0);
       const outer = new THREE.Group();
       outer.add(holder);
       outer.rotation.y = yaw + Math.PI / 2;
@@ -2551,8 +2565,8 @@ export function createCombatFx(THREE, scene, lookup) {
       }
     } else if (state.style === 'kick') {
       if (q > 0 && q < 1) {
-        const ph = swingPhase(q);
-        const bl = (w, h) => (ph < 0 ? lerp(0, w, -ph) : lerp(w, h, ph));
+        const weights = swingWeights(q);
+        const bl = (w, h) => w * weights.wind + h * weights.hit;
         from.kickLeg = { idx: state.kickIdx, hip: bl(0.5, -1.4), knee: bl(1.1, 0.12) };
         from.lean += bl(-0.2, 0.12);
         from.twist += bl(-0.2, 0.25) * (state.kickIdx ? 1 : -1);
@@ -2575,8 +2589,8 @@ export function createCombatFx(THREE, scene, lookup) {
     } else {
       // Animals pounce: rear up, then dip the head and hop through the target.
       if (q > 0 && q < 1) {
-        const ph = swingPhase(q);
-        from.pitch += ph < 0 ? ph * 0.3 : -ph * 0.4;
+        const weights = swingWeights(q);
+        from.pitch -= weights.wind * 0.3 + weights.hit * 0.4;
         from.hop += Math.max(0, Math.sin(q * Math.PI)) * 0.25;
       }
     }
@@ -2584,6 +2598,7 @@ export function createCombatFx(THREE, scene, lookup) {
     const impactAt = state.ranged ? state.impactAt : 0.42;
     if (!state.triggered && p >= impactAt) {
       state.triggered = true;
+      state.block = step.t !== 'hit' && !!to.o.userData.hasShield && !!to.o.userData.arms?.some(a => a !== to.arm) && Math.random() < 0.5;
       impact(state);
     }
     if (state.triggered) {
@@ -2594,14 +2609,33 @@ export function createCombatFx(THREE, scene, lookup) {
         to.rec.addScaledVector(state.dir, force * env);
         to.roll += env * 0.18 * (state.goal.x > 0 ? 1 : -1);
         to.pitch -= env * 0.12;
+        to.lean -= env * 0.18;
+        if (to.arm && !to.attacking && !to.casting) {
+          const rest = to.armRest;
+          to.armPose = { x: lerp(rest.x, -0.55, env), y: rest.y, z: lerp(rest.z, -0.18, env), e: lerp(rest.ex, -0.8, env) };
+        }
+      } else if (state.block && !to.attacking && !to.casting) {
+        const off = to.o.userData.arms?.find(a => a !== to.arm);
+        if (off) {
+          if (to.offArm !== off) {
+            to.offArm = off;
+            to.offRest = { x: off.shoulder.rotation.x, y: off.shoulder.rotation.y, z: off.shoulder.rotation.z, ex: off.elbow?.rotation.x ?? 0 };
+          }
+          const r = to.offRest;
+          to.pose2 = { x: lerp(r.x, -1.1, env), y: r.y, z: lerp(r.z, 0.25, env), ex: lerp(r.ex, -0.8, env) };
+          to.rec.addScaledVector(state.dir, 0.12 * env);
+          to.lean -= 0.08 * env;
+        }
       } else {
         // Dodge: step sideways, away from the swing.
         const sgn = state.goal.x * state.dir.z - state.goal.z * state.dir.x >= 0 ? 1 : -1;
         to.rec.add(new THREE.Vector3(state.dir.z * sgn, 0, -state.dir.x * sgn).multiplyScalar(0.9 * env));
         to.hop += env * 0.12;
+        to.roll += sgn * env * 0.2;
+        to.twist += sgn * env * 0.15;
       }
     }
-    if (p >= 1) { from.stay.add(state.goal); if (state.handArrow) { state.handArrow.removeFromParent(); state.handArrow = null; } if (state.ranged) { from.pose2 = null; from.offArm = null; } }
+    if (p >= 1) { from.stay.add(state.goal); if (state.handArrow) { state.handArrow.removeFromParent(); state.handArrow = null; } if (state.ranged) from.pose2 = null; }
     return p >= 1;
   }
 
@@ -2609,8 +2643,8 @@ export function createCombatFx(THREE, scene, lookup) {
   function swingPose(a, style, q) {
     const s = SWINGS[style];
     const rest = a.armRest;
-    const ph = swingPhase(q);
-    const blend = (w, h, r) => (ph < 0 ? lerp(r, w, -ph) : lerp(w, h, ph));
+    const weights = swingWeights(q);
+    const blend = (w, h, r) => r + (w - r) * weights.wind + (h - r) * weights.hit;
     return {
       x: blend(s.wind.x, s.hit.x, rest.x), y: blend(s.wind.y, s.hit.y, rest.y), z: blend(s.wind.z, s.hit.z, rest.z),
       e: blend(s.wind.e, s.hit.e, rest.ex), tw: blend(s.wind.tw, s.hit.tw, 0), lean: blend(s.wind.lean, s.hit.lean, 0)
@@ -2679,7 +2713,7 @@ export function createCombatFx(THREE, scene, lookup) {
       o.position.set(x, a.home.y + gy + a.hop - 0.48 * (o.scale.y || 1) * a.kneel, z);
 
       const moved = Math.hypot(x - a.lastPos.x, z - a.lastPos.z) / Math.max(dt, 1e-4);
-      a.speed = lerp(a.speed, moved, 0.25);
+      a.speed = lerp(a.speed, moved, 1 - Math.exp(-dt * 17));
       a.lastPos.set(x, o.position.y, z);
       const amp = Math.min(1, a.speed / 1.8);
 
@@ -2694,20 +2728,21 @@ export function createCombatFx(THREE, scene, lookup) {
         a.stride += dt * (4 + a.speed * 3);
         a.legs.forEach((leg, i) => {
           const ph = a.stride + i * Math.PI;
-          leg.hip.rotation.x = -Math.sin(ph) * 0.55 * amp;
-          leg.knee.rotation.x = Math.max(0, Math.cos(ph)) * 0.8 * amp;
+          let hip = -Math.sin(ph) * 0.55 * amp;
+          let knee = Math.max(0, Math.cos(ph)) * 0.8 * amp;
+          if (a.kickLeg) {
+            hip = i === a.kickLeg.idx ? a.kickLeg.hip : 0.05;
+            knee = i === a.kickLeg.idx ? a.kickLeg.knee : 0.1;
+          }
+          if (a.kneel > 0 && a.legs.length === 2) {
+            hip = lerp(hip, i === 0 ? -1.45 : 0.1, a.kneel);
+            knee = lerp(knee, i === 0 ? 1.5 : 1.55, a.kneel);
+          }
+          const blend = 1 - Math.exp(-dt * 16);
+          leg.hip.rotation.x = angleLerp(leg.hip.rotation.x, hip, blend);
+          leg.knee.rotation.x = angleLerp(leg.knee.rotation.x, knee, blend);
+          if (leg.boot) leg.boot.rotation.x = angleLerp(leg.boot.rotation.x, -(leg.hip.rotation.x + leg.knee.rotation.x) * 0.5, blend);
         });
-        if (a.kickLeg) {
-          const kl = a.legs[a.kickLeg.idx], other = a.legs[1 - a.kickLeg.idx];
-          kl.hip.rotation.x = a.kickLeg.hip; kl.knee.rotation.x = a.kickLeg.knee;
-          if (other) { other.hip.rotation.x = 0.05; other.knee.rotation.x = 0.1; }
-        }
-        if (a.kneel > 0 && a.legs.length === 2) {
-          // one knee on the ground: the front foot flat, the back shin lying along the floor
-          const [front, back] = a.legs, k = a.kneel;
-          front.hip.rotation.x = lerp(front.hip.rotation.x, -1.45, k); front.knee.rotation.x = lerp(front.knee.rotation.x, 1.5, k);
-          back.hip.rotation.x = lerp(back.hip.rotation.x, 0.1, k); back.knee.rotation.x = lerp(back.knee.rotation.x, 1.55, k);
-        }
       } else {
         o.position.y += Math.abs(Math.sin(a.stride)) * 0.05 * amp;
         a.stride += dt * (4 + a.speed * 3);
@@ -2751,6 +2786,7 @@ export function createCombatFx(THREE, scene, lookup) {
         a.twistObj.rotation.y = angleLerp(a.twistObj.rotation.y, a.twistRest.y + a.twist, 1 - Math.exp(-dt * 20));
         a.twistObj.rotation.x = angleLerp(a.twistObj.rotation.x, a.twistRest.x + a.lean, 1 - Math.exp(-dt * 20));
       }
+      a.o.userData.animateSecondary?.(dt, Math.max(amp, Math.abs(a.twist), Math.abs(a.lean)), a.stride);
     }
   }
 

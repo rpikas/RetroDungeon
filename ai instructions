@@ -11117,3 +11117,57 @@ Failure: status steps up one (Dead -> Ashes). Di on Ashes says '"KADORTO" NEEDED
 target 'NOT DEAD'; success shows 'EXCELSIOR', failure 'OOPPS!'.
 
 refer to this link in the excel that compare code for wizardy https://github.com/snafaru/Wizardry.Code
+
+can you use meshy AI to improve the charaters, so they look more realistic (changed to Hunyuan3D,
+run locally: generate a plate-armour Fighter mesh, then integrate it in Eldoria as realistic
+armour, hybrid approach keeping the MPFB head/hair/appearance system)
+
+tidy the hands then start extending this to other classes and armor types, such as chain, leather
+and robes
+
+run the new armors through the animation poses next
+
+clean up the hem edges and the robe's raised-arm sleeves
+
+male fighter in plate does not look like in the sample picture [image: copilot-image-d9ea2a.png]
+
+the hand holding a mace does not look good here
+[image: copilot-image-d55041.png]
+
+The poistion of items like mini map combatlog and other should have the same position when starting
+eldorian as last time when quiting it
+
+There is a problem with tht animation in Eldorian when holding weapons
+[image: copilot-image-736b4f.png]
+
+can you please start working on that
+
+The part of the helmet in front of the nose is not connected to helmet. can you use the new way of
+finding better 3d models to improve hemets, hair and hats? [image: copilot-image-34d345.png]
+
+i want to contine to impove the charaters, for exampel the ones without armor, can you do that?
+
+can you give me a plan I want to keep improving the charaters animation in Eldorian
+
+ok, start with shoulders, wrists and weapon grips.
+
+do it
+
+please continue to suggest improvement we could to Eldorian animations
+
+do all of them in that order
+
+I want to be able to use Maps from to create a landscape in Eldorian.
+[image: copilot-image-d10fe9.png] can you use this map image to add Everfrost peaks west of the
+mountain 3D, using Godot with workflow
+Import map reference image.
+Trace terrain outlines.
+Generate terrain.
+Add roads, rivers, mountains.
+
+in settings make it possible to define proability to encounter monsters outdoor
+
+and the black bourrow south of everfrost [image: copilot-image-5d2a15.png]
+
+If you can add level 2 in black burrow [image: copilot-image-c8533d.png] and level 3 found here:
+https://eqatlas.ca/map/blackburrow

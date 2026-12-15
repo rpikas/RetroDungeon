@@ -1,6 +1,7 @@
 // Procedural Eldoria: seeded fBm terrain, rivers/lakes at a water level, biomes by height and moisture.
 import { CITY, STATIONS, HALAS, halasDist } from './citylayout.js';
-import { applyLandmarks, surfaceAt, walkHeight, isBlocked, everfrostSnow, LAKE, CANAL_SEG, WATER_Y, mountainRise, LAKE_COLOR_AT, inPortalCut, inExitClearing } from './landmarks.js';
+import { applyLandmarks, surfaceAt, walkHeight, isBlocked, everfrostSnow, LAKE, CANAL_SEG, WATER_Y, mountainRise, LAKE_COLOR_AT, inPortalCut, inExitClearing, inBlackburrowClearing } from './landmarks.js';
+import { everfrostMasks } from './everfrost.js';
 function mulberry(seed) {
   let a = seed >>> 0;
   return () => {
@@ -551,6 +552,10 @@ float wxPuddle = 0.0;`)
       if (LAKE_COLOR_AT(x, z) && h < WATER_Y + 0.8) c.lerp(new THREE.Color(0xb9a97a), 0.9);
       const es = everfrostSnow(x, z);
       if (es > 0) c.lerp(new THREE.Color(0xf2f6fc), es);
+      const ef = everfrostMasks(x, z);
+      if (ef.road) c.lerp(new THREE.Color(0xbcc9cf), ef.road * ef.region * 0.8);
+      if (ef.river) c.lerp(new THREE.Color(0x7fb7d2), ef.river * ef.region * 0.9);
+      if (ef.ridge) c.lerp(new THREE.Color(0xa6b6c3), Math.min(0.65, ef.ridge / 65) * ef.region);
       colors.set([c.r, c.g, c.b], i * 3);
     }
     const keep = [];
@@ -578,7 +583,9 @@ float wxPuddle = 0.0;`)
       const m = moistureAt(x, z);
       if (h < WATER_LEVEL + 1.5 || h > 45) continue;
       if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 10) continue;
-      if (halasDist(x, z) < 60 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z)) continue;
+      if (halasDist(x, z) < 60 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z)) continue;
+      const ef = everfrostMasks(x, z);
+      if (ef.region > 0.5 && (ef.road > 0.15 || ef.river > 0.15 || ef.ridge > 10)) continue;
       if (STATIONS.some(s => Math.hypot(x - s.x, z - s.z) < 30)) continue;
       if (Math.hypot(x - clearing.x, z - clearing.z) < clearing.r) continue;
       if (rnd() > (m > 0.58 ? 0.9 : m > 0.42 ? 0.2 : 0.05)) continue;

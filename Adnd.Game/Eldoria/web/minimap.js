@@ -2,6 +2,8 @@
 // A second, larger overview (the world map) can be toggled with M.
 import { CITY, PLACES, ROADS, STATIONS, DUNGEON_ENTRANCE, HALAS, halasDist } from './citylayout.js';
 import { mountainRise, everfrostSnow } from './landmarks.js';
+import { everfrostPaths, everfrostMasks, everfrostLabel } from './everfrost.js';
+import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
 
 const SIZE = 320;          // on-screen pixels
 const CELL = 4;            // world units per map cell
@@ -21,6 +23,8 @@ const colorAt = (world, x, z) => {
   if (hd < 0) return '#f2f6fc';
   if (hd < 14) return '#9ec8e6';
   if (world.surfaceAt(x, z) > 1) return '#2a6f9e';
+  const ef = everfrostMasks(x, z);
+  if (ef.region > 0.4 && ef.ridge > 16) return '#a6b6c3';
   if (everfrostSnow(x, z) > 0.5) return '#f2f6fc';
   if (mountainRise(x, z) > 20) return mountainRise(x, z) > 80 ? '#f2f4f7' : '#8d8d92';
   return world.heightAt(x, z) > 62 ? '#f2f4f7' : (COLORS[world.terrainAt(x, z)] ?? '#4f7f35');
@@ -37,6 +41,14 @@ function drawRoads(g, sx, sz, k) {
     g.beginPath();
     r.pts.forEach(([x, z], i) => (i ? g.lineTo(sx + x * k, sz + z * k) : g.moveTo(sx + x * k, sz + z * k)));
     g.strokeStyle = '#d8c89a'; g.lineWidth = Math.max(2, r.width * k);
+    g.stroke();
+  }
+  for (const r of everfrostPaths) {
+    if (r.pts.length < 2) continue;
+    g.beginPath();
+    r.pts.forEach(([x, z], i) => (i ? g.lineTo(sx + x * k, sz + z * k) : g.moveTo(sx + x * k, sz + z * k)));
+    g.strokeStyle = r.kind === 'river' ? '#7fb7d2' : '#bcc9cf';
+    g.lineWidth = Math.max(2, r.width * 2 * k);
     g.stroke();
   }
 }
@@ -66,6 +78,9 @@ function drawCity(g, sx, sz, k, labelSize, dots) {
   const hx = sx + HALAS.labelAt[0] * k, hz = sz + HALAS.labelAt[1] * k;
   g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText(HALAS.name, hx, hz);
   g.fillStyle = '#d8ecff'; g.fillText(HALAS.name, hx, hz);
+  const ex = sx + everfrostLabel.pos[0] * k, ez = sz + everfrostLabel.pos[1] * k;
+  g.strokeText(everfrostLabel.name, ex, ez);
+  g.fillText(everfrostLabel.name, ex, ez);
 }
 
 // Dragonfly stations: an orange diamond with the station name.
@@ -85,6 +100,11 @@ function drawStations(g, sx, sz, k, labelSize) {
   g.strokeStyle = '#201400'; g.lineWidth = 1.5; g.strokeRect(x - 5, y - 5, 10, 10);
   g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText('Dungeon', x, y + 18);
   g.fillStyle = '#ffb0b0'; g.fillText('Dungeon', x, y + 18);
+  const b = BLACKBURROW_ENTRANCE, bx = sx + b.x * k, bz = sz + b.z * k;
+  g.fillStyle = '#c04040'; g.fillRect(bx - 5, bz - 5, 10, 10);
+  g.strokeStyle = '#201400'; g.lineWidth = 1.5; g.strokeRect(bx - 5, bz - 5, 10, 10);
+  g.lineWidth = 3; g.strokeText('Blackburrow', bx, bz + 18);
+  g.fillStyle = '#ffb0b0'; g.fillText('Blackburrow', bx, bz + 18);
 }
 
 function drawArrow(g, x, y, yaw, s) {

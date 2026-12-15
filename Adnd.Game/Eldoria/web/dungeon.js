@@ -184,10 +184,14 @@ function makeMaterials(T, tex) {
   };
 }
 
-export function createDungeon(T, scene, levelNo, seed = 1) {
-  const L = generateLevel(levelNo, seed);
+export function createDungeon(T, scene, levelNo, seed = 1, layout = null) {
+  const L = layout ?? generateLevel(levelNo, seed);
   const tex = makeTextures(T);
   const mats = makeMaterials(T, tex);
+  if (layout) {
+    mats.wall = new T.MeshStandardMaterial({ color: 0x686257, roughness: 1, flatShading: true });
+    mats.corridorFloor = new T.MeshStandardMaterial({ color: 0x625747, roughness: 1 });
+  }
   const glowTex = glowTexture(T);
   const rnd = mulberry(seed * 31 + levelNo * 977);
   const group = new T.Group();
@@ -219,6 +223,19 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
     mesh.frustumCulled = false;
     group.add(mesh);
   }
+  if (L.pit) {
+    const pit = new T.Mesh(new T.CircleGeometry(1, 32).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: 0x080a0c }));
+    pit.scale.set(L.pit.rx, 1, L.pit.rz);
+    pit.position.set(L.pit.x, -1.5, L.pit.z);
+    group.add(pit);
+  }
+  if (L.water?.length) {
+    const water = new T.InstancedMesh(floorGeo,
+      new T.MeshStandardMaterial({ color: 0x466b79, roughness: 0.45, metalness: 0.1 }), L.water.length);
+    L.water.forEach(([x, z], i) => { m4.makeTranslation((x + 0.5) * BLOCK, 0.025, (z + 0.5) * BLOCK); water.setMatrixAt(i, m4); });
+    water.frustumCulled = false; group.add(water);
+  }
 
   // ---- walls and doors -----------------------------------------------------------------------------------------
   const walls = [];
@@ -239,7 +256,14 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
 
   const boxGeo = new T.BoxGeometry(1, 1, 1);
   const plain = walls.filter(w => !w.secret);
-  const wallMesh = new T.InstancedMesh(boxGeo, mats.wall, Math.max(1, plain.length));
+  const wallGeo = layout ? new T.BoxGeometry(1, 1, 1, 4, 3, 2) : boxGeo;
+  if (layout) {
+    const p = wallGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + fbm(p.getX(i) * 2, p.getY(i) * 2, p.getZ(i) * 2) * 0.06,
+      p.getY(i), p.getZ(i) + fbm(p.getX(i) * 2 + 3, p.getY(i) * 2, p.getZ(i) * 2) * 0.08);
+    wallGeo.computeVertexNormals();
+  }
+  const wallMesh = new T.InstancedMesh(wallGeo, mats.wall, Math.max(1, plain.length));
   const quat = new T.Quaternion(), pos = new T.Vector3(), scl = new T.Vector3();
   const up = new T.Vector3(0, 1, 0);
   const wallMatrix = (key, len, height) => {
@@ -404,9 +428,21 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
     }
     group.add(g);
   }
-  buildStairs(L.stairs.up);
+  if (L.stairs.up) buildStairs(L.stairs.up);
   if (L.stairs.down) buildStairs(L.stairs.down);
-  buildStairs(L.stairs.elevator);
+  if (L.stairs.elevator) buildStairs(L.stairs.elevator);
+  for (const portal of L.portals ?? []) {
+    const marker = new T.Mesh(new T.RingGeometry(1.0, 1.25, 24).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: portal.toId === null ? 0x976f53 : 0xd5be82 }));
+    marker.position.set(portal.x, 0.04, portal.z);
+    const label = new T.Sprite(new T.SpriteMaterial({ map: signTexture(T, portal.label), transparent: true }));
+    label.position.set(portal.x, 3.2, portal.z); label.scale.set(4, 1, 1);
+    group.add(marker, label);
+  }
+  for (const spot of L.landmarks ?? []) {
+    const label = new T.Sprite(new T.SpriteMaterial({ map: signTexture(T, spot.label), transparent: true }));
+    label.position.set(spot.x, 3.2, spot.z); label.scale.set(4, 1, 1); group.add(label);
+  }
 
   // ---- furniture -------------------------------------------------------------------------------------------------
   function roomWallSpots(room) {
@@ -609,7 +645,7 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
   function roomAt(x, z) { return L.roomAt(Math.floor(x / BLOCK), Math.floor(z / BLOCK)); }
 
   function stairNear(p) {
-    for (const s of [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
+    for (const s of L.portals ?? [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
       if (s && Math.hypot(p.x - s.x, p.z - s.z) < s.r) return s;
     }
     return null;
@@ -659,7 +695,7 @@ export function createDungeon(T, scene, levelNo, seed = 1) {
   const TRAP_KINDS = ['pit', 'spikes', 'block', 'dart', 'fire', 'gas'];
   const TRAP_COLOR = { pit: 0x050505, spikes: 0x050505, block: 0x6a6560, dart: 0x6a6a72, fire: 0x8a2a14, gas: 0x3a6a2a };
   const traps = [];
-  const stairSpots = [L.stairs.up, L.stairs.down, L.stairs.elevator].filter(Boolean);
+  const stairSpots = (L.portals ?? [L.stairs.up, L.stairs.down, L.stairs.elevator]).filter(Boolean);
   const trapRnd = mulberry(seed * 7919 + levelNo * 104729);
   L.owner.forEach((row, bz) => row.forEach((o, bx) => {
     if (o === -1 || !open(bx, bz)) return;

@@ -238,6 +238,7 @@ export function createNpcs(T, scene, city) {
         n.drink -= dt;
         if (n.drink < 0) n.drink = 4 + Math.random() * 5;
         sitPose(fig, n, t);
+        fig.userData.animateSecondary(dt, 0, n.phase);
         continue;
       }
       if (n.wait > 0) {
@@ -254,6 +255,7 @@ export function createNpcs(T, scene, city) {
       }
       if (n.kind === 'stand') n.amt = 0;
       pose(fig, n.phase, n.amt);
+      fig.userData.animateSecondary(dt, n.amt, n.phase);
       if (n.amt < 0.05) {
         // standing still: a slight sway, and chatting villagers gesture now and then
         body.rotation.y = Math.sin(t * 0.5 + n.seed) * (n.sway ?? 0.05);

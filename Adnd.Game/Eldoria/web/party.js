@@ -51,7 +51,7 @@ export function createParty(THREE, world, members, opts = {}) {
   const leader = new THREE.Object3D();
   group.add(leader);
   let heading = 0;
-  let walk = 0;
+  let walk = 0, walkAmount = 0;
   const dead = figures.map(() => false);
   figures.forEach(f => { f.rotation.order = 'YXZ'; });
 
@@ -84,21 +84,49 @@ export function createParty(THREE, world, members, opts = {}) {
   leader.position.set(sx, ground(sx, sz), sz);
 
   // Rotation about x: negative swings a hanging limb forward, positive swings it back.
-  function pose(fig, phase, amount) {
+  function pose(fig, phase, amount, dt) {
     const { legs, arms, body, armed } = fig.userData;
     const armSwing = armed ? 0.25 : 0.55;
+    const blend = dt === undefined ? 1 : 1 - Math.exp(-12 * dt);
+    const toward = (current, target) => current + (target - current) * blend;
+    const scale = fig.scale.y, forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
+    const footPoint = (leg, hip, knee) => {
+      const side = leg.hip.position.x * scale;
+      const reach = (-Math.sin(hip) * 0.46 - Math.sin(hip + knee) * 0.47) * scale;
+      return { x: fig.position.x + Math.cos(heading) * side + forwardX * reach,
+        z: fig.position.z - Math.sin(heading) * side + forwardZ * reach };
+    };
     legs.forEach((leg, i) => {
       const p = phase + i * Math.PI;
-      leg.hip.rotation.x = -Math.sin(p) * 0.55 * amount + (1 - amount) * leg.hip.rotation.x * 0.8 * (amount === 0 ? 1 : 0);
-      leg.knee.rotation.x = Math.max(0, Math.cos(p)) * 0.85 * amount + (amount === 0 ? leg.knee.rotation.x * 0.8 : 0);
+      let hip = -Math.sin(p) * 0.55 * amount, knee = Math.max(0, Math.cos(p)) * 0.85 * amount;
+      const foot = footPoint(leg, hip, knee);
+      const planted = 1 - amount * Math.max(0, Math.cos(p));
+      const rise = Math.max(-0.12, Math.min(0.12, (ground(foot.x, foot.z) - ground(fig.position.x, fig.position.z)) / scale)) * planted;
+      if (Math.abs(rise) > 0.0001) {
+        const down = Math.cos(hip) * 0.46 + Math.cos(hip + knee) * 0.47 - rise;
+        const ahead = -Math.sin(hip) * 0.46 - Math.sin(hip + knee) * 0.47;
+        const length = Math.max(0.011, Math.min(0.93, Math.hypot(down, ahead)));
+        knee = Math.acos(Math.max(-1, Math.min(1, (length * length - 0.46 ** 2 - 0.47 ** 2) / (2 * 0.46 * 0.47))));
+        hip = Math.atan2(-ahead, down) - Math.atan2(0.47 * Math.sin(knee), 0.46 + 0.47 * Math.cos(knee));
+      }
+      leg.hip.rotation.x = toward(leg.hip.rotation.x, hip);
+      leg.knee.rotation.x = toward(leg.knee.rotation.x, knee);
     });
     arms.forEach((arm, i) => {
       const p = phase + (1 - i) * Math.PI;   // arm opposes the leg on its own side
-      arm.shoulder.rotation.x = -Math.sin(p) * armSwing * amount + (amount === 0 ? arm.shoulder.rotation.x * 0.8 : 0);
-      arm.elbow.rotation.x = -0.15 - Math.max(0, Math.sin(p)) * 0.5 * amount;
+      arm.shoulder.rotation.x = toward(arm.shoulder.rotation.x, -Math.sin(p) * armSwing * amount);
+      arm.elbow.rotation.x = toward(arm.elbow.rotation.x, -0.15 - Math.max(0, Math.sin(p)) * 0.5 * amount);
     });
-    body.position.y = amount === 0 ? body.position.y * 0.8 : Math.abs(Math.cos(phase)) * 0.035;
-    body.rotation.y = Math.sin(phase) * 0.05 * amount;
+    body.position.y = toward(body.position.y, Math.abs(Math.cos(phase)) * 0.035 * amount);
+    body.rotation.y = toward(body.rotation.y, Math.sin(phase) * 0.05 * amount);
+    const sample = 0.12 * scale;
+    legs.forEach((leg, i) => {
+      const foot = footPoint(leg, leg.hip.rotation.x, leg.knee.rotation.x);
+      const slope = -Math.atan2(ground(foot.x + forwardX * sample, foot.z + forwardZ * sample) - ground(foot.x - forwardX * sample, foot.z - forwardZ * sample), 2 * sample);
+      const planted = 1 - amount * Math.max(0, Math.cos(phase + i * Math.PI));
+      const angle = Math.max(-0.65, Math.min(0.65, slope - leg.hip.rotation.x - leg.knee.rotation.x)) * planted;
+      leg.boot.rotation.x = toward(leg.boot.rotation.x, angle);
+    });
   }
 
   const mounted = figures.map(() => false);
@@ -137,6 +165,7 @@ export function createParty(THREE, world, members, opts = {}) {
       leg.hip.rotation.z = out * 0.15;
       leg.knee.rotation.x = 1.9;
       leg.knee.rotation.z = -out * 0.15;
+      leg.boot.rotation.x = 0;
     });
     arms.forEach(arm => { arm.shoulder.rotation.x = -0.5; arm.elbow.rotation.x = -0.7; });
   }
@@ -155,6 +184,7 @@ export function createParty(THREE, world, members, opts = {}) {
       leg.hip.rotation.x = 0.25 + Math.sin(t * 2 + i) * 0.06;
       leg.hip.rotation.z = (i === 0 ? 1 : -1) * 0.06;
       leg.knee.rotation.x = 0.2 + Math.sin(t * 2.4 + i) * 0.08;
+      leg.boot.rotation.x = 0;
     });
     arms.forEach((arm, i) => {
       arm.shoulder.rotation.x = moving ? -2.9 : -0.5 + Math.sin(t * 1.5) * 0.08;
@@ -173,7 +203,7 @@ export function createParty(THREE, world, members, opts = {}) {
   const formation = new Map();   // smoothed slot offsets per member
   let resolver = opts.city ? (x, z) => opts.city.resolve(x, z) : null;
 
-  function layout(moving) {
+  function layout(moving, dt) {
     const sin = Math.sin(heading), cos = Math.cos(heading);
     const alive = figures.map((_, i) => i).filter(i => !dead[i]);
     const rowGap = alive.some(isRiding) ? 3.4 : 2.3;
@@ -237,8 +267,9 @@ export function createParty(THREE, world, members, opts = {}) {
           mounts[fi].visible = parked[fi] && parkedShown;
           if (mounts[fi].visible) mounts[fi].userData.tick?.(performance.now() / 1000 + fi);
         }
-        pose(fig, walk + k * 0.9, moving ? 1 : 0);
+        pose(fig, walk + k * 0.9, walkAmount, dt);
       }
+      fig.userData.animateSecondary(dt ?? 0, alt > 0.05 || isRiding(fi) ? (moving ? 1 : 0) : walkAmount, walk + k * 0.9);
     });
 
     // The dead lie on their backs, head first, dragged by the living from the rear.
@@ -271,7 +302,7 @@ export function createParty(THREE, world, members, opts = {}) {
       fig.rotation.set(-Math.PI / 2, heading + Math.PI, 0);
       const { legs, arms, body } = fig.userData;
       if (mounts[i]) mounts[i].visible = false;
-      legs.forEach(l => { l.hip.rotation.x = 0; l.hip.rotation.z = 0; l.knee.rotation.x = 0; l.knee.rotation.z = 0; });
+      legs.forEach(l => { l.hip.rotation.x = 0; l.hip.rotation.z = 0; l.knee.rotation.x = 0; l.knee.rotation.z = 0; l.boot.rotation.x = 0; });
       arms.forEach((arm, j) => { arm.shoulder.rotation.x = 0; arm.shoulder.rotation.z = (j === 0 ? 1 : -1) * 0.25; arm.elbow.rotation.x = 0; });
       body.position.y = 0;
       body.rotation.y = 0;
@@ -288,7 +319,7 @@ export function createParty(THREE, world, members, opts = {}) {
     fig.rotation.set(1.4, heading, 0);
     body.position.y = 0;
     body.rotation.y = 0;
-    legs.forEach((l, j) => { l.hip.rotation.x = Math.sin(p * 2 + j * Math.PI) * 0.4; l.hip.rotation.z = 0; l.knee.rotation.x = 0.1; l.knee.rotation.z = 0; });
+    legs.forEach((l, j) => { l.hip.rotation.x = Math.sin(p * 2 + j * Math.PI) * 0.4; l.hip.rotation.z = 0; l.knee.rotation.x = 0.1; l.knee.rotation.z = 0; l.boot.rotation.x = 0; });
     arms.forEach((arm, j) => {
       arm.shoulder.rotation.x = -1.55 + 1.25 * Math.sin(p + j * Math.PI);
       arm.shoulder.rotation.z = (j === 0 ? 1 : -1) * 0.15;
@@ -306,7 +337,7 @@ export function createParty(THREE, world, members, opts = {}) {
     const t = performance.now() / 1000;
     if (mounts[fi]) mounts[fi].visible = false;
     body.rotation.y = 0;
-    legs.forEach(l => { l.hip.rotation.z = 0; l.knee.rotation.z = 0; });
+    legs.forEach(l => { l.hip.rotation.z = 0; l.knee.rotation.z = 0; l.boot.rotation.x = 0; });
     if (k % 2) {
       fig.position.set(x, gy + 0.18, z);
       fig.rotation.set(-Math.PI / 2, a + Math.PI, 0);
@@ -334,6 +365,7 @@ export function createParty(THREE, world, members, opts = {}) {
   }
 
   function move(dx, dz, dt) {
+    const oldX = leader.position.x, oldZ = leader.position.z;
     let nx = leader.position.x + dx, nz = leader.position.z + dz;
     if (resolver && alt < WALL_CLEAR) ({ x: nx, z: nz } = resolver(nx, nz, leader.position.x, leader.position.z));
     // The mountain cannot be climbed and the open sea is too deep to swim far; lakes and shallows can be crossed.
@@ -349,13 +381,17 @@ export function createParty(THREE, world, members, opts = {}) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     heading += diff * Math.min(1, dt * 6);
 
-    walk += dt * 8;
-    layout(true);
+    const distance = Math.hypot(leader.position.x - oldX, leader.position.z - oldZ);
+    const moving = distance > 1e-6;
+    walk += distance * (Math.PI * 2 / 2.4);
+    walkAmount += ((moving ? 1 : 0) - walkAmount) * (1 - Math.exp(-8 * dt));
+    layout(moving, dt);
   }
 
-  function idle() {
+  function idle(dt) {
     leader.position.y = ground(leader.position.x, leader.position.z) + alt;
-    layout(false);
+    walkAmount *= Math.exp(-8 * (dt ?? 0));
+    layout(false, dt);
   }
 
   layout(false);
@@ -377,7 +413,7 @@ export function createParty(THREE, world, members, opts = {}) {
       if (mounts[i]) mounts[i].visible = parked[i] && parkedShown;
       fig.userData.legs.forEach(l => { l.hip.rotation.z = 0; l.knee.rotation.z = 0; });
     });
-    layout(false);
+    layout(false, 0);
   }
   const riders = () => figures.map((_, i) => riding && mounted[i] && !dead[i]);
 

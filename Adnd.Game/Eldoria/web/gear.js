@@ -159,7 +159,8 @@ export function buildHelm(T, kit, style) {
   const dome = add(g, new T.SphereGeometry(0.122, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.43), steel(), 0, 0.01);   // rim stays above the eyes
   dome.scale.set(1.06, 1.32, 1.12);
   add(g, new T.TorusGeometry(0.126, 0.011, 8, 32), gold(), 0, 0.045).rotation.x = Math.PI / 2;
-  add(g, new T.BoxGeometry(0.022, 0.1, 0.012), steel(), 0, -0.04, 0.128);                  // nasal
+  const nasal = add(g, new T.BoxGeometry(0.022, 0.135, 0.012), steel(), 0, -0.0225, 0.124);
+  nasal.rotation.x = 0.12;
   for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.012, 0.09, 0.07), steel(), s * 0.122, -0.002, 0.02); // cheek plates, hanging from the dome rim
   if (style === 'crest') {
     const crest = add(g, new T.CylinderGeometry(0.01, 0.02, 0.2, 10), kit.mat('cloth', 0xb03a2e), 0, 0.15, -0.02);

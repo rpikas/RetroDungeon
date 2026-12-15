@@ -56,10 +56,16 @@ export function createDungeonMap(dungeon, title) {
         g.beginPath(); g.moveTo(sx(x0), sz(z0)); g.lineTo(sx(x1), sz(z1)); g.stroke();
       }
     }
-    for (const st of [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
+    for (const st of L.portals ?? [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
       if (!st || !dungeon.explored.has(`${st.bx},${st.bz}`)) continue;
       const x = size / 2 + (st.x - cx) / BLOCK * s, y = size / 2 + (st.z - cz) / BLOCK * s;
       const r = Math.max(5, s * 0.22);
+      if (st.kind === 'portal') {
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+        g.fillStyle = st.toId === null ? '#a07060' : '#80e090'; g.fill();
+        g.strokeStyle = '#101010'; g.lineWidth = 1; g.stroke();
+        continue;
+      }
       if (st.kind === 'elevator') {
         g.fillStyle = '#e0c060'; g.fillRect(x - r, y - r, r * 2, r * 2);
         g.strokeStyle = '#101010'; g.lineWidth = 1; g.strokeRect(x - r, y - r, r * 2, r * 2);

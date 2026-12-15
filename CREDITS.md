@@ -61,3 +61,19 @@ Stone Gargoyle (`stone_gargoyle.glb`) by noobozkurt is CC0 (public domain); no c
 ## Animal and monster models
 
 Most other creature models in `Adnd.Game\Eldoria\web\models\creatures` are from Quaternius (CC0, public domain).
+
+## Character hair
+
+`hair_mint_long_female.glb`, "Long Female Hairstyle", is by Mint and released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/):
+https://mint.gg/free-3d-models/long-female-hairstyle. It is scaled and recoloured in Eldoria.
+
+`hat_mint_beret.glb`, "Wool Beret", is by Mint and released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/):
+https://mint.gg/free-3d-models/wool-beret. It is scaled and recoloured in Eldoria.
+
+## Generated models
+
+The armour meshes `armor_plate_male.glb`, `armor_chain_male.glb`, `armor_leather_male.glb` and `armor_robe_male.glb` were generated with Tencent Hunyuan3D-2 (Hunyuan3D-2mini) from an
+AI-generated reference image. Check the [Hunyuan3D-2 licence](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE)
+before distributing: it does not grant rights in the EU, UK or South Korea.

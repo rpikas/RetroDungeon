@@ -38,6 +38,12 @@ While an encounter dialog is open you can still zoom and rotate the view, but no
   afterwards. When the party enters the dungeon, the horses wait outside the entrance. A fallen
   character's horse is not shown.
 - The Dungeon of Mythgar is entered through its entrance; stairs lead between levels. During a fight the stones above the doors are hidden so they do not block the view of the battle.
+- Blackburrow is south of Everfrost Peaks, near the end of the southern road. Its three cave levels
+  have marked connections; the level 1 pit-trap marker is a selectable passage rather than an
+  automatic fall. The Qeynos Hills and Jaggedpine Forest exits are marked but unavailable. Cave
+  pools are visual, traversable water; wandering encounters use the existing dungeon tables.
+  The cave layouts are simplified from the supplied maps and the
+  [EQ Atlas Blackburrow reference](https://eqatlas.ca/map/blackburrow).
 - **Fly spell** (Magic-User level 3, cast from the camp screen with C): the whole party flies for 1d6 turns
   + 1 turn per caster level (1 turn = 30 seconds in Eldoria; the time left is saved with the party). Hold
   Space to climb and X or Ctrl to descend, and W/A/S/D to fly at 12" (faster than running). Climbing

@@ -1,5 +1,7 @@
 using Xunit;
 using Adnd.Core.Monsters;
+using Adnd.Core.Config;
+using System.Text.Json;
 
 namespace Adnd.Tests;
 
@@ -39,5 +41,33 @@ public class OutdoorEncounterTableTests
         Assert.Equal("Bear", table.Lookup("Forest", 5));
         Assert.Null(table.Lookup("Forest", 10));
         Assert.Null(table.Lookup("Desert", 10));
+    }
+
+    [Theory]
+    [InlineData("plain", 20)]
+    [InlineData("Forest", 30)]
+    [InlineData("Desert", 15)]
+    [InlineData("unknown", 8)]
+    public void DefaultChanceDependsOnTerrain(string terrain, int expected) =>
+        Assert.Equal(expected, OutdoorEncounterChance.ForTerrain(terrain, new GameRules().EldoriaOutdoorEncounterChance));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(42, 42)]
+    [InlineData(100, 100)]
+    [InlineData(-1, 0)]
+    [InlineData(101, 100)]
+    public void ConfiguredChanceOverridesTerrainAndIsBounded(int configured, int expected)
+    {
+        Assert.Equal(expected, OutdoorEncounterChance.ForTerrain("Forest", configured));
+        Assert.Equal(expected, OutdoorEncounterChance.ForTerrain("Desert", configured));
+    }
+
+    [Fact]
+    public void OutdoorChancePersistsAndOldSettingsKeepTerrainDefaults()
+    {
+        var saved = JsonSerializer.Serialize(new GameRules { EldoriaOutdoorEncounterChance = 42 });
+        Assert.Equal(42, JsonSerializer.Deserialize<GameRules>(saved)!.EldoriaOutdoorEncounterChance);
+        Assert.Null(JsonSerializer.Deserialize<GameRules>("{}")!.EldoriaOutdoorEncounterChance);
     }
 }

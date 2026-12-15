@@ -1,6 +1,7 @@
 import { makeKit, buildWeapon, buildShield, buildHelm } from './gear.js';
-import { attachRealHead } from './realhead.js';
+import { attachRealHead, request as requestHeadAsset, store as headAssets } from './realhead.js';
 import { attachRealBody } from './realbody.js';
+import { attachRealArmor } from './realarmor.js';
 
 const CLASS_LOOK = {
   Fighter:     { cloth: 0x7a2a2a, trim: 0x8a8a8a, robe: false },
@@ -138,6 +139,8 @@ export function buildFigure(T, info, index) {
   const ap = info.appearance ?? null;
   const w = race.width * (female ? 0.92 : 1) * (info.widthScale ?? 1);
   const longRobe = look.robe && (armor === 'none' || armor === 'cloth');
+  const armorAsset = longRobe ? 'robe' : (armor === 'plate' || armor === 'chain' || armor === 'leather') ? armor : null;
+  const useRealArmor = !female && !!armorAsset && info.race === 'Human' && !globalThis.__noRealArmor;
   const seed = hash(info.name) + index;
 
   const proc = [];   // procedural body pieces replaced by the real body mesh once it has loaded
@@ -145,6 +148,12 @@ export function buildFigure(T, info, index) {
   const fig = new T.Group();
   const body = new T.Group();
   fig.add(body);
+  const motion = { value: 0 }, secondary = [];
+  const animateSecondary = (dt, activity, phase) => {
+    const target = Math.sin(phase - 0.7) * Math.min(1, Math.max(0, activity));
+    motion.value += (target - motion.value) * (1 - Math.exp(-8 * dt));
+    secondary.forEach(update => update(motion.value));
+  };
 
   const skinColor = ap ? new T.Color(race.skin).multiplyScalar(SKIN_SHIFT[ap.skin] ?? 1).getHex() : race.skin;
   const skin = mat('skin', skinColor, { roughness: 0.7, bump: 0.25, repeat: 2 });
@@ -205,7 +214,7 @@ export function buildFigure(T, info, index) {
       add(knee, new T.CylinderGeometry(0.058 * w, 0.044 * w, 0.28, 20), steel(), 0, -0.2);            // greave
     }
     body.add(hip);
-    legs.push({ hip, knee });
+    legs.push({ hip, knee, boot });
   }
 
   // ---- torso ---------------------------------------------------------------------------------------
@@ -241,9 +250,24 @@ export function buildFigure(T, info, index) {
   }
   if (armor === 'none' || armor === 'cloth') {
     if (longRobe) {
-      const robe = add(body, new T.CylinderGeometry(0.2 * w, 0.38 * w, 0.86, 36, 4, true), clothDouble, 0, 0.5);
+      const robeMat = clothDouble.clone();
+      const bend = sh => {
+        sh.uniforms.robeMotion = motion;
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float robeMotion;\nvoid main() {')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += 0.03 * robeMotion * pow(clamp((0.43 - position.y) / 0.86, 0.0, 1.0), 2.0);');
+      };
+      robeMat.onBeforeCompile = bend;
+      robeMat.customProgramCacheKey = () => 'movingRobe';
+      const robe = add(body, new T.CylinderGeometry(0.2 * w, 0.38 * w, 0.86, 36, 4, true), robeMat, 0, 0.5);
+      robe.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide });
+      robe.customDistanceMaterial = new T.MeshDistanceMaterial({ side: T.DoubleSide });
+      robe.customDepthMaterial.onBeforeCompile = bend;
+      robe.customDistanceMaterial.onBeforeCompile = bend;
+      robe.customDepthMaterial.customProgramCacheKey = robe.customDistanceMaterial.customProgramCacheKey = () => 'movingRobe';
       robe.scale.z = 0.9;
-      add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075).rotation.x = Math.PI / 2;
+      const hem = add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075);
+      hem.rotation.x = Math.PI / 2;
+      secondary.push(sway => { hem.position.x = 0.03 * sway; });
     }
   }
 
@@ -297,7 +321,7 @@ export function buildFigure(T, info, index) {
       add(h, new T.CylinderGeometry(0.044, 0.04, 0.05, 16), steel(0xa9b0ba), 0, 0.0);                  // gauntlet cuff
       add(h, new T.BoxGeometry(0.074, 0.03, 0.036), steel(0x8a929c), 0, -0.075, 0.003);                // knuckle guard
     } else {
-      add(h, new T.TorusGeometry(0.034, 0.007, 6, 14), leather(0x3a2616), 0, -0.005).rotation.x = Math.PI / 2; // wrist strap
+      P(add(h, new T.TorusGeometry(0.034, 0.007, 6, 14), leather(0x3a2616), 0, -0.005)).rotation.x = Math.PI / 2; // wrist strap
     }
     return h;
   };
@@ -355,7 +379,7 @@ export function buildFigure(T, info, index) {
     } else if (armor === 'leather') {
       add(elbow, new T.CylinderGeometry(0.043 * w, 0.036 * w, 0.14, 16), leather(0x3a2616), 0, -0.2);      // bracer
     } else if (!longRobe) {
-      add(elbow, new T.TorusGeometry(0.036 * w, 0.008, 8, 16), trimMat, 0, -0.27).rotation.x = Math.PI / 2;
+      P(add(elbow, new T.TorusGeometry(0.036 * w, 0.008, 8, 16), trimMat, 0, -0.27)).rotation.x = Math.PI / 2;
     }
     const hand = handBuilder();
     hand.position.y = -0.27;
@@ -365,6 +389,9 @@ export function buildFigure(T, info, index) {
     arms.push({ shoulder, elbow, hand });
   }
   const rightArm = arms[0], leftArm = arms[1];
+  // everything built so far is the procedural body; a generated armour mesh hides all of it
+  const structural = [];
+  body.traverse((o) => { if (o.isMesh) structural.push(o); });
 
   // ---- head ---------------------------------------------------------------------------------------------
   const head = new T.Group();
@@ -542,7 +569,30 @@ export function buildFigure(T, info, index) {
   } else if (hatKind === 'Beret') {
     const b = add(head, new T.SphereGeometry(0.14, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hatMat, 0.03, 0.06);
     b.scale.set(1.05, 0.45, 1); b.rotation.z = -0.2;
-    add(head, new T.SphereGeometry(0.012, 8, 6), hatMat, 0.03, 0.12, 0);
+    const tip = add(head, new T.SphereGeometry(0.012, 8, 6), hatMat, 0.03, 0.12, 0);
+    const mount = new T.Group();
+    mount.userData.part = 'hat';
+    head.add(mount);
+    const url = './models/hat_mint_beret.glb';
+    requestHeadAsset(url).then(() => {
+      const source = headAssets.get(url);
+      if (!source) return;
+      source.traverse((o) => {
+        if (!o.isMesh) return;
+        const material = new T.MeshStandardMaterial({ map: o.material.map, roughness: 0.9 });
+        const tint = new T.Color(hatHex ?? clothHex);
+        material.onBeforeCompile = (sh) => {
+          sh.uniforms.hatTint = { value: tint };
+          sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 hatTint;\nvoid main() {').replace('#include <map_fragment>',
+            '#include <map_fragment>\n{ float l = sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = hatTint * clamp(0.6 + 2.0 * l, 0.6, 1.3); }');
+        };
+        const beret = new T.Mesh(o.geometry, material);
+        beret.scale.set(0.13, 0.12, 0.13);
+        beret.position.y = 0.122;
+        mount.add(beret);
+      });
+      if (mount.children.length) { b.visible = false; tip.visible = false; }
+    });
   } else if (!bald) {
     headPart = 'skin';
     const cap = add(head, new T.SphereGeometry(0.113, 32, 20, 0, Math.PI * 2, 0, Math.PI * (female ? 0.62 : 0.52)), hairMat, 0, 0.012);
@@ -740,8 +790,12 @@ export function buildFigure(T, info, index) {
   const backZ = -0.2;
   if (eq.back) {
     const color = cls === 'Ranger' ? 0x2f4a2a : (cls === 'Paladin' ? 0xa83232 : [0x4a2a6a, 0x2a4a6a, 0x6a2a2a][seed % 3]);
-    const cloak = add(body, new T.CylinderGeometry(0.235 * w, 0.37 * w, 0.95, 28, 6, true, Math.PI - 1.15, 2.3), cloth(color, true), 0, 1.03, -0.03);
+    const cloakPivot = new T.Group();
+    cloakPivot.position.y = 1.505;
+    body.add(cloakPivot);
+    const cloak = add(cloakPivot, new T.CylinderGeometry(0.235 * w, 0.37 * w, 0.95, 28, 6, true, Math.PI - 1.15, 2.3), cloth(color, true), 0, -0.475, -0.03);
     cloak.scale.z = 0.95;
+    secondary.push(sway => { cloakPivot.rotation.z = sway * 0.045; });
     add(body, new T.SphereGeometry(0.02, 10, 8), gold(), 0, 1.52, 0.13);
     add(body, new T.TorusGeometry(0.095 * w, 0.02, 8, 20, Math.PI * 1.6), cloth(color, true), 0, 1.55, -0.01).rotation.x = Math.PI / 2;
   }
@@ -765,6 +819,7 @@ export function buildFigure(T, info, index) {
       add(q, new T.ConeGeometry(0.01, 0.04, 6), mat(null, i % 2 ? 0xb03a2e : 0xe8e0c8), Math.cos(a) * 0.02, 0.5, Math.sin(a) * 0.02);
     }
     body.add(q);
+    secondary.push(sway => { q.rotation.z = -0.3 + sway * 0.025; });
   }
   if (look.lute && wKind !== 'bow') {
     const lute = new T.Group();
@@ -797,6 +852,7 @@ export function buildFigure(T, info, index) {
     add(sheath, new T.CylinderGeometry(0.02, 0.014, 0.22, 10), leather(0x2a1a0e), 0, -0.05);
     add(sheath, new T.CylinderGeometry(0.014, 0.014, 0.1, 8), leather(0x3a2616), 0, 0.1);
     body.add(sheath);
+    secondary.push(sway => { sheath.rotation.z = sway * 0.04; });
   }
 
   // The ranged weapon (bow, spear, javelin...) is slung across the back, with a quiver when it is a bow.
@@ -808,6 +864,8 @@ export function buildFigure(T, info, index) {
     slung.rotation.z = long ? 0.28 : 0.15;
     if (rangeKind === 'bow') slung.rotation.y = Math.PI;            // the grip bulges away from the back
     body.add(slung);
+    const angle = slung.rotation.z;
+    secondary.push(sway => { slung.rotation.z = angle + sway * 0.02; });
     if (rangeKind === 'bow' && !look.quiver && wKind !== 'bow') {
       const q = new T.Group();
       q.position.set(0.1, 1.38, backZ - 0.09);
@@ -818,38 +876,39 @@ export function buildFigure(T, info, index) {
         add(q, new T.CylinderGeometry(0.004, 0.004, 0.3, 5), wood(0xc9a56a), Math.cos(a) * 0.02, 0.32, Math.sin(a) * 0.02);
       }
       body.add(q);
+      secondary.push(sway => { q.rotation.z = -0.3 + sway * 0.025; });
     }
   }
 
   // ---- held items --------------------------------------------------------------------------------------
   if (wKind !== 'none') {
     const weapon = buildWeapon(T, kit, wKind);
-    if (wKind === 'bow') {
-      weapon.position.y = -0.2;
-      rightArm.hand.add(weapon);
-    } else {
-      // The fist is turned so its fingers curl around the handle: the handle lies along the hand's local x axis
-      // (the hand is yawed a quarter turn), so tilt the weapon about z and put its grip point in the middle of the fist.
-      const tilt = wKind === 'sword' || wKind === 'scimitar' || wKind === 'dagger' ? 1.85 : wKind === 'staff' ? 1.1 : wKind === 'spear' ? 1.2 : 1.3;
-      const gripY = wKind === 'sword' || wKind === 'scimitar' ? -0.075 : wKind === 'dagger' ? -0.035 : 0;
-      weapon.rotation.z = -tilt;
-      weapon.position.set(-gripY * Math.sin(tilt), -0.095 - gripY * Math.cos(tilt), -0.03);
-      rightArm.hand.rotation.y = -Math.PI / 2;
-      rightArm.hand.userData.fist = true;
-      // the real hand mesh is open and the procedural fingers are hidden, so build a closed fist: a wrist block from the
-      // forearm to the grip, with four finger rings and a thumb closed round the handle
-      const fistMat = armor === 'plate' ? steel(0xa9b0ba) : skin;
-      for (let i = 0; i < 4; i++) {
-        const ring = add(weapon, new T.TorusGeometry(0.02, 0.0095, 8, 16), fistMat, 0, gripY - 0.026 + i * 0.0175, 0);
-        ring.rotation.x = Math.PI / 2;
-      }
-      add(weapon, new T.CylinderGeometry(0.0115, 0.0105, 0.07, 8), fistMat, 0, gripY + 0.04, 0);                   // thumb along the grip
-      const toGrip = new T.Vector3(0, -0.095, -0.03);
-      const block = add(rightArm.hand, new T.CylinderGeometry(0.036, 0.034, toGrip.length() + 0.02, 12), fistMat);
-      block.position.copy(toGrip).multiplyScalar(0.5);
-      block.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), toGrip.clone().normalize());
-      rightArm.hand.add(weapon);
+    const bow = wKind === 'bow';
+    const tilt = bow ? 0 : wKind === 'sword' || wKind === 'scimitar' || wKind === 'dagger' ? 1.85 : wKind === 'staff' ? 1.1 : wKind === 'spear' ? 1.2 : 1.3;
+    const gripY = bow ? 0.2 : wKind === 'sword' || wKind === 'scimitar' ? -0.075 : wKind === 'dagger' ? -0.035 : 0;
+    const gripZ = bow ? 0.13 : 0;
+    weapon.rotation.z = -tilt;
+    weapon.position.set(-gripY * Math.sin(tilt), -0.095 - gripY * Math.cos(tilt), -0.03 - gripZ);
+    const generatedPlate = useRealArmor && armorAsset === 'plate';
+    const grip = useRealArmor || bow ? new T.Group() : rightArm.hand;
+    if (grip !== rightArm.hand) rightArm.hand.add(grip);
+    if (!bow) grip.rotation.y = -Math.PI / 2;
+    rightArm.hand.userData.fist = true;
+    for (const part of rightArm.hand.children) if (proc.includes(part)) part.visible = false;
+    const fistMat = generatedPlate
+      ? new T.MeshStandardMaterial({ color: 0x777777, metalness: 0.3, roughness: 0.55 })
+      : armor === 'plate' ? steel(0xa9b0ba) : skin;
+    for (let i = 0; i < 4; i++) {
+      const ring = add(weapon, new T.TorusGeometry(0.02, 0.0095, 8, 16), fistMat, 0, gripY - 0.026 + i * 0.0175, gripZ);
+      ring.rotation.x = Math.PI / 2;
     }
+    add(weapon, new T.CylinderGeometry(0.0115, 0.0105, 0.07, 8), fistMat, 0, gripY + 0.04, gripZ);
+    const toGrip = new T.Vector3(0, -0.095, -0.03);
+    const block = add(grip, new T.CylinderGeometry(0.036, 0.034, toGrip.length() + 0.02, 12), fistMat);
+    block.position.copy(toGrip).multiplyScalar(0.5);
+    block.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), toGrip.clone().normalize());
+    if (useRealArmor) add(rightArm.hand, new T.CylinderGeometry(0.042, 0.035, 0.06, 20), fistMat, 0, 0.015);
+    grip.add(weapon);
   }
   // A torch, candle or lantern held in the left fist. Lit, it has a flame and a flickering point light that lights up the
   // surroundings (a lantern reaches further than a torch); unlit it is just carried. The host sends `held` updates when it changes.
@@ -916,14 +975,17 @@ export function buildFigure(T, info, index) {
   attachRealHead(T, head, {
     female, raceName: info.race, face: ap?.face, demeanor: ap?.demeanor, widthScale: info.widthScale ?? 1, seed,
     skinColor, hairColor, eyeColor: EYE_COLORS[ap?.eyes], style, bald, covered, helmed, beard: beardStyle, beardLength: race.beardLength ?? 1,
-    neckBits: [...neckBits, ...trapBits]
+    neckBits: [...neckBits, ...trapBits], motion
   });
-  attachRealBody(T, {
+  if (useRealArmor) {
+    attachRealArmor(T, armorAsset, { body, legs, arms, proc, structural, skinColor, motion, widthScale: info.widthScale ?? 1, debug: !!globalThis.__bodyDebug });
+  } else attachRealBody(T, {
     female, raceName: info.race, raceWidth: race.width, widthScale: info.widthScale ?? 1, skinColor,
+    unarmored: armor === 'none' || armor === 'cloth', longRobe,
     body, legs, arms, proc, mats: { torso: torsoMat, sleeve: sleeveMat, pants }, belt: { belt, buckle, pouches, waistR },
     debug: !!globalThis.__bodyDebug
   });
-  fig.userData = { legs, arms, body, head, armed: wKind === 'staff' || wKind === 'spear' || wKind === 'bow', weaponArm: rightArm, weaponKind: wKind,
+  fig.userData = { legs, arms, body, head, animateSecondary, armed: wKind === 'staff' || wKind === 'spear' || wKind === 'bow', weaponArm: rightArm, weaponKind: wKind, hasShield: !!eq.shield,
     setHeld: h => setHeld(h?.offHand, !!h?.lit, h?.radius ?? 0) };
   return fig;
 }

@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using System.Collections.Generic;
+using System.Drawing;
 using System.Text.Json.Serialization;
 
 namespace Adnd.Core.Config;
@@ -65,6 +66,8 @@ public enum ClosingDungeonViewPenalty
 
 public class GameRules
 {
+    public Dictionary<string, string> EldoriaPanelLayout { get; set; } = new();
+
     // Which game system is active; characters belong to exactly one ruleset.
     public Ruleset Rules { get; set; } = Ruleset.ADND;
 
@@ -133,6 +136,8 @@ public class GameRules
 
     // Eldoria: how many times faster game time runs than real time (100 = one real second is 100 game seconds).
     public int EldoriaTimeScale { get; set; } = 100;
+    // Null retains terrain-based defaults; otherwise this is a percent chance per outdoor encounter check.
+    public int? EldoriaOutdoorEncounterChance { get; set; }
     // AD&D only: allow tattoos and piercings in the looks editor and show them on characters (under development).
     public bool TattooAndPiercings { get; set; } = false;
     // Wizardry only: age at which attribute gains on level-up stop being likely (random roll is 0 to twice this).

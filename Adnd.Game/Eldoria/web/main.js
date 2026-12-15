@@ -5,6 +5,7 @@ import { createParty } from './party.js';
 import { preloadHeads } from './realhead.js';
 preloadHeads();
 import { bridge } from './bridge.js';
+import { layout } from './layout.js';
 import { createCreature } from './creatures.js';
 import { createCombatFx } from './combatfx.js';
 import { createMinimap } from './minimap.js';
@@ -13,6 +14,7 @@ import { createHalas } from './halas.js';
 import { createMountain } from './mountain.js';
 import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
 import { createDungeon, createEntrance } from './dungeon.js';
+import { BLACKBURROW_ENTRANCE, blackburrowLevel, createBlackburrowEntrance } from './blackburrow.js';
 import { createDungeonMap } from './dungeonmap.js';
 import { createStations, makeDragonfly } from './station.js';
 import { createStables } from './stable.js';
@@ -691,6 +693,7 @@ function start(info) {
     resetDungeons();
     world.dispose();
     if (entrance) scene.remove(entrance.group);
+    if (blackburrowEntrance) scene.remove(blackburrowEntrance.group);
     scene.remove(party.group);
     if (city) scene.remove(city.group);
     if (stations) scene.remove(stations.group);
@@ -724,6 +727,8 @@ function start(info) {
   wildlife.setVisible(settings.wildlife);
   entrance = createEntrance(THREE, scene, world, DUNGEON_ENTRANCE);
   entrance.blockers.forEach(b => city.addBlocker(b.x, b.z, b.r));
+  blackburrowEntrance = createBlackburrowEntrance(THREE, scene, world);
+  blackburrowEntrance.blockers.forEach(b => city.addBlocker(b.x, b.z, b.r));
   worldSeed = info.seed ?? 1;
   members = info.members ?? [];
   useDungeonMap = !!info.minimap;
@@ -908,6 +913,7 @@ document.getElementById('enterAlt')?.addEventListener('click', () => answerPromp
 // ---- The Dungeon of Mythgar -----------------------------------------------------------------------------------
 const DUNGEON_LEVELS = 16;   // level 1 plus fifteen deeper levels
 let entrance = null;
+let blackburrowEntrance = null;
 let worldSeed = 1;
 let members = [];
 let useDungeonMap = false;
@@ -921,6 +927,11 @@ const dungeonPlace = {
   question: 'Enter the Dungeon of Mythgar?',
   onAnswer: yes => { if (yes) enterDungeon(1); else leavePrompt(DUNGEON_ENTRANCE.id); }
 };
+const blackburrowPlace = {
+  ...BLACKBURROW_ENTRANCE,
+  question: 'Enter Blackburrow?',
+  onAnswer: yes => { if (yes) enterBlackburrow(1, 'everfrost'); else leavePrompt(BLACKBURROW_ENTRANCE.id); }
+};
 function leavePrompt(id) {
   if (id) ignorePlace = id;
   paused = false;
@@ -931,6 +942,7 @@ function setOutdoorVisible(on) {
   if (stations) stations.group.visible = on;
   if (stables) stables.setVisible(on);
   if (entrance) entrance.group.visible = on;
+  if (blackburrowEntrance) blackburrowEntrance.group.visible = on;
   if (wildlife) wildlife.setVisible(on && settings.wildlife);
   if (npcs) npcs.setVisible(on);
 }
@@ -949,13 +961,41 @@ function setMinimapOn(on) {
     minimap?.remove(); minimap = null;
     dmap?.remove(); dmap = null;
   } else if (dungeon) {
-    if (!dmap) dmap = createDungeonMap(dungeon, `Dungeon of Mythgar - level ${dungeon.level.level}`);
+    if (!dmap) dmap = createDungeonMap(dungeon, dungeonTitle());
     if (!minimap) { minimap = createMinimap(world); minimap.setVisible(false); }
   } else if (!minimap) {
     minimap = createMinimap(world);
   }
   document.getElementById('help').classList.toggle('withMap', !!(dungeon ? dmap : minimap));
 }
+function dungeonTitle() {
+  return `${dungeon.level.name ?? 'Dungeon of Mythgar'} - level ${dungeon.level.level}`;
+}
+
+function enterBlackburrow(levelNo, arrival) {
+  if (!dungeon) party.parkAt(BLACKBURROW_ENTRANCE.x, BLACKBURROW_ENTRANCE.z - 4);
+  const key = `blackburrow-${levelNo}`;
+  if (!dungeons.has(key)) dungeons.set(key, createDungeon(THREE, scene, levelNo, worldSeed, blackburrowLevel(levelNo)));
+  dungeon = dungeons.get(key);
+  clearCorpses();
+  dungeon.group.visible = true;
+  if (!saved) saved = { pitch: view.pitch, distance: view.distance };
+  setOutdoorVisible(false);
+  world.setIndoors(true);
+  party.setResolver(dungeon.resolve);
+  const portal = dungeon.level.portals.find(p => p.id === arrival);
+  party.teleport(portal.ax, portal.az, portal.heading);
+  view.yaw = portal.heading; view.pitch = 0.75; view.distance = 12;
+  minimap?.setVisible(false);
+  dmap = useDungeonMap ? createDungeonMap(dungeon, dungeonTitle()) : null;
+  document.getElementById('help').classList.toggle('withMap', !!dmap);
+  ignoreStair = portal;
+  walked = 0;
+  dungeon.reveal(party.leader.position);
+  addLog(`You enter Blackburrow, level ${levelNo}.`);
+  leavePrompt();
+}
+
 function enterDungeon(levelNo, arrive = 'up') {
   party.parkAt(DUNGEON_ENTRANCE.x, DUNGEON_ENTRANCE.z - 4);
   if (!dungeons.has(levelNo)) dungeons.set(levelNo, createDungeon(THREE, scene, levelNo, worldSeed));
@@ -982,6 +1022,7 @@ function enterDungeon(levelNo, arrive = 'up') {
   leavePrompt();
 }
 function exitDungeon() {
+  const exit = dungeon.level.name === 'Blackburrow' ? BLACKBURROW_ENTRANCE : DUNGEON_ENTRANCE;
   dungeon.group.visible = false;
   dungeon = null;
   clearCorpses();
@@ -993,13 +1034,26 @@ function exitDungeon() {
   if (saved) { view.pitch = saved.pitch; view.distance = saved.distance; saved = null; }
   minimap?.setVisible(true);
   document.getElementById('help').classList.toggle('withMap', !!minimap);
-  party.teleport(DUNGEON_ENTRANCE.x, DUNGEON_ENTRANCE.z - 3, Math.PI);
+  party.teleport(exit.x, exit.z - 3, Math.PI);
   view.yaw = 0;
   addLog('You climb back into the daylight.');
-  leavePrompt(DUNGEON_ENTRANCE.id);
+  leavePrompt(exit.id);
 }
 function stairPlace(st) {
   const cur = dungeon.level.level;
+  if (st.kind === 'portal') {
+    if (st.toId === null) return { id: st.id, question: `${st.label}. This destination is not available yet.`, onAnswer: () => leavePrompt() };
+    if (st.id === 'everfrost') return { id: st.id, question: 'Return to Everfrost?', onAnswer: yes => { if (yes) exitDungeon(); else leavePrompt(); } };
+    return {
+      id: st.id, question: `Go to ${st.label}?`,
+      onAnswer: yes => {
+        if (!yes) { leavePrompt(); return; }
+        dungeon.group.visible = false;
+        dmap?.remove(); dmap = null;
+        enterBlackburrow(st.toLevel, st.toId);
+      }
+    };
+  }
   const go = (n, how) => { dungeon.group.visible = false; dmap?.remove(); enterDungeon(n, how); };
   if (st.kind === 'elevator') {
     return {
@@ -1351,7 +1405,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   const ray = new THREE.Raycaster();
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects([city.group, stations?.group, stables?.group, entrance?.group].filter(Boolean), true)[0];
+  const hit = ray.intersectObjects([city.group, stations?.group, stables?.group, entrance?.group, blackburrowEntrance?.group].filter(Boolean), true)[0];
   const npcHit = npcs?.pick(ray);
   if (npcHit && (!hit || npcHit.distance <= hit.distance)) { openNpcDialog(npcs.talk(npcHit.fig)); return; }
   for (let o = hit?.object; o; o = o.parent) {
@@ -1360,6 +1414,7 @@ renderer.domElement.addEventListener('pointerup', e => {
     if (o.userData?.stationId) { showFly(stations.stations.find(s => s.id === o.userData.stationId)); break; }
     if (o.userData?.stableId) { showStable(stables.stables.find(s => s.id === o.userData.stableId)); break; }
     if (o === entrance?.group) { showPrompt(dungeonPlace); break; }
+    if (o === blackburrowEntrance?.group) { showPrompt(blackburrowPlace); break; }
   }
 });
 renderer.domElement.addEventListener('pointermove', e => {
@@ -1394,28 +1449,34 @@ document.getElementById('combatLogClear').addEventListener('click', () => { comb
 // Movable (drag the title bar) and resizable (drag the lower right corner); the place and size are remembered.
 {
   const KEY = 'eldoria.combatLogBox';
+  let savedBox = null;
   const place = (l, t) => {
     combatLogBox.style.left = Math.max(0, Math.min(window.innerWidth - 80, l)) + 'px';
     combatLogBox.style.top = Math.max(0, Math.min(window.innerHeight - 30, t)) + 'px';
     combatLogBox.style.right = 'auto';
   };
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (s) { place(s.l, s.t); combatLogBox.style.width = s.w + 'px'; combatLogBox.style.height = s.h + 'px'; }
+    const s = JSON.parse(layout.get(KEY) ?? 'null');
+    if (s && [s.l, s.t, s.w, s.h].every(Number.isFinite)) {
+      savedBox = s;
+      place(s.l, s.t); combatLogBox.style.width = s.w + 'px'; combatLogBox.style.height = s.h + 'px';
+    }
   } catch { /* keep the default place */ }
   const save = () => {
-    if (combatLogBox.classList.contains('collapsed')) return;
     const r = combatLogBox.getBoundingClientRect();
-    try { localStorage.setItem(KEY, JSON.stringify({ l: r.left, t: r.top, w: r.width, h: r.height })); } catch { /* storage unavailable */ }
+    if (!r.width || !r.height) return;
+    const collapsed = combatLogBox.classList.contains('collapsed');
+    savedBox = { l: r.left, t: r.top, w: r.width, h: collapsed ? (savedBox?.h ?? (parseFloat(combatLogBox.style.height) || 300)) : r.height };
+    layout.set(KEY, JSON.stringify(savedBox));
   };
   const COLLAPSE_KEY = 'eldoria.combatLogCollapsed';
   const toggleBtn = document.getElementById('combatLogToggle');
   const setCollapsed = on => {
     combatLogBox.classList.toggle('collapsed', on);
     toggleBtn.textContent = on ? '\u25BC' : '\u25B2';
-    try { localStorage.setItem(COLLAPSE_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
+    layout.set(COLLAPSE_KEY, on ? '1' : '0');
   };
-  setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
+  setCollapsed(layout.get(COLLAPSE_KEY) === '1');
   toggleBtn.addEventListener('click', () => setCollapsed(!combatLogBox.classList.contains('collapsed')));
   const head = combatLogBox.querySelector('.chead');
   head.addEventListener('dblclick', e => { if (!e.target.closest('button')) setCollapsed(!combatLogBox.classList.contains('collapsed')); });
@@ -1430,7 +1491,7 @@ document.getElementById('combatLogClear').addEventListener('click', () => { comb
     window.addEventListener('mouseup', up);
   });
   combatLogBox.addEventListener('mousedown', e => e.stopPropagation());
-  combatLogBox.addEventListener('mouseup', save);
+  window.addEventListener('mouseup', save);
 }
 // Spell tooltips in the combat log: "casts <spell>" gets a hover card with the Player's Handbook picture and/or RetroDungeon's spell data.
 const spellTips = new Map();
@@ -1648,7 +1709,7 @@ function frame() {
     if (city && !dungeon && !paused && alt < 1) {
       const p = party.leader.position;
       let near = null;
-      for (const pl of [...city.places, dungeonPlace]) {
+      for (const pl of [...city.places, dungeonPlace, blackburrowPlace]) {
         const d = Math.hypot(p.x - pl.x, p.z - pl.z);
         if (d < pl.r) near = pl;
         else if (ignorePlace === pl.id && d > pl.r + 2) ignorePlace = null;
@@ -1675,7 +1736,7 @@ function frame() {
     tickCorpses(dt);
     if (dungeon) {
       const t = party.leader.position;
-      posLabel.textContent = `Dungeon of Mythgar, level ${dungeon.level.level} · ${dungeon.roomAt(t.x, t.z) ? 'room' : 'corridor'}`;
+      posLabel.textContent = `${dungeonTitle()} · ${dungeon.roomAt(t.x, t.z) ? 'room' : 'corridor'}`;
     } else {
     world.update(dt, party.leader.position);
 

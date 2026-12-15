@@ -1,0 +1,16 @@
+; Godot 4 map tracing and terrain authoring for Eldoria.
+config_version=5
+
+[application]
+config/name="Eldoria Map Author"
+run/main_scene="res://map_editor.tscn"
+
+[display]
+window/size/viewport_width=1100
+window/size/viewport_height=720
+window/size/window_width_override=1100
+window/size/window_height_override=720
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

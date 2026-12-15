@@ -2,6 +2,9 @@
 // city's west wall, and a tunnel that starts in the lake, runs straight through the mountain and comes out in the snowy
 // Everfrost Peaks. Pure functions shared by the terrain (world.js), the party (swimming, blocked slopes) and the
 // builder of the tunnel and water (mountain.js).
+import { everfrostHeight, everfrostMasks, everfrostRegion } from './everfrost.js';
+import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
+
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const segDist = (x, z, x0, z0, x1, z1) => {
   const vx = x1 - x0, vz = z1 - z0;
@@ -44,6 +47,9 @@ const moundWeight = (x, z) => {
 // Reshapes the ground height h at (x, z): the mountain, the lake basin and canal, the rock over the tunnel and the
 // level approach on the Everfrost side.
 export function applyLandmarks(h, x, z) {
+  h = everfrostHeight(h, x, z);
+  const entranceDistance = Math.hypot(x - BLACKBURROW_ENTRANCE.x, z - (BLACKBURROW_ENTRANCE.z - 10));
+  if (entranceDistance < 38) h += (10 - h) * (1 - smooth(18, 38, entranceDistance));
   if (x < -300 || x > 20 || z < -150 || z > 190) return h;
   h += mountainRise(x, z);
 
@@ -75,10 +81,14 @@ export function surfaceAt(x, z, seaLevel = 0) {
 export const walkHeight = (x, z, heightAt) => (inTunnel(x, z) ? tunnelFloor(x) : heightAt(x, z));
 
 // The mountain and the rock over the tunnel cannot be climbed; the tunnel itself can be walked.
-export const isBlocked = (x, z) => !inTunnel(x, z) && (mountainRise(x, z) > 12 || moundWeight(x, z) > 0.3);
+export const isBlocked = (x, z) => {
+  if (inTunnel(x, z)) return false;
+  const m = everfrostMasks(x, z);
+  return mountainRise(x, z) > 12 || moundWeight(x, z) > 0.3 || m.ridge * m.region > 16;
+};
 
 // 0..1: how much of the Everfrost snow lies here.
-export const everfrostSnow = (x, z) => (x > -170 ? 0 : 1 - smooth(60, EVERFROST.r, Math.hypot(x - EVERFROST.x, z - EVERFROST.z)));
+export const everfrostSnow = (x, z) => Math.max(everfrostRegion(x, z), x > -170 ? 0 : 1 - smooth(60, EVERFROST.r, Math.hypot(x - EVERFROST.x, z - EVERFROST.z)));
 
 // The lake and the tunnel are safe from random encounters.
 export const inLakeArea = (x, z) => lakeNorm(x, z) < 1.4 || inTunnel(x, z) || canalDist(x, z) < CANAL.r + 6;
@@ -94,3 +104,5 @@ export const lakeOutline = (steps = 48) => Array.from({ length: steps }, (_, i) 
 export const PORCH = 8;
 export const inPortalCut = (x, z) => Math.abs(z - TUNNEL.z) < TUNNEL.half + 0.9 && ((x > TUNNEL.xEast - PORCH && x < TUNNEL.xEast + 0.5) || (x > TUNNEL.xWest - 3.5 && x < TUNNEL.xWest + PORCH));
 export const inExitClearing = (x, z) => Math.abs(z - TUNNEL.z) < 16 && x > TUNNEL.xWest - 70 && x < TUNNEL.xWest + 10;
+export const inBlackburrowClearing = (x, z) =>
+  Math.hypot(x - BLACKBURROW_ENTRANCE.x, z - (BLACKBURROW_ENTRANCE.z - 10)) < 30;

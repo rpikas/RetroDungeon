@@ -1,4 +1,4 @@
-import { ensureBody, bodySource, colorFactor, skinBump, SKIN_REF } from './realhead.js';
+import { ensureBody, bodySource, colorFactor, skinBump, SKIN_REF, SKIN_BUMP_SCALE } from './realhead.js';
 
 // Real MakeHuman body: the nude body mesh is split into rigid limb pieces that ride on the figure's
 // existing shoulder/elbow/hip/knee pivots, and simple clothing shells are offset copies of those pieces.
@@ -137,7 +137,7 @@ function build(T, src, rig) {
       const th = c.y > kY;
       push(seg, (th ? 't' : 's') + side, a, b, d);
       push(shell, (th ? 't' : 's') + side, a, b, d);
-      if (!th && c.y < kY + 0.03) push(shell, 't' + side, a, b, d);   // overlap at the knee so no skin line shows
+      if (!th && c.y > kY - 0.03) push(shell, 't' + side, a, b, d);   // overlap at the knee so no skin line shows
     }
     if (c.y >= yH - PAD && (cx < Sp.x + 0.06 * H || (t < 0.6 * tE && cx < 0.3 * H))) {
       push(seg, 'torso', a, b, d);
@@ -168,7 +168,7 @@ function build(T, src, rig) {
     XF['s' + side] = () => { mir(); v.sub(Kp).applyQuaternion(Rs); nv.applyQuaternion(Rs); finish(side); v.y *= fS; };
   }
 
-  const skinMat = new T.MeshStandardMaterial({ map: mesh.material.map, color: colorFactor(T, rig.skinColor, SKIN_REF, 1.25), roughness: 0.75, metalness: 0, bumpMap: skinBump(T), bumpScale: 1.3 });
+  const skinMat = new T.MeshStandardMaterial({ map: mesh.material.map, color: colorFactor(T, rig.skinColor, SKIN_REF, 1.25), roughness: 0.75, metalness: 0, bumpMap: skinBump(T), bumpScale: SKIN_BUMP_SCALE });
   const DEBUG = { torso: 0xcc4444, u: 0x44cc44, f: 0x4444cc, t: 0xcccc44, s: 0x44cccc, h: 0xcc44cc };
   const makeGeo = (tris, key, offset, from = P) => {
     const map = new Map(), pos = [], nor = [], uv = [], ind = [];
@@ -230,6 +230,79 @@ function build(T, src, rig) {
     return cur;
   };
 
+  // Blend adjoining sleeve pieces along their shared vertices as their pivots move.
+  const blendJoint = (mesh, key) => {
+    const geo = mesh.geometry;
+    const targetKey = key[0] === 'u' ? 'torso' : 'u' + key.slice(1);
+    const source = shell[key], target = shell[targetKey];
+    if (!source || !target) return;
+    const pointKey = (i) => [0, 1, 2].map(k => Math.round(P[i * 3 + k] * 100000)).join(',');
+    const targetPoints = new Map();
+    for (const vi of target) targetPoints.set(pointKey(vi), vi);
+    const vertices = [], remap = new Map();
+    for (const vi of source) if (!remap.has(vi)) { remap.set(vi, vertices.length); vertices.push(vi); }
+    const neighbours = vertices.map(() => new Set());
+    const idx = geo.index;
+    for (let i = 0; i < idx.count; i += 3) {
+      const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+      neighbours[a].add(b); neighbours[a].add(c);
+      neighbours[b].add(a); neighbours[b].add(c);
+      neighbours[c].add(a); neighbours[c].add(b);
+    }
+    const fixed = vertices.map(vi => targetPoints.has(pointKey(vi)));
+    if (!fixed.some(Boolean)) return;
+    let weights = Float32Array.from(fixed, x => x ? 0 : 1);
+    for (let pass = 0; pass < 6; pass++) {
+      const next = new Float32Array(weights);
+      for (let i = 0; i < weights.length; i++) {
+        if (fixed[i] || !neighbours[i].size) continue;
+        let sum = 0;
+        for (const j of neighbours[i]) sum += weights[j];
+        next[i] = (weights[i] + sum / neighbours[i].size) / 2;
+      }
+      weights = next;
+    }
+    const targetPos = new Float32Array(vertices.length * 3), targetNor = new Float32Array(vertices.length * 3);
+    const from = targetKey === 'torso' ? smoothBody() : P;
+    vertices.forEach((vi, i) => {
+      const ti = targetPoints.get(pointKey(vi)) ?? vi;
+      v.set(from[ti * 3], from[ti * 3 + 1], from[ti * 3 + 2]);
+      nv.set(N[ti * 3], N[ti * 3 + 1], N[ti * 3 + 2]);
+      XF[targetKey]();
+      v.addScaledVector(nv, targetKey === 'torso' ? SHELL + 0.005 : SHELL);
+      targetPos.set([v.x, v.y, v.z], i * 3);
+      targetNor.set([nv.x, nv.y, nv.z], i * 3);
+    });
+    geo.setAttribute('jointTarget', new T.Float32BufferAttribute(targetPos, 3));
+    geo.setAttribute('jointTargetNormal', new T.Float32BufferAttribute(targetNor, 3));
+    geo.setAttribute('jointWeight', new T.Float32BufferAttribute(weights, 1));
+    const pivot = parent(key), targetPivot = parent(targetKey), inverse = new T.Matrix4(), relative = new T.Matrix4(), normal = new T.Matrix3();
+    const uniforms = { jointToPiece: { value: relative }, jointNormalToPiece: { value: normal } };
+    const original = mesh.material;
+    const install = (material) => {
+      material.onBeforeCompile = (sh, renderer) => {
+        original.onBeforeCompile.call(material, sh, renderer);
+        Object.assign(sh.uniforms, uniforms);
+        sh.vertexShader = sh.vertexShader.replace('void main() {',
+          'attribute vec3 jointTarget;\nattribute vec3 jointTargetNormal;\nattribute float jointWeight;\nuniform mat4 jointToPiece;\nuniform mat3 jointNormalToPiece;\nvoid main() {')
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(mix(jointNormalToPiece * jointTargetNormal, objectNormal, jointWeight));')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = mix((jointToPiece * vec4(jointTarget, 1.0)).xyz, transformed, jointWeight);');
+      };
+      material.customProgramCacheKey = () => original.customProgramCacheKey() + '-joint';
+    };
+    mesh.material = original.clone();
+    install(mesh.material);
+    mesh.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: original.side });
+    mesh.customDistanceMaterial = new T.MeshDistanceMaterial({ side: original.side });
+    install(mesh.customDepthMaterial);
+    install(mesh.customDistanceMaterial);
+    return () => {
+      pivot.updateWorldMatrix(true, false);
+      relative.multiplyMatrices(inverse.copy(pivot.matrixWorld).invert(), targetPivot.matrixWorld);
+      normal.getNormalMatrix(relative);
+    };
+  };
+
   const parent = (key) => {
     if (key === 'torso') return rig.body;
     const side = key.endsWith('-1') ? -1 : 1;
@@ -242,23 +315,29 @@ function build(T, src, rig) {
       default: return rig.legs[i].knee;
     }
   };
-  // forearm pieces run a little past the wrist; a shader cut makes the end a clean circle at the hand
-  const wristClip = (key, mat) => {
-    if (key[0] !== 'f') return mat;
+  const pieceClip = (key, mat) => {
+    if (key[0] !== 'f' && !(rig.unarmored && (key[0] === 's' || key[0] === 't'))) return mat;
     const m = mat.clone();
-    const yc = (-foreLen).toFixed(4);
+    const upper = key[0] === 't';
+    const yc = (key[0] === 'f' ? -foreLen : upper ? 0.035 : -0.2).toFixed(4);
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vWr;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWr = position;');
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vWr;\nvoid main() {')
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vWr.y < ' + yc + ') discard;');
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vWr.y ' + (upper ? '>' : '<') + ' ' + yc + ') discard;');
     };
-    m.customProgramCacheKey = () => 'wrist' + yc;
+    m.customProgramCacheKey = () => 'piece' + yc + upper;
+    return m;
+  };
+  const clothMat = (mat) => {
+    if (!rig.unarmored) return mat;
+    const m = mat.clone();
+    m.bumpScale = 0.015;
     return m;
   };
   const shellMat = (key) => {
-    if (key !== 'torso') return wristClip(key, key[0] === 'u' || key[0] === 'f' ? rig.mats.sleeve : rig.mats.pants);
+    if (key !== 'torso') return pieceClip(key, clothMat(key[0] === 'u' || key[0] === 'f' ? rig.mats.sleeve : rig.mats.pants));
     // round neckline cut in the shader, so the edge is smooth instead of following the mesh triangles
-    const m = rig.mats.torso.clone();
+    const m = clothMat(rig.mats.torso).clone();
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vNeck;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNeck = position;');
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vNeck;\nvoid main() {')
@@ -288,18 +367,19 @@ function build(T, src, rig) {
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vSk;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSk = position;');
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vSk;\nvoid main() {')
-        .replace('#include <color_fragment>', '#include <color_fragment>\nif (abs(vSk.x) > 0.13 || vSk.y < 1.36) diffuseColor.rgb = ' + col + ';');
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + (rig.unarmored ? 'if (vSk.y < 0.91) discard;\n' : '') + 'if (abs(vSk.x) > 0.13 || vSk.y < 1.36) diffuseColor.rgb = ' + col + ';');
     };
-    m.customProgramCacheKey = () => 'torsoskin' + col;
+    m.customProgramCacheKey = () => 'torsoskin' + col + rig.unarmored;
     return m;
   };
 
   for (const key of Object.keys(seg)) {
+    if (rig.longRobe && !rig.debug && key !== 'torso' && (key[0] === 't' || key[0] === 's')) continue;
     const base = key === 'torso' ? DEBUG.torso : DEBUG[key[0]];
     if (!rig.debug && (key[0] === 'u' || key[0] === 'f')) { /* sleeves cover the arms completely */ }
     else if (key[0] === 'h' && parent(key).userData.fist) { /* a gripping hand is built round the weapon handle instead */ }
     else {
-    const body = new T.Mesh(makeGeo(seg[key], key, 0), rig.debug ? new T.MeshStandardMaterial({ color: base }) : key === 'torso' ? torsoSkin() : wristClip(key, skinMat));
+    const body = new T.Mesh(makeGeo(seg[key], key, 0), rig.debug ? new T.MeshStandardMaterial({ color: base }) : key === 'torso' ? torsoSkin() : pieceClip(key, skinMat));
     body.name = 'realBody';
     parent(key).add(body);
     }
@@ -307,7 +387,23 @@ function build(T, src, rig) {
       const torsoShell = key === 'torso';
       const sh = new T.Mesh(makeGeo(shell[key], key, torsoShell ? SHELL + 0.005 : SHELL, torsoShell ? smoothBody() : P), shellMat(key));
       sh.name = 'realBodyShell';
+      if (key[0] === 'u' || key[0] === 'f') {
+        const update = blendJoint(sh, key);
+        if (update) {
+          sh.geometry.boundingSphere.radius += upperLen * 2;
+          sh.onBeforeRender = update;
+          sh.onBeforeShadow = update;
+        }
+      }
       parent(key).add(sh);
+    }
+  }
+
+  if (rig.unarmored && !rig.longRobe && !rig.debug) {
+    for (const leg of rig.legs) {
+      const joint = new T.Mesh(new T.SphereGeometry(0.06, 16, 12), clothMat(rig.mats.pants));
+      joint.scale.set(sx, 1, sz);
+      leg.knee.add(joint);
     }
   }
 

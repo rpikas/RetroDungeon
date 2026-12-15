@@ -37,13 +37,6 @@ public sealed class EldoriaForm : Form
     private EldoriaCharacterSheet _sheet => _sheetInstance ??= new EldoriaCharacterSheet(_characterRepository, _partyRepository);
     private OutdoorEncounterTable? _table;
 
-    // Chance in percent that a check (made every 20 units walked) leads to an encounter.
-    private static readonly Dictionary<string, int> CheckChance = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Plain"] = 20, ["Scrub"] = 20, ["Forest"] = 30, ["Rough"] = 25,
-        ["Desert"] = 15, ["Hills"] = 25, ["Mountains"] = 25, ["Marsh"] = 30
-    };
-
     private const int MaxRerolls = 20;
     public EldoriaForm(IReadOnlyList<Character> members, int seed = 1, System.Drawing.PointF? startAt = null, string? ignorePlace = null)
     {
@@ -84,6 +77,8 @@ public sealed class EldoriaForm : Form
                 _web.CoreWebView2.SetVirtualHostNameToFolderMapping(SpellHost, spellPictures, CoreWebView2HostResourceAccessKind.Allow);
             _web.CoreWebView2.Settings.AreDevToolsEnabled = true;
             _web.CoreWebView2.WebMessageReceived += OnMessage;
+            var layout = JsonSerializer.Serialize(GameRulesProvider.Current.EldoriaPanelLayout ?? new Dictionary<string, string>());
+            await _web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($"globalThis.__eldoriaLayout = {layout};");
             _web.CoreWebView2.Navigate($"https://{Host}/index.html");
         }
         catch (Exception ex)
@@ -125,6 +120,22 @@ public sealed class EldoriaForm : Form
             case "settings":
                 _combatDialogs = !root.TryGetProperty("combatDialogs", out var cd) || cd.ValueKind != JsonValueKind.False;
                 _combatLogPanel = root.TryGetProperty("combatLog", out var cl) && cl.ValueKind == JsonValueKind.True;
+                break;
+            case "panelLayout":
+                var key = root.TryGetProperty("key", out var layoutKey) ? layoutKey.GetString() : null;
+                var value = root.TryGetProperty("value", out var layoutValue) ? layoutValue.GetString() : null;
+                if (key != null && value != null && value.Length <= 256 &&
+                    (key is "eldoria.combatLogBox" or "eldoria.combatLogCollapsed" ||
+                     new[] { "hud", "log", "fxbar", "help", "map" }.Any(name =>
+                         key == "eldoria.panel." + name || key == "eldoria.pos." + name || key == "eldoria.size." + name)))
+                {
+                    GameRulesProvider.Current.EldoriaPanelLayout ??= new Dictionary<string, string>();
+                    if (!GameRulesProvider.Current.EldoriaPanelLayout.TryGetValue(key, out var previous) || previous != value)
+                    {
+                        GameRulesProvider.Current.EldoriaPanelLayout[key] = value;
+                        GameRulesProvider.Save();
+                    }
+                }
                 break;
             case "oldstyleui":
                 GameRulesProvider.Current.UIOldStyle = root.TryGetProperty("value", out var os) && os.ValueKind == JsonValueKind.True;
@@ -942,7 +953,8 @@ public sealed class EldoriaForm : Form
         {
             var dungeon = dungeonLevel > 0;
             var place = dungeon ? $"Dungeon level {dungeonLevel}" : terrain;
-            var chance = lair ? 100 : dungeon ? DungeonCheckChance : CheckChance.GetValueOrDefault(terrain, 8);
+            var chance = lair ? 100 : dungeon ? DungeonCheckChance
+                : OutdoorEncounterChance.ForTerrain(terrain, GameRulesProvider.Current.EldoriaOutdoorEncounterChance);
             var check = _random.Next(1, 101);
             if (check > chance)
             {

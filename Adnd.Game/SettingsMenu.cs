@@ -37,7 +37,10 @@ public class SettingsMenu
 
                 var p = properties[i];
                 var value = p.GetValue(rules);
-                Console.WriteLine($"{i + 1}. {p.Name} = {FormatValue(value)}");
+                var displayed = p.Name == nameof(GameRules.EldoriaOutdoorEncounterChance)
+                    ? value == null ? "terrain default" : $"{value}%"
+                    : FormatValue(value);
+                Console.WriteLine($"{i + 1}. {p.Name} = {displayed}");
             }
 
             if (_notice != null)
@@ -181,10 +184,28 @@ public class SettingsMenu
         return value.ToString() ?? "(null)";
     }
 
-    private static void EditProperty(GameRules rules, PropertyInfo property)
+    private void EditProperty(GameRules rules, PropertyInfo property)
     {
         Console.WriteLine();
         Console.WriteLine($"Editing {property.Name}");
+
+        if (property.Name == nameof(GameRules.EldoriaOutdoorEncounterChance))
+        {
+            Console.WriteLine("Outdoor encounter chance per check (every 20 units walked).");
+            Console.Write("Enter a whole number 0-100, or D for terrain defaults (Enter to cancel): ");
+            var chanceInput = Console.ReadLine()?.Trim();
+            if (string.Equals(chanceInput, "D", StringComparison.OrdinalIgnoreCase))
+                rules.EldoriaOutdoorEncounterChance = null;
+            else if (!string.IsNullOrEmpty(chanceInput))
+            {
+                if (int.TryParse(chanceInput, NumberStyles.Integer, CultureInfo.InvariantCulture, out var percent)
+                    && percent is >= 0 and <= 100)
+                    rules.EldoriaOutdoorEncounterChance = percent;
+                else
+                    _notice = "Enter a whole number from 0 to 100, or D.";
+            }
+            return;
+        }
 
         if (property.PropertyType == typeof(Color)
             && string.Equals(property.Name, nameof(GameRules.ForegroundColor), StringComparison.Ordinal))
