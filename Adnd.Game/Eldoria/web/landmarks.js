@@ -4,6 +4,7 @@
 // builder of the tunnel and water (mountain.js).
 import { everfrostHeight, everfrostMasks, everfrostRegion } from './everfrost.js';
 import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
+import { qeynosHeight, qeynosMountainBlocked, inQeynosLake, inQeynosLakeArea } from './qeynos.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const segDist = (x, z, x0, z0, x1, z1) => {
@@ -48,6 +49,7 @@ const moundWeight = (x, z) => {
 // level approach on the Everfrost side.
 export function applyLandmarks(h, x, z) {
   h = everfrostHeight(h, x, z);
+  h = qeynosHeight(h, x, z);
   const entranceDistance = Math.hypot(x - BLACKBURROW_ENTRANCE.x, z - (BLACKBURROW_ENTRANCE.z - 10));
   if (entranceDistance < 38) h += (10 - h) * (1 - smooth(18, 38, entranceDistance));
   if (x < -300 || x > 20 || z < -150 || z > 190) return h;
@@ -71,6 +73,7 @@ export function applyLandmarks(h, x, z) {
 
 // Height of the water surface at (x, z): the lake, its canal and the flooded start of the tunnel, otherwise the sea.
 export function surfaceAt(x, z, seaLevel = 0) {
+  if (inQeynosLake(x, z)) return WATER_Y;
   if (x < -260 || x > 20 || z < -140 || z > -60) return seaLevel;
   if (lakeNorm(x, z) < 1 || canalDist(x, z) < CANAL.r) return WATER_Y;
   if (inTunnel(x, z) && tunnelFloor(x) < WATER_Y) return WATER_Y;
@@ -84,14 +87,14 @@ export const walkHeight = (x, z, heightAt) => (inTunnel(x, z) ? tunnelFloor(x) :
 export const isBlocked = (x, z) => {
   if (inTunnel(x, z)) return false;
   const m = everfrostMasks(x, z);
-  return mountainRise(x, z) > 12 || moundWeight(x, z) > 0.3 || m.ridge * m.region > 16;
+  return mountainRise(x, z) > 12 || qeynosMountainBlocked(x, z) || moundWeight(x, z) > 0.3 || m.ridge * m.region > 16;
 };
 
 // 0..1: how much of the Everfrost snow lies here.
 export const everfrostSnow = (x, z) => Math.max(everfrostRegion(x, z), x > -170 ? 0 : 1 - smooth(60, EVERFROST.r, Math.hypot(x - EVERFROST.x, z - EVERFROST.z)));
 
 // The lake and the tunnel are safe from random encounters.
-export const inLakeArea = (x, z) => lakeNorm(x, z) < 1.4 || inTunnel(x, z) || canalDist(x, z) < CANAL.r + 6;
+export const inLakeArea = (x, z) => inQeynosLakeArea(x, z) || lakeNorm(x, z) < 1.4 || inTunnel(x, z) || canalDist(x, z) < CANAL.r + 6;
 
 export const LAKE_COLOR_AT = (x, z) => lakeNorm(x, z) < 1.12 || canalDist(x, z) < CANAL.r + 3;
 export const CANAL_SEG = CANAL;

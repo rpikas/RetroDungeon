@@ -156,10 +156,31 @@ export function buildFigure(T, info, index) {
   };
 
   const skinColor = ap ? new T.Color(race.skin).multiplyScalar(SKIN_SHIFT[ap.skin] ?? 1).getHex() : race.skin;
-  const skin = mat('skin', skinColor, { roughness: 0.7, bump: 0.25, repeat: 2 });
+  const baseSkin = mat('skin', skinColor, { roughness: 0.7, bump: 0.25, repeat: 2 });
+  // Physically based skin: soft sheen, a faint clearcoat of oil, and a warm subsurface-style glow on grazing angles and in shadow.
+  const skin = new T.MeshPhysicalMaterial({
+    color: skinColor, map: baseSkin.map, bumpMap: baseSkin.map, bumpScale: 0.25, roughness: 0.52,
+    sheen: 0.6, sheenRoughness: 0.45, sheenColor: new T.Color(0xffd2b8),
+    clearcoat: 0.08, clearcoatRoughness: 0.5, specularIntensity: 0.6
+  });
+  const sssTint = new T.Color(skinColor).multiplyScalar(0.9).lerp(new T.Color(0xc8402a), 0.55);
+  skin.onBeforeCompile = shader => {
+    shader.uniforms.uSss = { value: sssTint };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSss;')
+      .replace('#include <opaque_fragment>', `float sssF = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.5);
+outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, vec3(0.333))));
+#include <opaque_fragment>`);
+  };
+  skin.customProgramCacheKey = () => 'skinSss';
   skin.userData.faceSkin = true;
   const hairColor = (ap && HAIR_COLORS[ap.hairColor]) || HAIR[seed % HAIR.length];
-  const hairMat = mat('wood', hairColor, { roughness: 0.6, repeat: 2, bump: 0.8 });
+  const hairBase = mat('wood', hairColor, { roughness: 0.6, repeat: 2, bump: 0.8 });
+  // Hair gets a soft sheen so strands catch light the way real hair does.
+  const hairMat = new T.MeshPhysicalMaterial({
+    color: hairColor, map: hairBase.map, bumpMap: hairBase.map, bumpScale: 0.8, roughness: 0.45,
+    sheen: 1, sheenRoughness: 0.35, sheenColor: new T.Color(hairColor).lerp(new T.Color(0xffffff), 0.5)
+  });
   const clothHex = PALETTE[ap?.clothColor] ?? look.cloth;
   const armorHex = PALETTE[ap?.armorColor];
   const clothMat = cloth(clothHex);

@@ -1,5 +1,6 @@
 ﻿// Monsters/MonsterRepository.cs
 //Läser alla JSON‑filer i en mapp och returnerar riktiga Core‑monster.
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -22,6 +23,18 @@ public class MonsterRepository
         foreach (var file in files)
         {
             var jsonText = File.ReadAllText(file);
+
+            // EverQuest files (EQ-*.json) hold raw EQ stat blocks; they are converted, and only loaded in Eldoria.
+            if (Path.GetFileName(file).StartsWith("EQ", StringComparison.OrdinalIgnoreCase))
+            {
+                var rules = Adnd.Core.Config.GameRulesProvider.Current;
+                if (!rules.EqActive)
+                    continue;
+                var eqFile = JsonSerializer.Deserialize<EqMonsterFileModel>(jsonText);
+                foreach (var eq in eqFile?.Monsters ?? new List<EqMonsterJsonModel>())
+                    monsters.Add(EqMonsterImporter.Convert(eq, rules));
+                continue;
+            }
 
             var grouped = JsonSerializer.Deserialize<MonsterLevelJsonModel>(jsonText);
             if (grouped?.Monsters != null && grouped.Monsters.Count > 0)

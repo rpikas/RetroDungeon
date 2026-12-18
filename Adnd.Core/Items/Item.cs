@@ -77,6 +77,8 @@ Long Range	upp till 30 fot	    –5 to hit*/
     public string Description { get; set; } = "";
     public string Source { get; set; } = ""; // e.g. "DMG", "PHB", "Homebrew"
     public string Version { get; set; } = ""; // e.g. "1e", "2e", "Custom"
+    [System.Text.Json.Serialization.JsonIgnore]
+    public EqItemOriginalStats? EqOriginal { get; set; } // EQ items: the unconverted EverQuest stats, so the conversion can always be undone or redone
     public override string ToString()
     {
         return $"{Name} ({Type})";

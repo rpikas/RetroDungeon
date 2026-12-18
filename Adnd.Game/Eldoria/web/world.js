@@ -1,7 +1,10 @@
 // Procedural Eldoria: seeded fBm terrain, rivers/lakes at a water level, biomes by height and moisture.
-import { CITY, STATIONS, HALAS, halasDist } from './citylayout.js';
+import { CITY, STATIONS, HALAS, halasDist, onCityRoad } from './citylayout.js';
 import { applyLandmarks, surfaceAt, walkHeight, isBlocked, everfrostSnow, LAKE, CANAL_SEG, WATER_Y, mountainRise, LAKE_COLOR_AT, inPortalCut, inExitClearing, inBlackburrowClearing } from './landmarks.js';
 import { everfrostMasks } from './everfrost.js';
+import { qeynosLand, qeynosRoadDist, qeynosMountainRise, inQeynosClearing } from './qeynos.js';
+// Trees, bushes and grass never grow on a road (city roads, the Qeynos road and its spurs, the Karana pass).
+const onAnyRoad = (x, z) => onCityRoad(x, z) || qeynosRoadDist(x, z) < 7;
 function mulberry(seed) {
   let a = seed >>> 0;
   return () => {
@@ -325,12 +328,104 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   canalWater.position.set((CANAL_SEG.x0 + CANAL_SEG.x1) / 2, WATER_Y, LAKE.z);
   scene.add(canalWater);
 
+  // ---- foliage geometry: layered conifers, leafy broadleaf trees, bushes, grass tufts and flowers (all instanced) ----
+  const bake = (geo, color, jitter = 0.12) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const pos = g.getAttribute('position');
+    const cols = new Float32Array(pos.count * 3);
+    const base = new THREE.Color(color), c = new THREE.Color();
+    let miny = Infinity, maxy = -Infinity;
+    for (let i = 0; i < pos.count; i++) { miny = Math.min(miny, pos.getY(i)); maxy = Math.max(maxy, pos.getY(i)); }
+    for (let i = 0; i < pos.count; i += 3) {
+      const j = 1 + (Math.sin(i * 12.9898) * 43758.5453 % 1) * jitter;   // each triangle a slightly different shade
+      for (let k = 0; k < 3; k++) {
+        const t = (pos.getY(i + k) - miny) / Math.max(0.001, maxy - miny);
+        c.copy(base).multiplyScalar((0.72 + 0.4 * t) * j);                  // darker underneath, lighter on top
+        cols.set([c.r, c.g, c.b], (i + k) * 3);
+      }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    return g;
+  };
+  const merge = parts => {
+    const pos = [], nor = [], col = [];
+    for (const g of parts) {
+      const ng = g.index ? g.toNonIndexed() : g;
+      ng.computeVertexNormals();
+      pos.push(...ng.getAttribute('position').array);
+      nor.push(...ng.getAttribute('normal').array);
+      col.push(...ng.getAttribute('color').array);
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return out;
+  };
+  const blob = (r, x, y, z, sy, color, detail = 1) => {
+    const g = new THREE.IcosahedronGeometry(r, detail);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {   // lumpy leaves
+      const n = 1 + 0.18 * Math.sin(p.getX(i) * 5.1 + p.getY(i) * 3.7) * Math.cos(p.getZ(i) * 4.3);
+      p.setXYZ(i, p.getX(i) * n, p.getY(i) * n * sy, p.getZ(i) * n);
+    }
+    g.translate(x, y, z);
+    return bake(g, color);
+  };
+  const coniferGeometry = merge([
+    bake(new THREE.ConeGeometry(2.1, 3.2, 8, 1).translate(0, 3.0, 0), 0x1c4a24),
+    bake(new THREE.ConeGeometry(1.7, 3.0, 8, 1).translate(0, 4.6, 0), 0x215428),
+    bake(new THREE.ConeGeometry(1.2, 2.8, 8, 1).translate(0, 6.1, 0), 0x2a6030),
+    bake(new THREE.ConeGeometry(0.7, 2.0, 7, 1).translate(0, 7.4, 0), 0x336c36)
+  ]);
+  const broadleafGeometry = merge([
+    blob(1.9, 0, 4.6, 0, 0.85, 0x3f7a2c), blob(1.4, 1.3, 4.0, 0.5, 0.8, 0x468430),
+    blob(1.4, -1.2, 4.2, -0.6, 0.8, 0x38722a), blob(1.3, 0.2, 5.8, 0.3, 0.8, 0x4e8c34),
+    blob(1.2, 0.3, 3.8, -1.3, 0.75, 0x3a7428)
+  ]);
+  const bushGeometry = merge([blob(0.5, 0, 0.28, 0, 0.7, 0x3d7028, 1), blob(0.34, 0.4, 0.2, 0.12, 0.7, 0x467a2e, 1), blob(0.34, -0.34, 0.2, -0.18, 0.7, 0x35652a, 1), blob(0.26, 0.05, 0.4, -0.3, 0.7, 0x4a8030, 1)]);
+  const grassGeometry = (() => {
+    const pos = [], col = [], nor = [];
+    const blades = 12;
+    for (let b = 0; b < blades; b++) {
+      const a = b / blades * Math.PI * 2 + 0.4, d = 0.05 + (b % 4) * 0.06;
+      const bx = Math.cos(a) * d, bz = Math.sin(a) * d, h = 0.2 + ((b * 37) % 7) * 0.045;
+      const lx = -Math.sin(a) * 0.018, lz = Math.cos(a) * 0.018, lean = 0.06 + (b % 3) * 0.05;
+      pos.push(bx - lx, 0, bz - lz, bx + lx, 0, bz + lz, bx + Math.cos(a) * lean, h, bz + Math.sin(a) * lean);
+      col.push(0.1, 0.18, 0.05, 0.1, 0.18, 0.05, 0.38, 0.55, 0.2);
+      for (let k = 0; k < 3; k++) nor.push(0, 1, 0);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  })();
+  const flowerGeometry = merge([
+    bake(new THREE.CylinderGeometry(0.012, 0.012, 0.35, 3).translate(0, 0.175, 0), 0x3d6a2a, 0),
+    bake(new THREE.ConeGeometry(0.09, 0.07, 5).rotateX(Math.PI).translate(0, 0.38, 0), 0xffffff, 0)
+  ]);
+  const sharedGeometries = new Set();
+  const windUniform = { value: 0 };
   const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: false });
-  const treeGeometry = new THREE.ConeGeometry(1.6, 6, 7).translate(0, 4.5, 0);
-  const trunkGeometry = new THREE.CylinderGeometry(0.25, 0.35, 2, 6).translate(0, 1, 0);
-  const treeMaterial = new THREE.MeshStandardMaterial({ color: 0x1f4a22, roughness: 1 });
+  const treeMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.9 });
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x5a3b21, roughness: 1 });
-  const treeGreen = new THREE.Color(0x1f4a22), treeSnow = new THREE.Color(0xe8eef2);
+  const grassMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 1, side: THREE.DoubleSide });
+  grassMaterial.onBeforeCompile = shader => {
+    shader.uniforms.uWind = windUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+float sway = sin(uWind * 1.7 + instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27) + 0.5 * sin(uWind * 3.1 + instanceMatrix[3].x * 0.9);
+transformed.x += sway * 0.07 * position.y * position.y;
+transformed.z += sway * 0.04 * position.y * position.y;
+#endif`);
+  };
+  const flowerMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
+  const trunkGeometry = new THREE.CylinderGeometry(0.22, 0.38, 2.6, 6).translate(0, 1.3, 0);
+  for (const g of [coniferGeometry, broadleafGeometry, bushGeometry, grassGeometry, flowerGeometry, trunkGeometry]) sharedGeometries.add(g);
+  const treeGreen = new THREE.Color(0xffffff), treeSnow = new THREE.Color(4, 4, 4);
 
   // Snow cover and puddles are painted by the terrain shader from world position and slope, so they change without rebuilding chunks.
   const wxUniforms = { uSnow: { value: 0 }, uPuddle: { value: 0 }, uWet: { value: 0 } };
@@ -357,6 +452,12 @@ float wxPuddle = 0.0;`)
 {
   float land = step(0.6, vWP.y);
   diffuseColor.rgb *= 1.0 - 0.25 * uWet;
+  // Photo-style grass: patchy lush/dry meadow colour plus fine blade-scale speckle on green, level ground.
+  float gGreen = step(diffuseColor.r * 1.05, diffuseColor.g) * land * smoothstep(0.8, 0.95, vWN.y);
+  float gBlade = wxNoise(vWP.xz * 5.0) * 0.5 + wxNoise(vWP.xz * 17.0) * 0.3 + wxNoise(vWP.xz * 47.0) * 0.2;
+  float gPatch = wxNoise(vWP.xz * 0.3) * 0.6 + wxNoise(vWP.xz * 1.3) * 0.4;
+  vec3 gDetail = mix(vec3(0.13, 0.3, 0.08), vec3(0.42, 0.4, 0.17), smoothstep(0.5, 0.85, gPatch) * 0.75) * (0.5 + 0.95 * gBlade);
+  diffuseColor.rgb = mix(diffuseColor.rgb, gDetail, gGreen * mix(0.45, 0.7, 1.0 - smoothstep(30.0, 140.0, length(vViewPosition))));
   float pn = wxNoise(vWP.xz * 0.07) * 0.65 + wxNoise(vWP.xz * 0.23) * 0.35;
   float th = 0.9 - 0.35 * uPuddle;
   wxPuddle = uPuddle * smoothstep(th, th + 0.06, pn) * smoothstep(0.9, 0.97, vWN.y) * land;
@@ -466,6 +567,7 @@ float wxPuddle = 0.0;`)
       wxUniforms.uPuddle.value = wx.puddle;
       wxUniforms.uWet.value = wx.wet;
       treeMaterial.color.copy(treeGreen).lerp(treeSnow, wx.cover * 0.85);
+      grassMaterial.color.copy(treeMaterial.color);
       const bright = 0.15 + 0.85 * dayLevel;
       const cloudy = wx.cloud;
       for (const c of clouds) {
@@ -556,6 +658,13 @@ float wxPuddle = 0.0;`)
       if (ef.road) c.lerp(new THREE.Color(0xbcc9cf), ef.road * ef.region * 0.8);
       if (ef.river) c.lerp(new THREE.Color(0x7fb7d2), ef.river * ef.region * 0.9);
       if (ef.ridge) c.lerp(new THREE.Color(0xa6b6c3), Math.min(0.65, ef.ridge / 65) * ef.region);
+      const qr = qeynosLand(x, z);
+      if (qr) {
+        c.lerp(new THREE.Color(0x4f8a3a), 0.75 * qr);
+        c.lerp(new THREE.Color(0xb59b6a), (1 - Math.min(1, Math.max(0, (qeynosRoadDist(x, z) - 2.5) / 3.5))) * qr);
+      }
+      const qm = qeynosMountainRise(x, z);
+      if (qm > 0) c.lerp(new THREE.Color(qm > 60 ? 0xf2f4f7 : 0x8d8d92), Math.min(1, qm / 20));
       colors.set([c.r, c.g, c.b], i * 3);
     }
     const keep = [];
@@ -583,28 +692,102 @@ float wxPuddle = 0.0;`)
       const m = moistureAt(x, z);
       if (h < WATER_LEVEL + 1.5 || h > 45) continue;
       if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 10) continue;
-      if (halasDist(x, z) < 60 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z)) continue;
+      if (onAnyRoad(x, z)) continue;
+      if (halasDist(x, z) < 60 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z) || inQeynosClearing(x, z) || qeynosMountainRise(x, z) > 3) continue;
       const ef = everfrostMasks(x, z);
       if (ef.region > 0.5 && (ef.road > 0.15 || ef.river > 0.15 || ef.ridge > 10)) continue;
       if (STATIONS.some(s => Math.hypot(x - s.x, z - s.z) < 30)) continue;
       if (Math.hypot(x - clearing.x, z - clearing.z) < clearing.r) continue;
       if (rnd() > (m > 0.58 ? 0.9 : m > 0.42 ? 0.2 : 0.05)) continue;
-      spots.push([x, h, z, 0.7 + rnd() * 0.9]);
+      spots.push([x, h, z, 0.7 + rnd() * 0.9, m]);
     }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    const sc = new THREE.Vector3(), ps = new THREE.Vector3();
     if (spots.length) {
-      const crowns = new THREE.InstancedMesh(treeGeometry, treeMaterial, spots.length);
+      // Wet lowlands get leafy broadleaf trees, drier or higher ground gets conifers.
+      const broad = spots.filter(s => s[4] > 0.5 && s[1] < 22 && rnd() < 0.55);
+      const conif = spots.filter(s => !broad.includes(s));
       const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, spots.length);
-      const m4 = new THREE.Matrix4();
-      spots.forEach(([x, h, z, s], i) => {
-        m4.makeScale(s, s, s).setPosition(x, h, z);
-        crowns.setMatrixAt(i, m4);
-        trunks.setMatrixAt(i, m4);
-      });
-      crowns.castShadow = true;
-      holder.add(crowns, trunks);
+      let ti = 0;
+      const place = (list, geo) => {
+        if (!list.length) return;
+        const mesh = new THREE.InstancedMesh(geo, treeMaterial, list.length);
+        list.forEach(([x, h, z, s], i) => {
+          q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+          const w = s * (0.85 + rnd() * 0.3);
+          m4.compose(ps.set(x, h, z), q, sc.set(w, s * (0.9 + rnd() * 0.25), w));
+          mesh.setMatrixAt(i, m4);
+          trunks.setMatrixAt(ti++, m4);
+        });
+        mesh.castShadow = true;
+        holder.add(mesh);
+      };
+      place(conif, coniferGeometry);
+      place(broad, broadleafGeometry);
+      trunks.castShadow = true;
+      holder.add(trunks);
     }
+
+    // Ground cover: bushes and wildflowers on green, flat, dry land. Dense grass is added later, only near the player (see buildGrass).
+    const bushes = [], flowers = [];
+    for (let i = 0; i < 700; i++) {
+      const x = ox + (rnd() - 0.5) * CHUNK, z = oz + (rnd() - 0.5) * CHUNK;
+      const h = heightAt(x, z);
+      const m = moistureAt(x, z);
+      if (h < WATER_LEVEL + 1.2 || h > 38 || m < 0.3) continue;
+      if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 4) continue;
+      if (onAnyRoad(x, z)) continue;
+      if (halasDist(x, z) < 40 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z) || qeynosMountainRise(x, z) > 3) continue;
+      const ef = everfrostMasks(x, z);
+      if (ef.region > 0.5) continue;
+      if (Math.abs(heightAt(x + 1.5, z) - h) > 1.1 || Math.abs(heightAt(x, z + 1.5) - h) > 1.1) continue;
+      const r = rnd();
+      if (r < 0.1) bushes.push([x, h, z, 0.7 + rnd() * 0.6]);
+      else if (r < 0.2) flowers.push([x, h, z, 0.8 + rnd() * 0.6]);
+    }
+    const scatter = (list, geo, mat, shadow, tint, target = holder, rr = rnd) => {
+      if (!list.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      const col = new THREE.Color();
+      list.forEach(([x, h, z, s], i) => {
+        q.setFromAxisAngle(up, rr() * Math.PI * 2);
+        m4.compose(ps.set(x, h - 0.03, z), q, sc.set(s, s * (0.8 + rr() * 0.5), s));
+        mesh.setMatrixAt(i, m4);
+        if (tint) { tint(col, rr()); mesh.setColorAt(i, col); }
+      });
+      mesh.castShadow = shadow;
+      target.add(mesh);
+    };
+    scatter(bushes, bushGeometry, treeMaterial, true, (c, v) => c.setHSL(0.25 + v * 0.07, 0.4, 0.3 + v * 0.15).multiplyScalar(2.0));
+    const flowerHues = [0.0, 0.12, 0.15, 0.78, 0.9, 0.58];
+    scatter(flowers, flowerGeometry, flowerMaterial, false, (c, v) => c.setHSL(flowerHues[Math.floor(v * flowerHues.length) % flowerHues.length], 0.8, 0.6));
+    holder.userData = { cx, cz, ox, oz, grass: null, scatter, m4, q, up, sc, ps };
     group.add(holder);
     return holder;
+  }
+
+  // Thick, windblown grass is built lazily for chunks near the player and hidden again when they are far away.
+  function buildGrass(holder) {
+    const { cx, cz, ox, oz, scatter } = holder.userData;
+    const rr = mulberry((cx * 83492791) ^ (cz * 297121507) ^ seed ^ 0x9e37);
+    const tufts = [];
+    for (let i = 0; i < 2600; i++) {
+      const x = ox + (rr() - 0.5) * CHUNK, z = oz + (rr() - 0.5) * CHUNK;
+      const h = heightAt(x, z);
+      if (h < WATER_LEVEL + 1.0 || h > 36) continue;
+      const m = moistureAt(x, z);
+      if (m < 0.28 || rr() > 0.4 + m * 0.7) continue;
+      if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 2) continue;
+      if (onAnyRoad(x, z)) continue;
+      if (halasDist(x, z) < 40 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z) || qeynosMountainRise(x, z) > 3) continue;
+      if (everfrostMasks(x, z).region > 0.5) continue;
+      if (Math.abs(heightAt(x + 1.5, z) - h) > 1.3 || Math.abs(heightAt(x, z + 1.5) - h) > 1.3) continue;
+      tufts.push([x, h, z, 0.75 + rr() * 0.6]);
+    }
+    const g = new THREE.Group();
+    scatter(tufts, grassGeometry, grassMaterial, false, (c, v) => c.setHSL(0.2 + v * 0.08, 0.4 + v * 0.15, 0.4 + v * 0.18).multiplyScalar(1.3), g, rr);
+    holder.add(g);
+    holder.userData.grass = g;
   }
 
   let lastCx = null, lastCz = null;
@@ -622,6 +805,15 @@ float wxPuddle = 0.0;`)
     stars.position.set(p.x, 0, p.z);
     for (const [o, v] of skyObjs) o.position.set(p.x + v.x * 1400, v.y * 1400, p.z + v.z * 1400);
     updateWeather(dt, p);
+    windUniform.value += dt * (1 + wx.cloud * 1.5);
+    const gx = Math.floor(p.x / CHUNK), gz = Math.floor(p.z / CHUNK);
+    let built = false;
+    for (const holder of chunks.values()) {
+      const u = holder.userData;
+      const near = Math.max(Math.abs(u.cx - gx), Math.abs(u.cz - gz)) <= 2;
+      if (near && !u.grass && !built && !indoors) { buildGrass(holder); built = true; }   // one chunk per frame avoids hitches
+      if (u.grass) u.grass.visible = near;
+    }
     if (cx === lastCx && cz === lastCz) return;
     lastCx = cx; lastCz = cz;
 
@@ -636,7 +828,7 @@ float wxPuddle = 0.0;`)
     for (const [key, holder] of chunks) {
       if (wanted.has(key)) continue;
       group.remove(holder);
-      holder.traverse(o => { if (o.geometry && o.geometry !== treeGeometry && o.geometry !== trunkGeometry) o.geometry.dispose(); });
+      holder.traverse(o => { if (o.geometry && !sharedGeometries.has(o.geometry)) o.geometry.dispose(); });
       chunks.delete(key);
     }
   }

@@ -1,0 +1,92 @@
+{
+  "Source": "EQ",
+  "Monsters": [
+    {
+      "Name": "Gnoll Pup", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 1, "LevelMax": 1, "ArmorClass": 25,
+      "HitPointsMin": 16, "HitPointsMax": 16,
+      "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 2 } ],
+      "Zones": [ "Blackburrow", "Qeynos Hills", "Everfrost Peaks" ], "Type": "Humanoid", "Size": "Small", "NumberOfAppearancesMin": 2, "NumberOfAppearancesMax": 6,
+      "Drops": [ { "Item": "Patch of Gnoll Fur", "Chance": 26.7 } ], "Url": "https://eqlwiki.com/A_gnoll_pup"
+    },
+    {
+      "Name": "Scrawny Gnoll", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 3, "LevelMax": 5, "ArmorClass": 51,
+      "HitPointsMin": 50, "HitPointsMax": 90,
+      "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 12 } ],
+      "Zones": [ "Blackburrow" ], "Type": "Humanoid", "NumberOfAppearancesMin": 2, "NumberOfAppearancesMax": 6,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_scrawny_gnoll"
+    },
+    {
+      "Name": "Blackburrow Gnoll", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 5, "LevelMax": 7, "ArmorClass": 58,
+      "HitPointsMin": 110, "HitPointsMax": 150,
+      "Attacks": [
+        { "Name": "Hit", "DamageMin": 1, "DamageMax": 16 },
+        { "Name": "Kick", "DamageMin": 1, "DamageMax": 8 },
+        { "Name": "Bash", "DamageMin": 2, "DamageMax": 6 }
+      ],
+      "Zones": [ "Blackburrow", "Qeynos Hills" ], "Type": "Humanoid", "NumberOfAppearancesMin": 2, "NumberOfAppearancesMax": 6,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_gnoll"
+    },
+    {
+      "Name": "Burly Gnoll", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 7, "LevelMax": 9, "ArmorClass": 77,
+      "HitPointsMin": 170, "HitPointsMax": 210,
+      "Attacks": [
+        { "Name": "Hit", "DamageMin": 1, "DamageMax": 20 },
+        { "Name": "Kick", "DamageMin": 10, "DamageMax": 10 }
+      ],
+      "Zones": [ "Blackburrow" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 4,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_Burly_Gnoll"
+    },
+    {
+      "Name": "Elite Gnoll Guard", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 11, "LevelMax": 13, "ArmorClass": 103,
+      "HitPointsMin": 280, "HitPointsMax": 320,
+      "Attacks": [
+        { "Name": "Hit", "DamageMin": 1, "DamageMax": 26 },
+        { "Name": "Bash", "DamageMin": 12, "DamageMax": 12 }
+      ],
+      "Zones": [ "Blackburrow" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/An_elite_gnoll_guard"
+    },
+    {
+      "Name": "Gnoll Commander", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 13, "LevelMax": 15, "ArmorClass": 110,
+      "HitPointsMin": 360, "HitPointsMax": 400,
+      "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 28 } ],
+      "Zones": [ "Blackburrow" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_Gnoll_Commander"
+    },
+    {
+      "Name": "Gnoll High Shaman", "Race": "Gnoll", "Class": "Shaman", "LevelMin": 15, "LevelMax": 17, "ArmorClass": 142,
+      "HitPointsMin": 551, "HitPointsMax": 551,
+      "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 38 } ],
+      "Zones": [ "Blackburrow" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 1,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_Gnoll_High_Shaman"
+    },
+    {
+      "Name": "Gnoll Brewer", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 17, "LevelMax": 17, "ArmorClass": 90,
+      "HitPointsMin": 270, "HitPointsMax": 270,
+      "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 22 } ],
+      "Zones": [ "Blackburrow" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 1,
+      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_gnoll_brewer"
+    },
+    {
+      "Name": "Blackburrow Giant Snake", "Race": "Giant Snake", "Class": "Warrior", "LevelMin": 7, "LevelMax": 9, "ArmorClass": 64,
+      "HitPointsMin": 170, "HitPointsMax": 210,
+      "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 14 } ],
+      "Zones": [ "Blackburrow" ], "Type": "Animal", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
+      "Url": "https://eqlwiki.com/A_Giant_Snake_(Blackburrow)"
+    },
+    {
+      "Name": "Grizzly Bear", "Race": "Animal", "Class": "Warrior", "LevelMin": 9, "LevelMax": 11, "ArmorClass": 90,
+      "HitPointsMin": 220, "HitPointsMax": 260,
+      "Attacks": [ { "Name": "Claw", "DamageMin": 1, "DamageMax": 22 } ],
+      "Zones": [ "Blackburrow", "Qeynos Hills" ], "Type": "Animal", "Size": "Large", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
+      "Url": "https://eqlwiki.com/A_grizzly_bear"
+    },
+    {
+      "Name": "Giant Plague Rat", "Race": "Rat", "Class": "Warrior", "LevelMin": 10, "LevelMax": 10, "ArmorClass": 0,
+      "HitPointsMin": 250, "HitPointsMax": 250,
+      "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 26 } ],
+      "Zones": [ "Blackburrow" ], "Type": "Animal", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
+      "Url": "https://eqlwiki.com/A_giant_plague_rat"
+    }
+  ]
+}

@@ -50,7 +50,8 @@ public sealed class EldoriaForm : Form
         Controls.Add(_web);
         Load += async (_, _) => await InitializeAsync();
         Shown += (_, _) => ModernUi.Enter();
-        FormClosed += (_, _) => ModernUi.Leave();
+        GameRulesProvider.Current.InEldoria = true;
+        FormClosed += (_, _) => { ModernUi.Leave(); GameRulesProvider.Current.InEldoria = false; };
     }
 
     public System.Drawing.PointF LastPosition { get; private set; }
@@ -109,7 +110,10 @@ public sealed class EldoriaForm : Form
                 var terrain = root.GetProperty("terrain").GetString() ?? "Plain";
                 var dungeonLevel = root.TryGetProperty("dungeon", out var dl) && dl.ValueKind == JsonValueKind.Number ? dl.GetInt32() : 0;
                 var lair = root.TryGetProperty("lair", out var lr) && lr.ValueKind == JsonValueKind.True;
-                BeginInvoke(() => HandleEncounterCheck(terrain, dungeonLevel, lair));
+                var zone = root.TryGetProperty("zone", out var zn) && zn.ValueKind == JsonValueKind.String ? zn.GetString() ?? "" : "";
+                var forceName = root.TryGetProperty("forceName", out var fn) && fn.ValueKind == JsonValueKind.String ? fn.GetString() : null;
+                var forceCount = root.TryGetProperty("forceCount", out var fc) && fc.ValueKind == JsonValueKind.Number ? fc.GetInt32() : 0;
+                BeginInvoke(() => HandleEncounterCheck(terrain, dungeonLevel, lair, zone, forceName, forceCount));
                 break;
             case "trap":
                 if (_encounterOpen) break;
@@ -797,8 +801,8 @@ public sealed class EldoriaForm : Form
             {
                 var total = bonus;
                 for (var i = 0; i < n; i++) total += _random.Next(1, sides + 1);
-                RuleApplicationInfo.Publish("AD&D", "Trap", $"{trapName}: damage", $"{n}d{sides}" + (bonus > 0 ? $"+{bonus} (+1 per dungeon level above 1)" : ""),
-                    n.ToString(), bonus > 0 ? $"{sides}+{bonus}" : sides.ToString(), total.ToString(), $"{total} damage.");
+                RuleApplicationInfo.Publish("AD&D", "Trap", $"{trapName}: damage",                 $"Roll {n}d{sides} ({n} dice, each 1-{sides}, added together)" + (bonus > 0 ? $" +{bonus} (+1 per dungeon level above 1)" : ""),
+                                    (n + bonus).ToString(), (n * sides + bonus).ToString(), total.ToString(), $"{total} damage.");
                 return total;
             }
 
@@ -947,29 +951,70 @@ public sealed class EldoriaForm : Form
         return result;
     }
 
-    private async void HandleEncounterCheck(string terrain, int dungeonLevel = 0, bool lair = false)
+    private static bool IsKaranaZone(string zone) =>
+        zone.Equals("Western Karana", StringComparison.OrdinalIgnoreCase) || zone.Equals("Northern Karana", StringComparison.OrdinalIgnoreCase) || zone.Equals("Eastern Karana", StringComparison.OrdinalIgnoreCase)
+        || zone.Equals("Southern Karana", StringComparison.OrdinalIgnoreCase) || zone.Equals("Gorge of King Xorbb", StringComparison.OrdinalIgnoreCase) || zone.Equals("Highpass Hold Outskirts", StringComparison.OrdinalIgnoreCase);
+
+    private async void HandleEncounterCheck(string terrain, int dungeonLevel = 0, bool lair = false,     string zone = "", string? forceName = null, int forceCount = 0)
     {
         try
         {
+            // Surefall Glade, the town of North Qeynos and the Karana settlements hold only NPCs: no monster encounters there.
+            if (forceName == null && (zone is "Surefall Glade" or "North Qeynos Town" or "Karana Farmstead" or "Karana Hermitage" or "Karana Outpost" or "Highpass Hold"))
+            {
+                Resume();
+                return;
+            }
             var dungeon = dungeonLevel > 0;
             var place = dungeon ? $"Dungeon level {dungeonLevel}" : terrain;
             var chance = lair ? 100 : dungeon ? DungeonCheckChance
                 : OutdoorEncounterChance.ForTerrain(terrain, GameRulesProvider.Current.EldoriaOutdoorEncounterChance);
+            // Qeynos Hills and Everfrost Peaks are busy hunting grounds: at least a 90% check chance, even when a fixed outdoor chance is set in settings.
+            if (!lair && !dungeon && (zone.Equals("Qeynos Hills", StringComparison.OrdinalIgnoreCase) || zone.Equals("Everfrost Peaks", StringComparison.OrdinalIgnoreCase) || zone.Equals("North Qeynos", StringComparison.OrdinalIgnoreCase) || IsKaranaZone(zone)))
+                chance = Math.Max(chance, QeynosHillsCheckChance);
             var check = _random.Next(1, 101);
-            if (check > chance)
+                if (forceName == null && check > chance)
             {
                 Resume();
                 return;
             }
 
-            Log(lair
+                Log(forceName != null
+                    ? $"[{place}] Guards charge the party!"
+                    : lair
                 ? $"[{place}] The party bursts into a lair!"
                 : $"[{place}] Encounter check d100={check} (<= {chance}): something approaches.");
-            var monsters = new MonsterRepository().GetAll().Where(m => m.Source != Sources.Wizardry).ToList();
+            var monsters = new MonsterRepository().GetAll().Where(m => m.Source != Sources.Wizardry && m.Source != Sources.EQ).ToList();
 
             Monster? found = null;
             var dungeonCount = 0;
-            if (dungeon)
+            // In areas with EverQuest monsters (Blackburrow, Qeynos Hills) half of the encounters are EQ monsters.
+            var eqHere = string.IsNullOrEmpty(zone) ? new List<Monster>()
+                : new MonsterRepository().GetAll().Where(m => m.Source == Sources.EQ && m.Zones.Contains(zone, StringComparer.OrdinalIgnoreCase)).ToList();
+            // Blackburrow only holds EverQuest monsters; Qeynos Hills mixes them (half of the encounters) with the normal AD&D ones.
+            var onlyEq = zone.Equals("Blackburrow", StringComparison.OrdinalIgnoreCase) || zone.Equals("North Qeynos", StringComparison.OrdinalIgnoreCase) || IsKaranaZone(zone);
+            if (forceName != null)
+            {
+                _characterGroups = null;
+                found = new MonsterRepository().GetAll().FirstOrDefault(m => string.Equals(m.Name, forceName, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (eqHere.Count > 0 && (onlyEq || _random.Next(100) < QeynosHillsEqShare))
+            {
+                // Deeper Blackburrow levels favor higher-level EQ monsters (level 1 ~ EQ 1-7, level 2 ~ 5-12, level 3 ~ 9+).
+                var depth = Math.Max(1, dungeonLevel);
+                var target = zone.Equals("Blackburrow", StringComparison.OrdinalIgnoreCase) ? 2 + depth * 4
+                    : zone.Equals("North Qeynos", StringComparison.OrdinalIgnoreCase) ? 2 : IsKaranaZone(zone) ? (zone is "Eastern Karana" or "Highpass Hold Outskirts" or "Gorge of King Xorbb" ? 14 : zone == "Southern Karana" ? 18 : 10) : 6;
+                var weighted = eqHere.Where(m => Math.Abs(m.EqLevel - target) <= 5).ToList();
+                if (weighted.Count == 0) weighted = eqHere;
+                found = weighted[_random.Next(weighted.Count)];
+                _characterGroups = null;
+                Log($"  {zone}: an EverQuest monster ({found.Name}).");
+            }
+            else if (onlyEq)
+            {
+                Log("  Blackburrow holds no monsters of the current monster source.");
+            }
+            else if (dungeon)
             {
                 _characterGroups = null;
                 var rolled = RollDungeonMonster(dungeonLevel, monsters);
@@ -1009,7 +1054,7 @@ public sealed class EldoriaForm : Form
             var min = Math.Max(1, found.NumberOfAppearancesMin);
             var max = Math.Max(min, found.NumberOfAppearancesMax);
             // Outdoor groups never exceed 9: a larger range is rolled as 1-9 instead.
-            var count = dungeon ? Math.Max(1, dungeonCount) : max > 9 ? _random.Next(1, 10) : _random.Next(min, max + 1);
+            var count = forceCount > 0 ? forceCount : dungeon && dungeonCount > 0 ? dungeonCount : max > 9 ? _random.Next(1, 10) : _random.Next(min, max + 1);
             var charGroups = dungeon ? _characterGroups : null;
             Log($"  {count} x {found.Name} (group size {min}-{max}).");
 
@@ -1133,6 +1178,8 @@ public sealed class EldoriaForm : Form
     }
 
     private const int DungeonCheckChance = 12;
+    private const int QeynosHillsCheckChance = 90;
+    private const int QeynosHillsEqShare = 90; // percent of Qeynos Hills and Everfrost encounters that are EQ monsters
 
     // Set when the last dungeon roll was a party of characters of mixed classes (class name and count per group).
     private List<(string Name, int Count)>? _characterGroups;
@@ -1495,6 +1542,7 @@ public sealed class EldoriaForm : Form
             minimap = GameRulesProvider.Current.AdndMinimap,
             timeScale = GameRulesProvider.Current.EldoriaTimeScale,
             runSpeedFactor = GameRulesProvider.Current.RunspeedFactor,
+            teleportBooks = GameRulesProvider.Current.EldorianTeleportBooks,
             ruleInfo = GameRulesProvider.Current.ShowDiceRollAndRuleApplicationInfo,
             oldStyleUi = GameRulesProvider.Current.UIOldStyle,
             start = _startAt is { } s ? new { x = s.X, z = s.Y, heading = _startHeading } : null,

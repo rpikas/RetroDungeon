@@ -1033,6 +1033,40 @@ export function buildShadow(ctx) {
   return g;
 }
 
+// ---- Willowisp: a glowing orb with a soft halo and orbiting sparks; no body, no background ------------------------
+export function buildWisp(ctx) {
+  const { THREE: T } = ctx;
+  const g = new T.Group();
+  const glow = (r, color, opacity) => new T.Mesh(new T.SphereGeometry(r, 20, 14), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  const core = glow(0.16, 0xf4fff0, 1);
+  const mid = glow(0.26, 0x9af0c8, 0.45);
+  const halo = glow(0.45, 0x4ad0b0, 0.16);
+  const orb = new T.Group();
+  orb.position.y = 0.5;
+  orb.add(core, mid, halo);
+  const sparks = [];
+  for (let i = 0; i < 6; i++) {
+    const s = glow(0.035, 0xd8fff0, 0.9);
+    orb.add(s);
+    sparks.push(s);
+  }
+  const light = new T.PointLight(0x7af0c8, 0.9, 6);
+  orb.add(light);
+  g.add(orb);
+  g.userData.tick = t => {
+    const f = 1 + Math.sin(t * 7.3) * 0.08 + Math.sin(t * 3.1) * 0.06;
+    mid.scale.setScalar(f);
+    halo.scale.setScalar(1 + Math.sin(t * 2.2) * 0.15);
+    light.intensity = 0.8 + Math.sin(t * 6.1) * 0.2;
+    orb.position.y = 0.5 + Math.sin(t * 1.4) * 0.08;
+    sparks.forEach((s, i) => {
+      const a = t * (1.2 + i * 0.25) + i * 1.05;
+      s.position.set(Math.cos(a) * 0.4, Math.sin(a * 1.7) * 0.18, Math.sin(a) * 0.4);
+    });
+  };
+  return g;
+}
+
 // ---- Stirge: round feathered body, spiky crest, drooping lids, a long proboscis and bat wings -------------------
 export function buildStirge(ctx) {
   const { THREE: T, mat, flat, V, limb } = ctx;

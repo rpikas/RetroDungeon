@@ -22,6 +22,8 @@ const has = (n, ...words) => words.some(w => n.includes(w));
 // idle/walk/run: clip name endings (the clips of every pack are named Armature|Something).
 export function modelFor(rawName, spec) {
   const n = (rawName ?? '').toLowerCase();
+  // The EverQuest burly gnoll keeps its own armed procedural body (the generic gnoll model has no weapon and poses with arms out).
+  if (n.includes('burly gnoll') || /scrawny gnoll|blackburrow gnoll|elite gnoll|gnoll (pup|commander|high shaman|brewer|scout|watcher|hunter)/.test(n)) return null;
   const animal = { idle: 'Idle', walk: 'Walk', run: 'Gallop' };
   switch (spec.kind) {
     case 'horse':

@@ -89,6 +89,19 @@ export const ROADS = [
   { pts: smoothPath([[48, 98], [70, 86], [92, 60], [106, 20], [106, -30], [96, -80], [70, -118], [30, -150], [HALAS_PLAZA[0] + 12, HALAS_PLAZA[1] + 14], [HALAS_PLAZA[0], HALAS_PLAZA[1] + 2]]), width: 6 }
 ];
 
+const segDist = (px, pz, ax, az, bx, bz) => {
+  const dx = bx - ax, dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+};
+// True when (x, z) lies on a city road or within `pad` of its edge; trees, bushes and grass keep clear of it.
+export const onCityRoad = (x, z, pad = 2) => ROADS.some(r => {
+  for (let i = 1; i < r.pts.length; i++) {
+    if (segDist(x, z, r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1]) < r.width / 2 + pad) return true;
+  }
+  return false;
+});
+
 // The places that can be entered. (x, z) is the spot at the door that triggers the question.
 export const PLACES = [
   { id: 'Temple', name: 'the Temple of Chant', x: 0, z: -21, color: '#e8e8f4' },

@@ -27,6 +27,25 @@ public class ItemRepository
 
         foreach (var file in Directory.GetFiles(_folder, "*.json"))
         {
+            // EverQuest files (EQ-*.json) hold raw EQ stat blocks; they are converted, and only loaded in Eldoria.
+            if (IsEqFile(file))
+            {
+                var rules = Adnd.Core.Config.GameRulesProvider.Current;
+                if (!rules.EqActive)
+                    continue;
+                try
+                {
+                    var eqFile = JsonSerializer.Deserialize<EqItemFileModel>(File.ReadAllText(file));
+                    foreach (var eq in eqFile?.Items ?? new List<EqItemJsonModel>())
+                        list.Add(EqItemImporter.Convert(eq, rules));
+                }
+                catch (JsonException ex)
+                {
+                    Console.WriteLine($"WARNING: Skipping malformed EQ item json '{Path.GetFileName(file)}': {ex.Message}");
+                }
+                continue;
+            }
+
             try
             {
                 var json = File.ReadAllText(file);
@@ -64,6 +83,8 @@ public class ItemRepository
             .Select(g => g.First())
             .ToList();
     }
+
+    private static bool IsEqFile(string file) => Path.GetFileName(file).StartsWith("EQ", StringComparison.OrdinalIgnoreCase);
 
     // A Wizardry-only item may share its name with an AD&D item (e.g. Chain Mail +1); both are kept so
     // each game mode can use its own.
@@ -133,7 +154,7 @@ public class ItemRepository
     {
         var wizardry = Adnd.Core.Config.GameRulesProvider.Current.Rules == Adnd.Core.Config.Ruleset.Wizardry;
         var matches = new List<string>();
-        foreach (var file in Directory.GetFiles(_folder, "*.json"))
+        foreach (var file in Directory.GetFiles(_folder, "*.json").Where(f => !IsEqFile(f)))
         {
             var json = File.ReadAllText(file);
 

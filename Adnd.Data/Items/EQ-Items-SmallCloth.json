@@ -1,0 +1,15 @@
+{
+  "Source": "EQ",
+  "Items": [
+    { "Name": "Small Cloth Cap", "Slot": "HEAD", "AC": 2, "Wt": 0.2, "Size": "SMALL", "ValueCopper": 20, "Description": "A small cloth cap.", "Url": "https://eqlwiki.com/Small_Cloth_Cap" },
+    { "Name": "Small Cloth Shirt", "Slot": "CHEST", "AC": 4, "Wt": 0.8, "Size": "MEDIUM", "ValueCopper": 40, "Description": "A small cloth shirt.", "Url": "https://eqlwiki.com/Small_Cloth_Shirt" },
+    { "Name": "Small Cloth Gloves", "Slot": "HANDS", "AC": 2, "Wt": 0.3, "Size": "SMALL", "ValueCopper": 20, "Description": "Small cloth gloves.", "Url": "https://eqlwiki.com/Small_Cloth_Gloves" },
+    { "Name": "Small Cloth Pants", "Slot": "LEGS", "AC": 3, "Wt": 0.5, "Size": "MEDIUM", "ValueCopper": 30, "Description": "Small cloth pants (no AD&D slot; loot to sell).", "Url": "https://eqlwiki.com/Small_Cloth_Pants" },
+    { "Name": "Small Cloth Sleeves", "Slot": "ARMS", "AC": 2, "Wt": 0.3, "Size": "SMALL", "ValueCopper": 20, "Description": "Small cloth sleeves (no AD&D slot; loot to sell).", "Url": "https://eqlwiki.com/Small_Cloth_Sleeves" },
+    { "Name": "Small Cloth Cord", "Slot": "WAIST", "AC": 1, "Wt": 0.2, "Size": "SMALL", "ValueCopper": 10, "Description": "A small cloth cord worn as a belt.", "Url": "https://eqlwiki.com/Small_Cloth_Cord" },
+    { "Name": "Small Cloth Choker", "Slot": "NECK", "AC": 1, "Wt": 0.2, "Size": "SMALL", "ValueCopper": 152, "Description": "A small cloth choker.", "Url": "https://eqlwiki.com/Small_Cloth_Choker" },
+    { "Name": "Small Cloth Shawl", "Slot": "SHOULDERS", "AC": 1, "Wt": 0.2, "Size": "SMALL", "ValueCopper": 10, "Description": "A small cloth shawl (no AD&D slot; loot to sell).", "Url": "https://eqlwiki.com/Small_Cloth_Shawl" },
+    { "Name": "Small Cloth Veil", "Slot": "FACE", "AC": 1, "Wt": 0.2, "Size": "SMALL", "ValueCopper": 10, "Description": "A small cloth veil.", "Url": "https://eqlwiki.com/Small_Cloth_Veil" },
+    { "Name": "Small Cloth Wristband", "Slot": "WRIST", "AC": 1, "Wt": 0.2, "Size": "SMALL", "ValueCopper": 10, "Description": "A small cloth wristband (no AD&D slot; loot to sell).", "Url": "https://eqlwiki.com/Small_Cloth_Wristband" }
+  ]
+}

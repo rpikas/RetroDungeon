@@ -43,7 +43,10 @@ public sealed class TreasureService
             RollLairTreasure(representative, members.Count, result, linkedRuleMessages);
 
             foreach (var monster in members)
+            {
                 RollIndividualTreasure(monster, result, linkedRuleMessages);
+                RollEqDrops(monster, result);
+            }
         }
 
         if (result.LogLines.Count > 0)
@@ -104,6 +107,23 @@ public sealed class TreasureService
             result.LogLines.Add($"{representative.DisplayName}: chest item = {name}{(guaranteed is { Count: > 0 } ? " (guaranteed)" : string.Empty)}.");
             bucket.MagicPlaceholders.Add(CreateWizardryPlaceholder(name));
             result.MagicPlaceholders.Add(CreateWizardryPlaceholder(name));
+        }
+    }
+
+    public const string EqDropSourceTable = "EQ drop";
+
+    // Every EQ drop is rolled separately, by percent, once per defeated monster.
+    private void RollEqDrops(MonsterInstance monster, TreasureResult result)
+    {
+        foreach (var drop in monster.Template.Drops)
+        {
+            var roll = _random.NextDouble() * 100.0;
+            if (roll >= drop.Chance)
+                continue;
+            result.LogLines.Add($"{monster.DisplayName}: EQ drop {drop.Item} (d100 {roll:0.0} < {drop.Chance:0.#}%).");
+            var placeholder = new TreasureMagicPlaceholderResult { Table = "EQ item", Count = 1, SourceTable = EqDropSourceTable, ResolvedName = drop.Item };
+            result.NonLair.MagicPlaceholders.Add(placeholder);
+            result.MagicPlaceholders.Add(placeholder);
         }
     }
 

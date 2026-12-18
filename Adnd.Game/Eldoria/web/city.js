@@ -33,7 +33,7 @@ export function signTexture(T, text, bg, fg) {
   return tex;
 }
 
-export function createCity(T, scene, world) {
+export function createCity(T, scene, world, { books = true } = {}) {
   const kit = makeKit(T);
   const { mat, wood, leather, steel, gold, add } = kit;
   const group = new T.Group();
@@ -181,9 +181,13 @@ export function createCity(T, scene, world) {
   box(group, gateR - gateL - 0.4, 0.5, wallT + 0.2, timber(), 0, H + 7.6, wc);                       // gate beam
   for (const s of [-1, 1]) box(group, 0.4, 7.6, 3.6, wood(0x5a3a1e), s * (gateR - 0.3), H + 3.8, wc - 2.6);   // gate leaves, swung open
 
-  // The Blackburrow travel book stands just outside the west side of the south gate.
-  {
-    const x = -16, z = 70;
+  // The travel books stand just outside the west side of the south gate: Blackburrow and Qeynos Hills.
+  for (const { x, z, flag, lines } of books ? [
+    { x: -16, z: 70, flag: 'blackburrowBook', lines: ['Black', 'burrow'] },
+    { x: -16, z: 76, flag: 'qeynosBook', lines: ['Qeynos', 'Hills'] },
+    { x: -16, z: 82, flag: 'northQeynosBook', lines: ['North', 'Qeynos'] },
+    { x: -16, z: 88, flag: 'karanaBook', lines: ['Karana', 'Plains'] }
+  ] : []) {
     const stand = new T.Group();
     stand.position.set(x, H, z);
     group.add(stand);
@@ -194,7 +198,7 @@ export function createCity(T, scene, world) {
 
     const book = new T.Group();
     book.position.set(0, 2.42, 0);
-    book.userData.blackburrowBook = true;
+    book.userData[flag] = true;
     stand.add(book);
     box(book, 1.5, 0.22, 1.08, leather(0x502218), 0, 0, 0);
     box(book, 1.38, 0.12, 1.02, plain(0xe4d3a9), 0, 0, 0);
@@ -205,7 +209,7 @@ export function createCity(T, scene, world) {
     g.fillStyle = '#632d21'; g.fillRect(0, 0, 512, 384);
     g.strokeStyle = '#d9bc72'; g.lineWidth = 9; g.strokeRect(16, 16, 480, 352);
     g.fillStyle = '#f3dc98'; g.textAlign = 'center'; g.font = 'bold 68px Georgia, serif';
-    g.fillText('Black', 256, 170); g.fillText('burrow', 256, 252);
+    g.fillText(lines[0], 256, 170); g.fillText(lines[1], 256, 252);
     const texture = new T.CanvasTexture(cv);
     texture.colorSpace = T.SRGBColorSpace;
     const cover = new T.Mesh(new T.PlaneGeometry(1.45, 1.05), new T.MeshBasicMaterial({ map: texture }));

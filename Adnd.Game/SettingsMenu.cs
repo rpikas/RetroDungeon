@@ -49,6 +49,7 @@ public class SettingsMenu
                 _notice = null;
             }
 
+            Console.WriteLine("\nE. EQ monster conversion factors (buttons)");
             Console.WriteLine("\nChoose setting # to edit (Enter to leave)");
             Console.WriteLine("L↵eave");
 
@@ -57,6 +58,12 @@ public class SettingsMenu
             Console.ClickHandler = (text, _) =>
             {
                 var line = text.Trim();
+                if (line.StartsWith("E. ", StringComparison.Ordinal))
+                {
+                    Console.EnqueueText("E\r");
+                    return true;
+                }
+
                 if (line.StartsWith("L↵eave", StringComparison.Ordinal))
                 {
                     Console.EnqueueText("\r");
@@ -80,6 +87,15 @@ public class SettingsMenu
                 break;
 
             var preset = input.Trim().ToUpperInvariant();
+            if (preset == "E")
+            {
+                using (var dialog = new EqConversionForm(rules))
+                    dialog.ShowDialog();
+                GameRulesProvider.Current = rules;
+                GameRulesProvider.Save();
+                continue;
+            }
+
             if (preset == "W" || preset == "D")
             {
                 var target = preset == "W" ? Ruleset.Wizardry : Ruleset.ADND;
@@ -163,6 +179,8 @@ public class SettingsMenu
             .Where(p => p.CanRead && p.CanWrite)
             .Where(p => !string.Equals(p.Name, nameof(GameRules.DefaultColor), StringComparison.Ordinal))
             .Where(p => !string.Equals(p.Name, nameof(GameRules.InProvingGrounds), StringComparison.Ordinal))
+            .Where(p => !string.Equals(p.Name, nameof(GameRules.InEldoria), StringComparison.Ordinal))
+            .Where(p => !p.Name.StartsWith("Eq", StringComparison.Ordinal) || !p.Name.EndsWith("Factor", StringComparison.Ordinal))
             .ToArray();
 
         return SystemProperties.Select(n => all.First(p => p.Name == n))

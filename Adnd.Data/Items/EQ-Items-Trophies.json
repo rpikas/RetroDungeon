@@ -1,0 +1,9 @@
+{
+  "Source": "EQ",
+  "Items": [
+    { "Name": "Gnoll Fang", "Wt": 0.1, "Size": "SMALL", "ValueCopper": 20, "Description": "A fang from a gnoll.", "Url": "https://eqlwiki.com/Gnoll_Fang" },
+    { "Name": "Patch of Gnoll Fur", "Wt": 0.3, "Size": "SMALL", "ValueCopper": 30, "Description": "A patch of gnoll fur.", "Url": "https://eqlwiki.com/Patch_of_Gnoll_Fur" },
+    { "Name": "Blackburrow Gnoll Pelt", "Wt": 3.5, "Size": "MEDIUM", "ValueCopper": 100, "Description": "The pelt of a Blackburrow gnoll.", "Url": "https://eqlwiki.com/Blackburrow_Gnoll_Pelt" },
+    { "Name": "Werewolf Pelt", "Wt": 3.5, "Size": "MEDIUM", "ValueCopper": 200, "Description": "The pelt of a werewolf.", "Url": "https://eqlwiki.com/Werewolf_Pelt" }
+  ]
+}

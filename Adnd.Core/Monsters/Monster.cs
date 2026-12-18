@@ -31,6 +31,11 @@ public class Monster
     public string UnidentifiedName { get; set; } = string.Empty; // Wizardry: what the monster looks like before it is identified
     public int Level { get; set; } // Wizardry monster level
     public Sources Source { get; set; } = Sources.Adnd;
+    public List<string> Zones { get; set; } = new(); // EQ monsters: the Eldoria areas where this monster appears (Blackburrow, Qeynos Hills)
+    public int EqLevel { get; set; } // EQ monsters: the average EverQuest level, used to match monsters to the depth of Blackburrow
+    [System.Text.Json.Serialization.JsonIgnore]
+    public EqOriginalStats? EqOriginal { get; set; } // EQ monsters: the unconverted EverQuest stats, so the conversion can always be undone or redone
+    public List<Adnd.Core.Items.EqDrop> Drops { get; set; } = new(); // EQ monsters: named EQ items that can drop, each with its own percent chance
     /*Example of a monster in JSON format:
             "ClimateTerain": "Temperate",
         "Frequency": "Common",

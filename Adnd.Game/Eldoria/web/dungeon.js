@@ -438,6 +438,19 @@ export function createDungeon(T, scene, levelNo, seed = 1, layout = null) {
     const label = new T.Sprite(new T.SpriteMaterial({ map: signTexture(T, portal.label), transparent: true }));
     label.position.set(portal.x, 3.2, portal.z); label.scale.set(4, 1, 1);
     group.add(marker, label);
+    if (portal.toLevel > 0 && portal.id !== 'pit-trap' && ['level1', 'level2', 'level3'].includes(portal.id)) {
+      // A walkable ramp rising toward the wall (local +z points the way the party faces on arrival).
+      const ramp = new T.Group();
+      ramp.position.set(portal.x, 0, portal.z);
+      ramp.rotation.y = portal.heading ?? 0;
+      const up = portal.toLevel < L.level;
+      const slab = new T.Mesh(boxGeo, mats.stone);
+      slab.scale.set(2.6, 0.25, 3.6);
+      slab.position.set(0, 0.6, 0.6);
+      slab.rotation.x = (up ? -1 : 1) * 0.32;
+      ramp.add(slab);
+      group.add(ramp);
+    }
   }
   for (const spot of L.landmarks ?? []) {
     const label = new T.Sprite(new T.SpriteMaterial({ map: signTexture(T, spot.label), transparent: true }));
@@ -696,6 +709,7 @@ export function createDungeon(T, scene, levelNo, seed = 1, layout = null) {
   const TRAP_COLOR = { pit: 0x050505, spikes: 0x050505, block: 0x6a6560, dart: 0x6a6a72, fire: 0x8a2a14, gas: 0x3a6a2a };
   const traps = [];
   const stairSpots = (L.portals ?? [L.stairs.up, L.stairs.down, L.stairs.elevator]).filter(Boolean);
+  const trapScale = L.name === 'Blackburrow' ? 0.25 : 1; // Blackburrow has far fewer traps
   const trapRnd = mulberry(seed * 7919 + levelNo * 104729);
   L.owner.forEach((row, bz) => row.forEach((o, bx) => {
     if (o === -1 || !open(bx, bz)) return;
@@ -703,7 +717,7 @@ export function createDungeon(T, scene, levelNo, seed = 1, layout = null) {
     if (stairSpots.some(s => Math.hypot(x - s.x, z - s.z) < BLOCK * 2.5)) return;
     const room = o >= 0 ? L.roomAt(bx, bz) : null;
     if (room?.lair) return;
-    if (trapRnd() < (o === -2 ? 0.1 : 0.04)) {
+    if (trapRnd() < (o === -2 ? 0.1 : 0.04) * trapScale) {
       traps.push({ bx, bz, x, z, kind: TRAP_KINDS[Math.floor(trapRnd() * TRAP_KINDS.length)], state: 'hidden', mesh: null });
     }
   }));

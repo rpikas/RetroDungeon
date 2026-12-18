@@ -25,20 +25,24 @@ export function createDungeonMap(dungeon, title) {
   const passable = key => L.joined.has(key) && !(L.doors.get(key)?.kind === 'secret' && !dungeon.found.has(key));
   const DIRS = [{ dx: 1, dz: 0 }, { dx: -1, dz: 0 }, { dx: 0, dz: 1 }, { dx: 0, dz: -1 }];
 
-  function render(g, size, s, cx, cz, p, yaw, caption) {
+  const allCells = () => L.owner.flatMap((row, bz) => row.flatMap((o, bx) => o === -1 ? [] : [`${bx},${bz}`]));
+
+  function render(g, size, s, cx, cz, p, yaw, caption, all = false) {
+    // Blackburrow's big map shows the whole level, not only what the party has seen.
+    const seen = all ? allCells() : dungeon.explored;
     g.clearRect(0, 0, size, size);
     g.fillStyle = 'rgba(10, 8, 6, 0.55)';
     g.fillRect(0, 0, size, size);
     const sx = bx => size / 2 + (bx * BLOCK - cx) / BLOCK * s;
     const sz = bz => size / 2 + (bz * BLOCK - cz) / BLOCK * s;
 
-    for (const k of dungeon.explored) {
+    for (const k of seen) {
       const [bx, bz] = k.split(',').map(Number);
       g.fillStyle = L.owner[bz][bx] >= 0 ? '#5d5040' : '#3f382d';
       g.fillRect(sx(bx), sz(bz), s + 0.5, s + 0.5);
     }
     g.lineCap = 'round';
-    for (const k of dungeon.explored) {
+    for (const k of seen) {
       const [bx, bz] = k.split(',').map(Number);
       for (const d of DIRS) {
         const key = edgeKey(bx, bz, bx + d.dx, bz + d.dz);
@@ -57,13 +61,17 @@ export function createDungeonMap(dungeon, title) {
       }
     }
     for (const st of L.portals ?? [L.stairs.up, L.stairs.down, L.stairs.elevator]) {
-      if (!st || !dungeon.explored.has(`${st.bx},${st.bz}`)) continue;
+      if (!st || (!all && !dungeon.explored.has(`${st.bx},${st.bz}`))) continue;
       const x = size / 2 + (st.x - cx) / BLOCK * s, y = size / 2 + (st.z - cz) / BLOCK * s;
       const r = Math.max(5, s * 0.22);
       if (st.kind === 'portal') {
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
         g.fillStyle = st.toId === null ? '#a07060' : '#80e090'; g.fill();
         g.strokeStyle = '#101010'; g.lineWidth = 1; g.stroke();
+        if (all && st.label) {
+          g.font = 'bold 12px Georgia, serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#101010';
+          g.strokeText(st.label, x, y - r - 4); g.fillStyle = '#f0e6c8'; g.fillText(st.label, x, y - r - 4);
+        }
         continue;
       }
       if (st.kind === 'elevator') {
@@ -94,7 +102,7 @@ export function createDungeonMap(dungeon, title) {
     last = { p, yaw };
     if (bigOpen) {
       const s = BIG / (Math.max(GRID_W, GRID_H) + 1);
-      render(gb, BIG, s, GRID_W * BLOCK / 2, GRID_H * BLOCK / 2, p, yaw, `${title} - M or Esc to close`);
+      render(gb, BIG, s, GRID_W * BLOCK / 2, GRID_H * BLOCK / 2, p, yaw, `${title} - M or Esc to close`, L.name === 'Blackburrow');
     }
     render(gs, SMALL, 28 * zoom, p.x, p.z, p, yaw, title);
   }

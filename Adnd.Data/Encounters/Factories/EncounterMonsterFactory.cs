@@ -803,6 +803,7 @@ public sealed class EncounterMonsterFactory
             DungeonLevel = source.DungeonLevel, // Also copy DungeonLevel
             UnidentifiedName = source.UnidentifiedName,
             Level = source.Level,
+            Drops = source.Drops.ToList(),
             Attacks = source.Attacks
                 .Select(a => new MonsterAttack
                 {

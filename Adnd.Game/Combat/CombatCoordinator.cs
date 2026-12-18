@@ -1679,6 +1679,22 @@ public sealed class CombatCoordinator
 
         foreach (var placeholder in placeholders)
         {
+            if (string.Equals(placeholder.SourceTable, TreasureService.EqDropSourceTable, StringComparison.Ordinal))
+            {
+                var eqItem = _itemRepository.LoadAll().FirstOrDefault(i => string.Equals(i.Name, placeholder.ResolvedName, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(i.Source, nameof(Adnd.Core.Config.Sources.EQ), StringComparison.OrdinalIgnoreCase));
+                if (eqItem == null)
+                {
+                    result.UnassignedItems.Add(placeholder.ResolvedName + " (no matching EQ item defined)");
+                    continue;
+                }
+
+                var eqClone = CloneItem(eqItem);
+                if (!TryAssignItemToSurvivors(survivors, eqClone, result, ref nextReceiverIndex))
+                    result.UnassignedItems.Add(eqClone.Name + " (no one can carry)");
+                continue;
+            }
+
             if (string.Equals(placeholder.SourceTable, WizardryTreasureTable.SourceTable, StringComparison.Ordinal))
             {
                 var wizardryItem = FindWizardryTreasureItem(placeholder.ResolvedName);

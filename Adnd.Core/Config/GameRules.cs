@@ -31,7 +31,8 @@ public enum Sources
     Adnd,
     Wizardry,
     WizardryAndAdnd,
-    Other
+    Other,
+    EQ // EverQuest monsters, converted to AD&D; only used in Eldoria
 }
 
 public enum SourceOptions
@@ -86,6 +87,25 @@ public class GameRules
     public SourceOptions ItemSourceOptions { get; set; } = SourceOptions.All;
     public SourceOptions MonsterSourceOptions { get; set; } = SourceOptions.LocationBased;
 
+    // EverQuest to AD&D monster conversion (Eldoria only). Level x LevelFactor = hit dice; AC = 10 - EQ AC / ACFactor; damage x DamageFactor.
+    public double EqLevelFactor { get; set; } = 0.3;
+    public double EqACFactor { get; set; } = 50;
+    public double EqDamageFactor { get; set; } = 0.3;
+
+    // EverQuest to AD&D item conversion. Weapon dice = DMG / Atk Delay x EqItemDamageFactor (1/7 = 1d8); weight = WT x EqItemWeightFactor (7.5 = 60); armor bonus = AC / EqItemACFactor.
+    public double EqItemDamageFactor { get; set; } = 7;
+    public double EqItemWeightFactor { get; set; } = 8;
+    public double EqItemACFactor { get; set; } = 6;
+
+    // EQ monsters and items exist only in AD&D Eldoria, never in Wizardry; this switch turns them off in AD&D too.
+    public bool EqEnabled { get; set; } = true;
+
+    // True while Eldoria is open: only then are EQ monsters loaded.
+    [JsonIgnore]
+    public bool InEldoria { get; set; }
+
+    [JsonIgnore]
+    public bool EqActive => EqEnabled && InEldoria && Rules != Ruleset.Wizardry;
     // One-step switch of rules, items (incl. shop) and monsters to a single system.
     public void ApplySystemPreset(Ruleset system)
     {
@@ -138,6 +158,8 @@ public class GameRules
     public int EldoriaTimeScale { get; set; } = 100;
     // Multiplier for Eldoria's running speed; walking and flying are unaffected.
     public double RunspeedFactor { get; set; } = 1.0;
+    // Eldoria: the travel books on pillars (Mythgar's gate to Blackburrow and Qeynos Hills, and back from Qeynos Hills).
+    public bool EldorianTeleportBooks { get; set; } = true;
     // Null retains terrain-based defaults; otherwise this is a percent chance per outdoor encounter check.
     public int? EldoriaOutdoorEncounterChance { get; set; }
     // AD&D only: allow tattoos and piercings in the looks editor and show them on characters (under development).

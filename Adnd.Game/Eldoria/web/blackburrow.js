@@ -27,8 +27,9 @@ const maps = {
     portals: [
       ['everfrost', 482, 212, 'Everfrost', 0, ''],
       ['pit-trap', 258, 276, 'Pit trap to level 2', 2, 'pit-trap'],
-      ['level3', 427, 270, 'Level 3', 3, 'level1'],
-      ['qeynos', 209, 325, 'Qeynos Hills (unavailable)', 0, null]
+      ['level2', 250, 292, 'Ramp down to level 2', 2, 'level1'],
+      ['level3', 427, 270, 'Ramp down to level 3', 3, 'level1'],
+      ['qeynos', 209, 325, 'Qeynos Hills', 0, '']
     ]
   },
   2: {
@@ -60,6 +61,7 @@ const maps = {
       ['Commander Room', 482, 222], ['Pit landing', 254, 282]],
     portals: [
       ['pit-trap', 255, 282, 'Climb to level 1', 1, 'pit-trap'],
+      ['level1', 300, 280, 'Ramp up to level 1', 1, 'level2'],
       ['west', 210, 132, 'Level 3 west', 3, 'west'],
       ['north', 320, 65, 'Level 3 north', 3, 'north'],
       ['south', 381, 280, 'Level 3 south', 3, 'south']
@@ -92,7 +94,7 @@ const maps = {
       [[68,265],[59,300],[57,341],[92,359],[112,344]]],
     landmarks: [['The Bridge', 175, 332]],
     portals: [
-      ['level1', 430, 270, 'Level 1', 1, 'level3'],
+      ['level1', 430, 270, 'Ramp up to level 1', 1, 'level3'],
       ['west', 176, 132, 'Level 2 west', 2, 'west'],
       ['north', 320, 62, 'Level 2 north', 2, 'north'],
       ['south', 430, 320, 'Level 2 south', 2, 'south'],

@@ -15,6 +15,8 @@ import { createMountain } from './mountain.js';
 import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
 import { createDungeon, createEntrance } from './dungeon.js';
 import { BLACKBURROW_ENTRANCE, blackburrowLevel, createBlackburrowEntrance } from './blackburrow.js';
+import { QEYNOS_BLACKBURROW, QEYNOS_BOOK, NORTH_QEYNOS, KARANA_SITES, createQeynos, qeynosLand, qeynosZone } from './qeynos.js';
+import { everfrostSnow } from './landmarks.js';
 import { createDungeonMap } from './dungeonmap.js';
 import { createStations, makeDragonfly } from './station.js';
 import { createStables } from './stable.js';
@@ -41,6 +43,7 @@ let party = null;
 let minimap = null;
 let wildlife = null;
 let npcs = null;
+let teleporting = false;
 
 // Camera orbit around the party leader.
 const view = { yaw: 0, pitch: 0.45, distance: 9 };
@@ -694,6 +697,7 @@ function start(info) {
     world.dispose();
     if (entrance) scene.remove(entrance.group);
     if (blackburrowEntrance) scene.remove(blackburrowEntrance.group);
+    if (qeynos) scene.remove(qeynos.group);
     scene.remove(party.group);
     if (city) scene.remove(city.group);
     if (stations) scene.remove(stations.group);
@@ -718,7 +722,7 @@ function start(info) {
   world.setWeather(weather.render, true);
   world.onLightning = () => { if (Date.now() - lastThunderLog > 60000) { lastThunderLog = Date.now(); addLog('Lightning flashes across the sky.'); } };
   showClock();
-  city = createCity(THREE, scene, world);
+  city = createCity(THREE, scene, world, { books: info.teleportBooks !== false });
   createHalas(THREE, scene, world, city);
   createMountain(THREE, scene);
   npcs = createNpcs(THREE, scene, city);
@@ -730,6 +734,51 @@ function start(info) {
   entrance.blockers.forEach(b => city.addBlocker(b.x, b.z, b.r));
   blackburrowEntrance = createBlackburrowEntrance(THREE, scene, world);
   blackburrowEntrance.blockers.forEach(b => city.addBlocker(b.x, b.z, b.r));
+  qeynos = createQeynos(THREE, scene, world, { books: info.teleportBooks !== false });
+  qeynos.blockers.forEach(b => city.addBlocker(b.x, b.z, b.r));
+  // Two burly gnolls stand outside each Blackburrow entrance, facing away from the mouth.
+  gateGnolls = [];
+  for (const [ex, ez, side, face] of [
+    [BLACKBURROW_ENTRANCE.x, BLACKBURROW_ENTRANCE.z, [[-4, -8], [4, -8]], Math.PI],
+    [QEYNOS_BLACKBURROW.x, QEYNOS_BLACKBURROW.z, [[-8, -4], [-8, 4]], -Math.PI / 2]
+  ]) {
+    for (const [dx, dz] of side) {
+      try {
+        const gx = ex + dx, gz = ez + dz;
+        const m = createCreature(THREE, 'Burly Gnoll Guard');
+        m.position.set(gx, world.heightAt(gx, gz), gz);
+        m.rotation.y = face;
+        const phase = Math.random() * 6;
+        m.userData.phase = phase;
+        const baseTick = m.userData.tick;
+        const ud = m.userData;
+        // Guard stance: spear held upright, weight shifting, now and then a glance to the side.
+        ud.guardTick = t => {
+          baseTick?.(t + phase);
+          const s = t + phase;
+          if (ud.torso) ud.torso.rotation.y = Math.sin(s * 0.45) * 0.14 + Math.sin(s * 1.3) * 0.03;
+          if (ud.armR) ud.armR.rotation.x = -0.12 + Math.sin(s * 1.1) * 0.03;
+          if (ud.armL) ud.armL.rotation.x = 0.05 + Math.sin(s * 0.9) * 0.04;
+          ud.legs?.forEach((l, i) => { l.hip.rotation.x = Math.sin(s * 0.6 + i * Math.PI) * 0.035; });
+        };
+        // Charge: legs and arms pumping, leaning into the run.
+        ud.runTick = t => {
+          const s = t * 11;
+          if (ud.torso) { ud.torso.rotation.x = 0.35; ud.torso.rotation.y = 0; }
+          if (ud.armR) ud.armR.rotation.x = -0.5 + Math.sin(s) * 0.2;
+          if (ud.armL) ud.armL.rotation.x = Math.sin(s + Math.PI) * 0.6;
+          ud.legs?.forEach((l, i) => {
+            const a = Math.sin(s + i * Math.PI);
+            l.hip.rotation.x = a * 0.9;
+            if (l.knee) l.knee.rotation.x = Math.max(0, -a) * 1.1;
+          });
+        };
+        scene.add(m);
+        city.addBlocker(gx, gz, 0.8);
+        gateGnolls.push({ m, gate: ex, state: 'guard' });
+      } catch (err) { console.error('gate gnoll failed', err); }
+    }
+  }
   worldSeed = info.seed ?? 1;
   members = info.members ?? [];
   useDungeonMap = !!info.minimap;
@@ -915,6 +964,41 @@ document.getElementById('enterAlt')?.addEventListener('click', () => answerPromp
 const DUNGEON_LEVELS = 16;   // level 1 plus fifteen deeper levels
 let entrance = null;
 let blackburrowEntrance = null;
+let gateGnolls = [];
+// Gnolls guarding a Blackburrow entrance stand watch until the party comes near, then charge it and start a battle.
+function updateGateGnolls(dt) {
+  const now = performance.now() / 1000;
+  const lp = party?.leader?.position;
+  const canCharge = lp && !dungeon && !paused && bridge.attached;
+  for (const g of gateGnolls) {
+    const m = g.m;
+    if (g.state === 'guard') {
+      m.userData.guardTick(now);
+      if (canCharge && Math.hypot(lp.x - m.position.x, lp.z - m.position.z) < 16) {
+        for (const o of gateGnolls) if (o.gate === g.gate && o.state === 'guard') o.state = 'charge';
+      }
+    } else if (g.state === 'charge') {
+      if (!lp) continue;
+      const dx = lp.x - m.position.x, dz = lp.z - m.position.z, d = Math.hypot(dx, dz);
+      m.rotation.y = Math.atan2(dx, dz);
+      m.userData.runTick(now);
+      if (d > 4) {
+        const step = Math.min(8 * dt, d - 4);
+        m.position.x += dx / d * step; m.position.z += dz / d * step;
+        m.position.y = world.heightAt(m.position.x, m.position.z);
+      }
+    }
+  }
+  const charging = gateGnolls.filter(g => g.state === 'charge');
+  if (charging.length && canCharge && charging.every(g => Math.hypot(lp.x - g.m.position.x, lp.z - g.m.position.z) < 4.6)) {
+    paused = true;
+    keys.clear();
+    bridge.post({ type: 'encounterCheck', terrain: 'Plain', zone: '', forceName: 'Burly Gnoll', forceCount: charging.length });
+    for (const g of charging) scene.remove(g.m);
+    gateGnolls = gateGnolls.filter(g => g.state !== 'charge');
+  }
+}
+let qeynos = null;
 let worldSeed = 1;
 let runSpeedFactor = 1;
 let members = [];
@@ -934,6 +1018,11 @@ const blackburrowPlace = {
   question: 'Enter Blackburrow?',
   onAnswer: yes => { if (yes) enterBlackburrow(1, 'everfrost'); else leavePrompt(BLACKBURROW_ENTRANCE.id); }
 };
+const qeynosGatePlace = {
+  ...QEYNOS_BLACKBURROW,
+  question: 'Enter Blackburrow?',
+  onAnswer: yes => { if (yes) enterBlackburrow(1, 'qeynos', QEYNOS_BLACKBURROW); else leavePrompt(QEYNOS_BLACKBURROW.id); }
+};
 function leavePrompt(id) {
   if (id) ignorePlace = id;
   paused = false;
@@ -945,6 +1034,7 @@ function setOutdoorVisible(on) {
   if (stables) stables.setVisible(on);
   if (entrance) entrance.group.visible = on;
   if (blackburrowEntrance) blackburrowEntrance.group.visible = on;
+  if (qeynos) qeynos.group.visible = on;
   if (wildlife) wildlife.setVisible(on && settings.wildlife);
   if (npcs) npcs.setVisible(on);
 }
@@ -974,8 +1064,8 @@ function dungeonTitle() {
   return `${dungeon.level.name ?? 'Dungeon of Mythgar'} - level ${dungeon.level.level}`;
 }
 
-function enterBlackburrow(levelNo, arrival) {
-  if (!dungeon) party.parkAt(BLACKBURROW_ENTRANCE.x, BLACKBURROW_ENTRANCE.z - 4);
+function enterBlackburrow(levelNo, arrival, from = BLACKBURROW_ENTRANCE) {
+  if (!dungeon) party.parkAt(from.x, from.z - 4);
   const key = `blackburrow-${levelNo}`;
   if (!dungeons.has(key)) dungeons.set(key, createDungeon(THREE, scene, levelNo, worldSeed, blackburrowLevel(levelNo)));
   dungeon = dungeons.get(key);
@@ -1023,8 +1113,8 @@ function enterDungeon(levelNo, arrive = 'up') {
   addLog(`You enter the Dungeon of Mythgar, level ${levelNo}. Press F to search for secret doors.`);
   leavePrompt();
 }
-function exitDungeon() {
-  const exit = dungeon.level.name === 'Blackburrow' ? BLACKBURROW_ENTRANCE : DUNGEON_ENTRANCE;
+function exitDungeon(target = null) {
+  const exit = target ?? (dungeon.level.name === 'Blackburrow' ? BLACKBURROW_ENTRANCE : DUNGEON_ENTRANCE);
   dungeon.group.visible = false;
   dungeon = null;
   clearCorpses();
@@ -1045,9 +1135,11 @@ function stairPlace(st) {
   const cur = dungeon.level.level;
   if (st.kind === 'portal') {
     if (st.toId === null) return { id: st.id, question: `${st.label}. This destination is not available yet.`, onAnswer: () => leavePrompt() };
-    if (st.id === 'everfrost') return { id: st.id, question: 'Return to Everfrost?', onAnswer: yes => { if (yes) exitDungeon(); else leavePrompt(); } };
+    if (st.id === 'everfrost') return { id: st.id, question: 'Return to Everfrost?', onAnswer: yes => { if (yes) exitDungeon(BLACKBURROW_ENTRANCE); else leavePrompt(); } };
+    if (st.id === 'qeynos') return { id: st.id, question: 'Go to Qeynos Hills?', onAnswer: yes => { if (yes) exitDungeon(QEYNOS_BLACKBURROW); else leavePrompt(); } };
+    const ramp = ['level1', 'level2', 'level3'].includes(st.id);
     return {
-      id: st.id, question: `Go to ${st.label}?`,
+      id: st.id, question: ramp ? `Walk ${st.toLevel < cur ? 'up' : 'down'} the ramp to level ${st.toLevel}?` : `Go to ${st.label}?`,
       onAnswer: yes => {
         if (!yes) { leavePrompt(); return; }
         dungeon.group.visible = false;
@@ -1408,15 +1500,39 @@ renderer.domElement.addEventListener('pointerup', e => {
   const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   const ray = new THREE.Raycaster();
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects([city.group, stations?.group, stables?.group, entrance?.group, blackburrowEntrance?.group].filter(Boolean), true)[0];
-  const npcHit = npcs?.pick(ray);
-  if (npcHit && (!hit || npcHit.distance <= hit.distance)) { openNpcDialog(npcs.talk(npcHit.fig)); return; }
+  const hit = ray.intersectObjects([city.group, stations?.group, stables?.group, entrance?.group, blackburrowEntrance?.group, qeynos?.group].filter(Boolean), true)[0];
+  const npcHit = [npcs?.pick(ray), qeynos?.folk.pick(ray)].filter(Boolean).sort((a, b) => a.distance - b.distance)[0];
+  if (npcHit && (!hit || npcHit.distance <= hit.distance)) { openNpcDialog((npcs?.pick(ray)?.fig === npcHit.fig ? npcs : qeynos.folk).talk(npcHit.fig)); return; }
   for (let o = hit?.object; o; o = o.parent) {
     if (o.userData?.blackburrowBook) {
       if (monsterGroup || chestObj) { addLog('You cannot travel during an encounter.'); break; }
       autoWalk = false;
       bridge.post({ type: 'position', x: BLACKBURROW_ENTRANCE.x, z: BLACKBURROW_ENTRANCE.z - 3 });
       enterBlackburrow(1, 'everfrost');
+      break;
+    }
+    if (o.userData?.qeynosBook || o.userData?.mythgarBook || o.userData?.northQeynosBook || o.userData?.karanaBook) {
+      if (monsterGroup || chestObj) { addLog('You cannot travel during an encounter.'); break; }
+      if (teleporting) break;
+      autoWalk = false;
+      const to = o.userData.qeynosBook ? { x: QEYNOS_BOOK.x + 3, z: QEYNOS_BOOK.z, name: 'Qeynos Hills' }
+        : o.userData.northQeynosBook ? { x: NORTH_QEYNOS.x + 3, z: NORTH_QEYNOS.z + 12, name: 'North Qeynos' }
+        : o.userData.karanaBook ? { x: KARANA_SITES[0].x + 3, z: KARANA_SITES[0].z + 30, name: 'the Plains of Karana' }
+        : { x: -16, z: 66, name: 'the City of Mythgar' };
+      // The book needs a moment to work: show a message while the party waits.
+      teleporting = true;
+      const note = document.createElement('div');
+      note.textContent = `Teleporting to ${to.name}...`;
+      note.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);padding:14px 28px;background:rgba(20,12,4,0.85);color:#f3dc98;font:bold 26px Georgia,serif;border:2px solid #d9bc72;border-radius:8px;z-index:50;pointer-events:none';
+      document.body.appendChild(note);
+      setTimeout(() => {
+        note.remove();
+        teleporting = false;
+        party.teleport(to.x, to.z, Math.PI);
+        view.yaw = 0;
+        bridge.post({ type: 'position', x: to.x, z: to.z });
+        addLog(`The book carries the party to ${to.name}.`);
+      }, 2000);
       break;
     }
     const place = o.userData?.placeId && city.places.find(p => p.id === o.userData.placeId);
@@ -1680,11 +1796,11 @@ function frame() {
         if (dungeon) {
           if (bridge.attached) {
             paused = true;
-            bridge.post({ type: 'encounterCheck', terrain, dungeon: dungeon.level.level, lair: false });
+            bridge.post({ type: 'encounterCheck', terrain, dungeon: dungeon.level.level, lair: false, zone: dungeon.level.name === 'Blackburrow' ? 'Blackburrow' : '' });
           }
         } else if (terrain !== 'Water' && bridge.attached && !city?.isSafe(p.x, p.z)) {
           paused = true;
-          bridge.post({ type: 'encounterCheck', terrain, x: p.x, z: p.z });
+          bridge.post({ type: 'encounterCheck', terrain, x: p.x, z: p.z, zone: qeynosZone(p.x, p.z) || (everfrostSnow(p.x, p.z) > 0.5 ? 'Everfrost Peaks' : '') });
         }
       }
     } else {
@@ -1710,7 +1826,7 @@ function frame() {
         addLog('You burst into a lair!');
         if (bridge.attached) {
           paused = true;
-          bridge.post({ type: 'encounterCheck', terrain: 'Dungeon', dungeon: dungeon.level.level, lair: true });
+          bridge.post({ type: 'encounterCheck', terrain: 'Dungeon', dungeon: dungeon.level.level, lair: true, zone: dungeon.level.name === 'Blackburrow' ? 'Blackburrow' : '' });
         }
       }
       const st = paused ? null : dungeon.stairNear(p);
@@ -1720,7 +1836,7 @@ function frame() {
     if (city && !dungeon && !paused && alt < 1) {
       const p = party.leader.position;
       let near = null;
-      for (const pl of [...city.places, dungeonPlace, blackburrowPlace]) {
+      for (const pl of [...city.places, dungeonPlace, blackburrowPlace, qeynosGatePlace]) {
         const d = Math.hypot(p.x - pl.x, p.z - pl.z);
         if (d < pl.r) near = pl;
         else if (ignorePlace === pl.id && d > pl.r + 2) ignorePlace = null;
@@ -1743,6 +1859,7 @@ function frame() {
         else if (ignoreStable === st.id && d > st.r + 3) ignoreStable = null;
       }
     }
+    updateGateGnolls(dt);
     if (monsterGroup) for (const m of monsterGroup.children) if (!m.userData.fxDead) m.userData.tick?.(performance.now() / 1000 + m.userData.phase);
     tickCorpses(dt);
     if (dungeon) {
@@ -1776,6 +1893,7 @@ function frame() {
   if (wildlife && party && !dungeon) wildlife.update(dt, party.leader.position, performance.now() / 1000);
   if (restState) tickRest(dt, performance.now() / 1000);
   if (npcs && party && !dungeon) npcs.update(dt, party.leader.position, performance.now() / 1000);
+  if (qeynos && party && !dungeon) qeynos.folk.update(dt, party.leader.position, performance.now() / 1000);
   fx?.tick(dt);
   tickChestWork(dt);
   tickChestLoot(dt);

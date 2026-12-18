@@ -4,6 +4,7 @@ import { CITY, PLACES, ROADS, STATIONS, DUNGEON_ENTRANCE, HALAS, halasDist } fro
 import { mountainRise, everfrostSnow } from './landmarks.js';
 import { everfrostPaths, everfrostMasks, everfrostLabel } from './everfrost.js';
 import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
+import { QEYNOS, QEYNOS_BLACKBURROW, QEYNOS_SPOTS, SUREFALL, NORTH_QEYNOS, KARANA, KARANA_SITES, qeynosLand, qeynosRoadDist, qeynosMountainRise } from './qeynos.js';
 
 const SIZE = 320;          // on-screen pixels
 const CELL = 4;            // world units per map cell
@@ -24,6 +25,8 @@ const colorAt = (world, x, z) => {
   if (hd < 14) return '#9ec8e6';
   if (world.surfaceAt(x, z) > 1) return '#2a6f9e';
   const ef = everfrostMasks(x, z);
+  if (qeynosMountainRise(x, z) > 20) return qeynosMountainRise(x, z) > 60 ? '#f2f4f7' : '#8d8d92';
+  if (qeynosLand(x, z) > 0.4) return qeynosRoadDist(x, z) < 3.5 ? '#d8c89a' : '#5f9a45';
   if (ef.region > 0.4 && ef.ridge > 16) return '#a6b6c3';
   if (everfrostSnow(x, z) > 0.5) return '#f2f6fc';
   if (mountainRise(x, z) > 20) return mountainRise(x, z) > 80 ? '#f2f4f7' : '#8d8d92';
@@ -105,6 +108,29 @@ function drawStations(g, sx, sz, k, labelSize) {
   g.strokeStyle = '#201400'; g.lineWidth = 1.5; g.strokeRect(bx - 5, bz - 5, 10, 10);
   g.lineWidth = 3; g.strokeText('Blackburrow', bx, bz + 18);
   g.fillStyle = '#ffb0b0'; g.fillText('Blackburrow', bx, bz + 18);
+  const q = QEYNOS, qx = sx + (q.x0 + q.x1) / 2 * k, qz = sz + (q.z0 + 28) * k;
+  g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText('QEYNOS HILLS', qx, qz);
+  g.fillStyle = '#d8f0b0'; g.fillText('QEYNOS HILLS', qx, qz);
+  const gt = QEYNOS_BLACKBURROW, gx = sx + gt.x * k, gz = sz + gt.z * k;
+  g.fillStyle = '#c04040'; g.fillRect(gx - 5, gz - 5, 10, 10);
+  g.strokeStyle = '#201400'; g.lineWidth = 1.5; g.strokeRect(gx - 5, gz - 5, 10, 10);
+  g.lineWidth = 3; g.strokeText('Blackburrow', gx, gz + 18);
+  g.fillStyle = '#ffb0b0'; g.fillText('Blackburrow', gx, gz + 18);
+  for (const s of QEYNOS_SPOTS) {
+    g.fillStyle = '#f0e6c8'; g.beginPath(); g.arc(sx + s.x * k, sz + s.z * k, 4, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#201400'; g.lineWidth = 1.5; g.stroke();
+  }
+  for (const [text, lx, lz] of [['WESTERN PLAINS OF KARANA', (KARANA.x0 + KARANA.xSplit) / 2, KARANA.z0 + 28], ['NORTHERN PLAINS OF KARANA', (KARANA.xSplit + KARANA.xEast) / 2, KARANA.z0 + 28], ['EASTERN PLAINS OF KARANA', (KARANA.xEast + KARANA.x1) / 2, KARANA.z0 + 28], ['SOUTHERN PLAINS OF KARANA', (KARANA.x0 + KARANA.xEast) / 2, KARANA.zSouth + 40], ['GORGE OF KING XORBB', (KARANA.xGorge + KARANA.x1) / 2, KARANA.z0 + 60]]) {
+    g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText(text, sx + lx * k, sz + lz * k);
+    g.fillStyle = '#d8f0b0'; g.fillText(text, sx + lx * k, sz + lz * k);
+  }
+  for (const t of [SUREFALL, NORTH_QEYNOS, ...KARANA_SITES]) {
+    const tx = sx + t.x * k, tz = sz + t.z * k;
+    g.fillStyle = '#f0e6c8'; g.beginPath(); g.arc(tx, tz, 6, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#201400'; g.lineWidth = 1.5; g.stroke();
+    g.lineWidth = 3; g.strokeText(t.name, tx, tz - 10);
+    g.fillStyle = '#d8f0b0'; g.fillText(t.name, tx, tz - 10);
+  }
 }
 
 function drawArrow(g, x, y, yaw, s) {

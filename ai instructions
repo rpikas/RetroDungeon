@@ -1,4 +1,4 @@
-﻿for every step the party takes, give it a chanse of 1/10 to encounter a group of randoms
+for every step the party takes, give it a chanse of 1/10 to encounter a group of randoms
 level 1 monsters according to classical adnd 
 rules.. When monsters are encountered, show a picture of the monsters, then number of mosters 
 and the name of the mosters. go through 
@@ -11179,3 +11179,128 @@ should be different then walking
 When you complete implementing what you are doing now, you can start with: outside the city gates on
 the west side place a book on a pilar that sais Black burrow. When clicked on the party is
 transferred to blackburrow
+
+Make it be fewer traps in Black burrow
+
+When pressing M in Black burrow, show the whole map of black burrow, inluding where exits to
+Everfrost
+
+In black burrow there should also be an exit to Quenos Hills. Also update the map so south of black
+burrow is QEYNOS HILLS. 1 The Millers' Fire, 2 The Haunted Ruins, 3 Barbarian Fishermen, 4 Hut
+which sells Blacksmithing Books, Medium Armor Molds, Sectional Molds, and other smithing Molds,
+Sheet Metal, 5 Guard Tower
+
+Sign should be without numbers in Quenos hills for example "3 Barbarian Fishermen" should be
+"Barbarian Fishermen" and also the sign should be written on the building. There should be a chain
+of huge mountains north and east of Quesnos hills. Also put a book on a pilar beside the black
+burrow book that teleports to Quenos hills. Also when there is a teleport book the reversed
+teleport book should be back from quenos hills back to City of Mythgar
+
+introduce a setting EldorianTeleportBooks default set to true. If false, then do not have the
+teleport books
+
+turn the entrance to black burrow from quenos hills 90 degrees. Entrance should be in mountain side
+and the land should be connected without water inbetween
+
+improve grass and foliage detail
+
+Improve this: 
+Conifers: they now have four stacked, shaded tiers instead of one plain cone.
+• Broadleaf trees: new lumpy, multi-blob leafy trees grow in wet lowlands.
+• Ground cover: each terrain chunk now scatters bushes, grass tufts and coloured wildflowers on
+flat, green, dry land. They are left out of cities, clearings, Everfrost, mountains and water.
+• Variation: trees get random rotation and size, and the ground cover gets varied colours.
+
+can you make the charaters more photo realistic somehow?
+
+Can you add some photo realistic grass and bushes, now the ground is only a green surface
+
+make the bushes and gras shorter and more realistic
+
+the entrance to Black burrow should be close to ground
+
+there should be a way to walk up from level 2 and 3 to level 1 in black burrow on rampage
+
+introduce a new type of monsters with source: eq that appear in only some areas like black burrow
+and quenos hills. They will be stored in separate eq monster json files beside the other mosters.
+Only applicable when playing Eldorian. As a proof of concept introduce the Burly Gnoll based on
+the start block at https://eqlwiki.com/A_Burly_Gnoll before the monster is used the stats.
+Introduce eq to adnd converter settings:
+Default LevelFactor is 0.3
+Default ACFactor is 50
+Level for eq monster can be translated to Hit Dice but Hit Dice= Level*0.3
+AC x for eq monsters is translated to ac 10 -x*ACFactor in adnd,
+
+A gnoll should look like this create a 3d model
+
+Defautl DamageFactor is 0.3 so damage should also be tranformed in the same way
+
+
+place two burly gnolls outside each entrance to black burrow
+
+the gnolls should hold weapons and stand in an guard pose moving a bit naturaly. when party is aproaching they should run towarards that party and a battle should start
+
+the arms of the gnolls should not point straigt out, but closser to the body. when running the legs should move and when hitting it should be visible how they pierce and slach their weapons. The encounter window should contain a picture that looks like the 3d version in Eldorian
+
+remove the trees next to the book in quenos hills
+
+Have an option in settings where the eq adnd monster conversion factors can be administrated in a modern ui with buttons
+
+Can you use this page to finds monsters that are encountered en black borrow and add them to the eq monster json file and make sure they can be encounted in black burrow: https://wiki.project1999.com/Mobs_By_Level
+
+in black burrow, no adnd monsters sbould be encountered, only eq monsters that appear in black burrow.
+also add random encounter to quenos hills from the same source where you found the black burrow monsters
+
+when adjusting the stats from eq to adnd, make sure they could be reverted back to the original if needed sometime in the future if that is not aranged allready
+
+what setting is affecting probabilty to encountr monsters in quenos hills?
+Increase that probability
+
+add monsters to everfrost in the same way
+
+i did not encountre any monsters in quenos hils as expected. Can you create a monster manual for
+eq monsgters
+
+can you create animations and picutre for the mosters missing it in eq monsters in monster manual
+
+I still did not enouter any mosters in quenos hills, please increasr probability even more
+
+Surefall Glade is connected to quenos hills, add that, with no monsters but NPCs according to map.
+Also add North Quenos with NPC inside the town and low level monsters outside maps could be found
+from here https://wiki.project1999.com/Zones
+
+make a teleport book to north quenos when waiting for teleport show a messages: Teleportint to
+North Quenos
+
+keep adding Western Karana and Northern Plains of Karana with monsters that belong there and npcs
+according to https://wiki.project1999.com/Western_Plains_of_Karana and
+https://wiki.project1999.com/Northern_Plains_of_Karana
+add 2d pictures and teleport book
+
+move west karanas so it is east of quesnos hills. and move north karanas so it is east of
+west karanas
+
+add east karanas with mobs check the north karanas where it is connected
+
+do Southern Plains of Karana, Highpass Hold and Gorge of King Xorbb find maps and mobs at
+https://wiki.project1999.com/
+
+Add items with source eq, Have separate json files with the eq items that could only be found in
+the eq areas. keep the original eq stats, but Add more factors to translate the eq items to adnd
+items. For example Rusty long sword got  Atk Delay: 35
+DMG: 5
+see https://wiki.project1999.com/Rusty_Long_Sword that means ratio 1/7. that should correspond to
+1d8 in adnd. if an item got ratio 2/7 then it should corrspond to 2d8 etc create a factor in
+settings beside the monster factors to adjust that. Weight is WT: 7.5 in eq have a factor that
+translates that 60 so it equal to what a longsword weigh in adnd. add drops to the monsters added
+according to what you find on the mobs in https://wiki.project1999.com/
+
+Introduce a setting to turn on/off EQ mobs and items in adnd (In wizardry EQ items and mobs are
+never applicable)
+
+ta bort all träd buskar och gräs som är på vägarna
+
+Generally for adnd mobs that are missing pictures in encouter, create png picture in same
+style as other adnd picuter, here comes one for Porcupine, Giant Even better is if you can find
+them in AD&D Monster Manual.pdf located here
+C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Rules
