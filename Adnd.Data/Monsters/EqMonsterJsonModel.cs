@@ -30,7 +30,33 @@ public class EqMonsterJsonModel
     public int NumberOfAppearancesMax { get; set; } = 4;
     public string TreasureType { get; set; } = "None";
     public List<EqDropJson> Drops { get; set; } = new(); // named items from EQ-Items-*.json, with the chance in percent
+    public List<EqDropTableJson> DropTables { get; set; } = new(); // loot tables as on the EQ wiki
+    public EqCoinsJson? Coins { get; set; }
     public string Url { get; set; } = "";
+    public string WikiUrl { get; set; } = ""; // p99 wiki page derived from the source page title
+    public bool LootEstimated { get; set; }
+}
+
+public class EqDropTableJson
+{
+    public string Name { get; set; } = "";
+    public double Chance { get; set; }          // percent that one roll of the table hits
+    public int Rolls { get; set; } = 1;
+    public List<EqDropJson> Items { get; set; } = new(); // Chance = percent of a hit that picks this item
+}
+
+public class EqCoinRangeJson
+{
+    public int Min { get; set; }
+    public int Max { get; set; }
+}
+
+public class EqCoinsJson
+{
+    public EqCoinRangeJson Platinum { get; set; } = new();
+    public EqCoinRangeJson Gold { get; set; } = new();
+    public EqCoinRangeJson Silver { get; set; } = new();
+    public EqCoinRangeJson Copper { get; set; } = new();
 }
 
 public class EqDropJson

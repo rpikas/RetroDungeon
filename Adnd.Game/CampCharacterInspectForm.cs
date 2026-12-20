@@ -2701,7 +2701,42 @@ public sealed class CampCharacterInspectForm : Form
             if (item.AllowedClasses.Count > 0)
                 details.Add("Allowed classes: " + string.Join(", ", item.AllowedClasses));
 
-            ViewerMessage.Show(form, $"Item Info - {item.Name}", string.Join(Environment.NewLine, details));
+            using var picture = LoadItemPicture(item.Name);
+            ViewerMessage.Show(form, $"Item Info - {item.Name}", string.Join(Environment.NewLine, details), ContentAlignment.MiddleCenter, picture);
+        }
+
+        // Item pictures live in Assets\Items\<source>\<name without non-word characters>.png; items without one show text only.
+        // Variants fall back to their base weapon (Long Sword +1 -> Long Sword).
+        static Image? LoadItemPicture(string name)
+        {
+            var root = Path.Combine(AppContext.BaseDirectory, "Assets", "Items");
+            if (!Directory.Exists(root))
+                return null;
+            foreach (var candidate in ItemPictureNames(name))
+            {
+                var path = Directory.EnumerateFiles(root, candidate + ".png", SearchOption.AllDirectories).FirstOrDefault();
+                if (path == null)
+                    continue;
+                using var stream = File.OpenRead(path);
+                using var raw = Image.FromStream(stream);
+                return new Bitmap(raw);   // copy, so the file is not left locked
+            }
+            return null;
+        }
+
+        static IEnumerable<string> ItemPictureNames(string name)
+        {
+            static string Key(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\W", "");
+            yield return Key(name);
+
+            var baseName = name.Split(',')[0];
+            baseName = System.Text.RegularExpressions.Regex.Replace(baseName, @"\s*\(.*?\)", "");
+            baseName = System.Text.RegularExpressions.Regex.Replace(baseName, @"\s+of\s+.*$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            baseName = System.Text.RegularExpressions.Regex.Replace(baseName, @"\s*[+-]\d+\b.*$", "");
+            baseName = System.Text.RegularExpressions.Regex.Replace(baseName, @"^(Cold Iron|Silver)\s+", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+            yield return Key(baseName);
+            if (baseName.Equals("Sword", StringComparison.OrdinalIgnoreCase))
+                yield return "LongSword";   // generic magic swords are drawn as long swords
         }
 
         moreInfo.Click += (_, _) => ShowSelectedItemInfo();

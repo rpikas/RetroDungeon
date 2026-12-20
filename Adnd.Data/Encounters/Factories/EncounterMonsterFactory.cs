@@ -804,6 +804,8 @@ public sealed class EncounterMonsterFactory
             UnidentifiedName = source.UnidentifiedName,
             Level = source.Level,
             Drops = source.Drops.ToList(),
+            DropTables = source.DropTables.ToList(),
+            Coins = source.Coins,
             Attacks = source.Attacks
                 .Select(a => new MonsterAttack
                 {

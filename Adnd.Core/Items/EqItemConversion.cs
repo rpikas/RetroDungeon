@@ -9,6 +9,15 @@ public record EqItemOriginalStats(string Slot, string Skill, int Delay, int Dama
 /// <summary>A named EverQuest item a monster can drop, with its chance in percent.</summary>
 public record EqDrop(string Item, double Chance);
 
+/// <summary>An EverQuest loot table: it is rolled Rolls times; each roll hits with Chance percent and then picks one entry by its Weight percent (weights under 100 leave room for no item).</summary>
+public record EqDropTable(string Name, double Chance, int Rolls, IReadOnlyList<EqDrop> Items);
+
+/// <summary>An inclusive coin range an EverQuest monster drops, one value rolled per kill.</summary>
+public record EqCoinRange(int Min, int Max);
+
+/// <summary>The coins an EverQuest monster can drop (EQ and AD&amp;D coins map one to one).</summary>
+public record EqCoins(EqCoinRange Platinum, EqCoinRange Gold, EqCoinRange Silver, EqCoinRange Copper);
+
 /// <summary>Converts EverQuest item statistics to AD&D using the EqItemDamageFactor, EqItemWeightFactor and EqItemACFactor settings.</summary>
 public static class EqItemConversion
 {

@@ -1,17 +1,23 @@
 """Builds docs\\EQ-Monster-Manual.docx from Adnd.Data\\Monsters\\EQ*.json.
+With --3d it builds docs\\EQ-Monster-Manual-3D.docx instead, showing the Eldoria 3D model of each monster (rendered with render-eldoria-3d.py) in place of the 2D picture.
 Reuses the layout helpers of build-wizardry-player-handbook.py (everything before the cover page).
 The AD&D statistics use the default conversion factors (the same math as Adnd.Core\\Monsters\\EqConversion.cs)."""
-import glob, json, math, os, re, tempfile
+import glob, json, math, os, re, subprocess, sys, tempfile
 from PIL import Image
 
 REPO = r"C:\Users\rober\source\repos\RetroDungeon"
 src = open(REPO + r"\docs\build-wizardry-player-handbook.py", encoding="utf-8").read()
 src = src.split("# ------------------------------------------------------------------ cover")[0]
 exec(compile(src, "player-helpers", "exec"))
-OUT = REPO + r"\docs\EQ-Monster-Manual.docx"
+MODE_3D = "--3d" in sys.argv
+OUT = REPO + (r"\docs\EQ-Monster-Manual-3D.docx" if MODE_3D else r"\docs\EQ-Monster-Manual.docx")
 
 LEVEL_F, AC_F, DMG_F = 0.3, 50.0, 0.3
 ART = REPO + r"\Adnd.Game\Assets\Monsters"
+if MODE_3D:
+    ART = os.path.join(tempfile.gettempdir(), "eq3d")
+    if not os.path.isdir(ART) or not os.listdir(ART):
+        subprocess.run([sys.executable, REPO + r"\docs\render-eldoria-3d.py", ART, "--eq"], check=True)
 FILES = {f.lower(): os.path.join(r, f) for r, _, fs in os.walk(ART) for f in fs}
 TMP = tempfile.mkdtemp()
 
@@ -113,7 +119,49 @@ def add_monster(m):
     if m.get("Special"):
         p = doc.add_paragraph(style="List Bullet")
         runs(p, "**Special.** " + m["Special"], size=10)
+    loot = loot_text(m)
+    if loot:
+        p = doc.add_paragraph(style="List Bullet")
+        runs(p, "**Loot.** " + loot, size=10)
+    if m.get("WikiUrl"):
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(0)
+        r = p.add_run("Source: "); r.bold = True; r.font.size = Pt(9); r.font.color.rgb = DARK
+        hyperlink(p, m["WikiUrl"], m["WikiUrl"].replace("https://", ""))
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+
+def hyperlink(p, url, label):
+    rid = doc.part.relate_to(url, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", is_external=True)
+    h = OxmlElement("w:hyperlink"); h.set(qn("r:id"), rid)
+    r = OxmlElement("w:r"); pr = OxmlElement("w:rPr")
+    st = OxmlElement("w:rStyle"); st.set(qn("w:val"), "Hyperlink"); pr.append(st)
+    col = OxmlElement("w:color"); col.set(qn("w:val"), "0563C1"); pr.append(col)
+    u = OxmlElement("w:u"); u.set(qn("w:val"), "single"); pr.append(u)
+    sz = OxmlElement("w:sz"); sz.set(qn("w:val"), "18"); pr.append(sz)
+    r.append(pr)
+    t = OxmlElement("w:t"); t.text = label; r.append(t)
+    h.append(r); p._p.append(h)
+
+
+def loot_text(m):
+    parts = []
+    c = m.get("Coins")
+    if c:
+        cs = [f"{c[k]['Min']}-{c[k]['Max']} {k[:2].lower() if k != 'Platinum' else 'pp'}" for k in ("Platinum", "Gold", "Silver", "Copper") if c[k]["Max"]]
+        short = {"Gold": "gp", "Silver": "sp", "Copper": "cp"}
+        cs = [f"{c[k]['Min']}-{c[k]['Max']} {short.get(k, 'pp')}" for k in ("Platinum", "Gold", "Silver", "Copper") if c[k]["Max"]]
+        if cs:
+            parts.append("coins " + ", ".join(cs))
+    items = [(d["Item"], d["Chance"]) for d in m.get("Drops", [])]
+    for t in m.get("DropTables", []):
+        items += [(i["Item"], t["Chance"] * i["Chance"] / 100 * t["Rolls"]) for i in t["Items"]]
+    items.sort(key=lambda x: -x[1])
+    if items:
+        parts.append("may drop " + ", ".join(f"{n} (~{min(ch, 100):.0f}%)" for n, ch in items[:6]) + (f" and {len(items) - 6} more" if len(items) > 6 else ""))
+        if m.get("LootEstimated"):
+            parts.append("(chances estimated from the wiki's rarity words)")
+    return "; ".join(parts)
 
 
 # ------------------------------------------------------------------ cover
@@ -126,7 +174,7 @@ for _ in range(5):
 for text, size, color, name, italic in (
     ("RETRODUNGEON ELDORIA", 14, RGBColor(0xE6, 0xC2, 0x5C), None, False),
     ("EverQuest", 44, RGBColor(255, 255, 255), "Georgia", False),
-    ("Monster Manual", 26, RGBColor(0xE6, 0xC2, 0x5C), "Georgia", False),
+    ("Monster Manual" + (" - 3D Edition" if MODE_3D else ""), 26, RGBColor(0xE6, 0xC2, 0x5C), "Georgia", False),
     ("The creatures of Blackburrow, Qeynos Hills and Everfrost Peaks, converted to AD&D", 12, RGBColor(0xDD, 0xD0, 0xEE), None, True),
 ):
     p = bc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -136,7 +184,7 @@ for _ in range(6):
     bc.add_paragraph()
 doc.add_paragraph()
 para("EQ monsters only exist in AD&D Eldoria. This manual lists all %d kinds, where they live and how their EverQuest "
-     "statistics are converted." % len(MONSTERS), size=11, color=GREY, align=WD_ALIGN_PARAGRAPH.CENTER)
+     "statistics are converted." % len(MONSTERS) + (" Each monster is shown as its Eldoria 3D model." if MODE_3D else ""), size=11, color=GREY, align=WD_ALIGN_PARAGRAPH.CENTER)
 
 doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 p = doc.add_paragraph()

@@ -36,6 +36,8 @@ public class Monster
     [System.Text.Json.Serialization.JsonIgnore]
     public EqOriginalStats? EqOriginal { get; set; } // EQ monsters: the unconverted EverQuest stats, so the conversion can always be undone or redone
     public List<Adnd.Core.Items.EqDrop> Drops { get; set; } = new(); // EQ monsters: named EQ items that can drop, each with its own percent chance
+    public List<Adnd.Core.Items.EqDropTable> DropTables { get; set; } = new(); // EQ monsters: loot tables as on the EQ wiki
+    public Adnd.Core.Items.EqCoins? Coins { get; set; } // EQ monsters: coin ranges dropped on every kill
     /*Example of a monster in JSON format:
             "ClimateTerain": "Temperate",
         "Frequency": "Common",

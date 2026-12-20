@@ -97,8 +97,9 @@ public class GameRules
     public double EqItemWeightFactor { get; set; } = 8;
     public double EqItemACFactor { get; set; } = 6;
 
-    // EQ monsters and items exist only in AD&D Eldoria, never in Wizardry; this switch turns them off in AD&D too.
-    public bool EqEnabled { get; set; } = true;
+    // EQ monsters and items exist only in AD&D Eldoria, never in Wizardry; these switches turn each of them off in AD&D too.
+    public bool EqEnabled { get; set; } = true;       // EQ monsters
+    public bool EqItemsEnabled { get; set; } = true;  // EQ items (drops, never sold outside EQ vendors)
 
     // True while Eldoria is open: only then are EQ monsters loaded.
     [JsonIgnore]
@@ -106,6 +107,9 @@ public class GameRules
 
     [JsonIgnore]
     public bool EqActive => EqEnabled && InEldoria && Rules != Ruleset.Wizardry;
+
+    [JsonIgnore]
+    public bool EqItemsActive => EqItemsEnabled && InEldoria && Rules != Ruleset.Wizardry;
     // One-step switch of rules, items (incl. shop) and monsters to a single system.
     public void ApplySystemPreset(Ruleset system)
     {

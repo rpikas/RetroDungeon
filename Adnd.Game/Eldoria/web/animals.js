@@ -31,7 +31,7 @@ export function modelFor(rawName, spec) {
       return { file: spec.color === 0xeeeae0 ? 'Horse_White.glb' : 'Horse.glb', h: 2.05, shade: spec.color === 0x1c1814 ? 0x3c3a3a : spec.color === 0x4a3020 ? 0x9a7a6a : null, ...animal };
     case 'bird':
       if (has(n, 'pegasus')) return { file: 'pegasus.glb', h: 2.0, idle: 'Fly', walk: 'HorseWalk', run: 'Fly' };
-      if (has(n, 'griffon', 'gryphon', 'hippogriff')) return { file: 'majestic_griffon.glb', h: 1.9, idle: '', walk: '', run: '' };
+      if (has(n, 'griffon', 'gryphon', 'hippogriff', 'griffawn', 'griffenne')) return { file: 'majestic_griffon.glb', h: 1.9, idle: '', walk: '', run: '' };
       return null;
     case 'dragon':
       if (has(n, 'baby', 'young', 'small')) return { file: 'baby_dragon.glb', h: 1.3, idle: '', walk: '', run: '' };
@@ -62,14 +62,14 @@ export function modelFor(rawName, spec) {
       if (has(n, 'violet fung')) return { file: 'mushroom.glb', h: 1.2, idle: '', walk: '', run: '' };
       if (has(n, 'wererat')) return { file: 'bipedal_rat_creature.glb', h: 1.7, idle: '', walk: '', run: '' };
       if (has(n, 'golem')) return { file: 'metal_golem__maplestory.glb', h: 2.6, idle: '', walk: '', run: '' };
-      if (has(n, 'centaur')) return { file: 'centaur.glb', h: 2.3, idle: '', walk: '', run: '' };
+      if (has(n, 'centaur')) return { file: 'centaur.glb', h: 2.3, drop: ['All_plantes_plant3_0', 'All_plantes_plant1_0', 'Dust_Dust_0', 'Plane001_Ground_0'], idle: '', walk: '', run: '' };
       if (has(n, 'manticore')) return { file: 'manticore.glb', h: 1.9, idle: '', walk: '', run: '' };
       if (has(n, 'treant')) return { file: 'treant_-_week_2.glb', h: 3.2, idle: 'ArmatureAction', walk: 'ArmatureAction', run: 'ArmatureAction' };
       return null;
     case 'undead':
       if (/\bghouls?\b/.test(n)) return { file: 'ghoul.glb', h: 1.7, idle: '', walk: '', run: '' };
       if (/\bzombies?\b/.test(n)) return { file: 'zombie_monster_slasher_necromorph.glb', h: 1.8, idle: 'anim', walk: 'anim', run: 'anim' };
-      if (has(n, 'skeleton')) return { file: 'skeleton_animated.glb', h: 1.8, idle: 'Take 001', walk: 'Take 001', run: 'Take 001' };
+      if (has(n, 'skeleton', 'skeletal')) return { file: 'skeleton_animated.glb', h: 1.8, idle: 'Take 001', walk: 'Take 001', run: 'Take 001' };
       if (has(n, 'lich')) return { file: 'lich.glb', h: 1.8, idle: 'Take 001', walk: 'Take 001', run: 'Take 001' };
       if (has(n, 'wraith')) return { file: 'stylized__wraith_knight__death_warrior.glb', h: 2.0, idle: '', walk: '', run: '' };
       if (has(n, 'vampire')) return { file: 'victorian_vampire.glb', h: 1.8, idle: '', walk: '', run: '' };
@@ -94,7 +94,6 @@ export function modelFor(rawName, spec) {
       if (has(n, 'gnoll')) return { file: 'gnoll_final.glb', h: 1.9, idle: '', walk: '', run: '' };
       if (/\bkobolds?\b/.test(n)) return { file: 'kobold_trap_setter-male.glb', h: 1.2, idle: 'sneakwalk', walk: 'sneakwalk', run: 'sneakwalk' };
       if (has(n, 'troll', 'ogre')) return { file: 'lotr_cave_troll_-_for_animatingrigging.glb', h: 2.4, idle: '', walk: '', run: '' };
-      if (has(n, 'minotaur')) return { file: 'minotaur.glb', h: 2.1, idle: '', walk: '', run: '' };
       if (has(n, 'troglodyte')) return { file: 'baldurs_gate_da2_-_troglodyte.glb', h: 1.6, idle: 'trogspearman_idle1', walk: 'trogspearman_walk1', run: 'trogspearman_run1' };
       if (has(n, 'lizard man', 'lizardman', 'lizard folk')) return { file: 'lizardman.glb', h: 1.5, idle: 'idleloop', walk: 'idleloop', run: 'idleloop' };
       if (/\borcs?\b/.test(n) || has(n, 'orcish')) return { file: 'orc_warrior.glb', h: 1.8, idle: '', walk: '', run: '' };
@@ -111,7 +110,7 @@ export function modelFor(rawName, spec) {
       if (has(n, 'crocodile', 'alligator')) return { file: 'nile_crocodile_swimming.glb', h: 0.6, idle: 'Swim', walk: 'Swim', run: 'Swim' };
       if (has(n, 'basilisk')) return { file: 'basilisk.glb', h: 1.1, idle: '', walk: '', run: '' };
       if (has(n, 'worg')) return { file: 'Wolf.glb', h: 1.05, shade: 0x6a6460, ...animal };
-      if (has(n, 'wolf', 'jackal', 'hyena')) return { file: 'Wolf.glb', h: 0.9, shade: has(n, 'dire') ? 0x7a7470 : null, ...animal };
+      if (has(n, 'wolf', 'jackal', 'hyena', 'hound')) return { file: 'Wolf.glb', h: 0.9, shade: has(n, 'dire') ? 0x7a7470 : null, ...animal };
       if (/\bfoxe?s?\b/.test(n)) return { file: 'Fox.glb', h: 0.55, ...animal };
       if (has(n, 'blink dog')) return { file: 'ShibaInu.glb', h: 0.65, ...animal };
       if (/\bdogs?\b/.test(n)) return { file: 'Husky.glb', h: 0.7, ...animal };

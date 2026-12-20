@@ -1149,3 +1149,187 @@ export function buildStirge(ctx) {
   };
   return g;
 }
+
+// ---- Aviak: an upright bird-man with a hooked beak, layered feathers, folded wing-arms and taloned bird legs --------
+export function buildAviak(ctx) {
+  const { THREE: T, spec, mat, flat, V, limb } = ctx;
+  const g = new T.Group();
+  const main = spec.color ?? 0x3a3f58;
+  const plume = mat(main, 'skin', { roughness: 0.9 });
+  const dark = mat(lighten(T, main, 0.6), 'skin', { roughness: 0.9 });
+  const pale = mat(lighten(T, main, 1.7), 'skin', { roughness: 0.9 });
+  const skin = flat(0xb89a78, { roughness: 0.8 });
+  const beakMat = flat(0xd8b24a, { roughness: 0.4 });
+  const clawMat = flat(0x1c1814, { roughness: 0.5 });
+  const leather = flat(0x5a3e28, { roughness: 0.85 });
+
+  const body = new T.Group();
+  body.rotation.x = 0.18; // hunched, chest forward
+  g.add(body);
+  const hipY = 0.95;
+  body.add(smooth(T, 0.3, 0.42, 0.26, plume, V(0, hipY + 0.5, 0)));
+  body.add(smooth(T, 0.22, 0.34, 0.2, pale, V(0, hipY + 0.45, 0.12)));
+  body.add(smooth(T, 0.27, 0.2, 0.24, dark, V(0, hipY + 0.05, -0.02)));
+  // Belt and a pouch.
+  const belt = new T.Mesh(new T.CylinderGeometry(0.27, 0.27, 0.07, 18), leather);
+  belt.position.set(0, hipY + 0.18, 0);
+  body.add(belt);
+  body.add(smooth(T, 0.08, 0.1, 0.06, leather, V(0.24, hipY + 0.05, 0.1)));
+  // Rows of chest and shoulder feathers.
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2, row = i % 3, y = hipY + 0.3 + row * 0.18;
+    const r = 0.27 - row * 0.02;
+    const p = V(Math.sin(a) * r, y, Math.cos(a) * r * 0.85);
+    body.add(spike(T, p, p.clone().add(V(Math.sin(a) * 0.08, -0.14, Math.cos(a) * 0.07)), 0.035, i % 2 ? plume : dark));
+  }
+  // Ruffed neck collar.
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const p = V(Math.sin(a) * 0.14, hipY + 0.9, Math.cos(a) * 0.12);
+    body.add(spike(T, p, p.clone().add(V(Math.sin(a) * 0.12, -0.14, Math.cos(a) * 0.1)), 0.035, pale));
+  }
+
+  // Head: round skull, big hooked beak, ringed yellow eyes and a swept-back crest.
+  const head = new T.Group();
+  head.position.set(0, hipY + 1.08, 0.1);
+  body.add(head);
+  head.add(smooth(T, 0.17, 0.19, 0.19, plume));
+  head.add(smooth(T, 0.12, 0.1, 0.1, pale, V(0, -0.1, 0.08)));
+  const upper = new T.Mesh(new T.ConeGeometry(0.1, 0.34, 14), beakMat);
+  upper.rotation.x = Math.PI / 2 + 0.25;
+  upper.position.set(0, -0.02, 0.3);
+  head.add(upper);
+  head.add(spike(T, V(0, 0.0, 0.42), V(0, -0.12, 0.5), 0.045, beakMat)); // hooked tip
+  const lower = new T.Mesh(new T.ConeGeometry(0.07, 0.22, 12), beakMat);
+  lower.rotation.x = Math.PI / 2 - 0.1;
+  lower.position.set(0, -0.1, 0.25);
+  head.add(lower);
+  for (const s of [-1, 1]) {
+    head.add(smooth(T, 0.055, 0.055, 0.04, flat(0xf0d040, { emissive: 0xf0d040, emissiveIntensity: 0.5, roughness: 0.2 }), V(s * 0.115, 0.04, 0.13)));
+    head.add(smooth(T, 0.025, 0.03, 0.02, flat(0x050505), V(s * 0.125, 0.04, 0.165)));
+    head.add(smooth(T, 0.07, 0.03, 0.06, dark, V(s * 0.115, 0.1, 0.12))); // brow
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6 - 0.5) * 1.6;
+    const base = V(Math.sin(a) * 0.08, 0.16, 0.0);
+    head.add(spike(T, base, base.clone().add(V(Math.sin(a) * 0.1, 0.18 - Math.abs(a) * 0.05, -0.26)), 0.03, i % 2 ? dark : plume));
+  }
+
+  // Wing-arms hang at the sides: a bare forearm with a hand below a feathered wing that folds back and flaps.
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const pivot = new T.Group();
+    pivot.position.set(s * 0.33, hipY + 0.85, 0);
+    pivot.userData = { s };
+    const elbow = V(s * 0.12, -0.38, -0.05), hand = V(s * 0.1, -0.72, 0.14);
+    pivot.add(smooth(T, 0.1, 0.1, 0.1, plume, V(0, 0, 0)));
+    pivot.add(limb(V(0, 0, 0), elbow, 0.08, 0.06, plume));
+    pivot.add(limb(elbow, hand, 0.06, 0.04, skin));
+    pivot.add(smooth(T, 0.06, 0.07, 0.05, skin, hand));
+    for (const d of [-0.04, 0, 0.04]) pivot.add(spike(T, hand, hand.clone().add(V(d, -0.1, 0.06)), 0.014, clawMat));
+    // Layered primaries and coverts fanning back from the forearm.
+    for (let i = 0; i < 9; i++) {
+      const f = i / 8;
+      const from = V(s * 0.1, -0.1 - f * 0.45, -0.08);
+      const to = V(s * (0.5 + 0.3 * Math.sin(f * 2.4)), -0.3 - f * 0.75, -0.42 - f * 0.12);
+      pivot.add(spike(T, from, to, 0.055 - f * 0.012, i % 2 ? dark : plume));
+    }
+    for (let i = 0; i < 6; i++) {
+      const f = i / 5;
+      const from = V(s * 0.08, -0.05 - f * 0.35, -0.04);
+      const to = V(s * (0.3 + 0.1 * f), -0.2 - f * 0.55, -0.22);
+      pivot.add(spike(T, from, to, 0.06, pale));
+    }
+    body.add(pivot);
+    wings.push(pivot);
+  }
+
+  // Tail: a fan of long feathers behind the hips.
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6 - 0.5) * 1.1;
+    const from = V(0, hipY + 0.05, -0.2);
+    body.add(spike(T, from, V(Math.sin(a) * 0.38, hipY - 0.55, -0.6 - Math.cos(a) * 0.3), 0.06, i % 2 ? dark : plume));
+  }
+
+  // Digitigrade bird legs: feathered thigh, long scaled shank, backward knee, three toes and a rear spur.
+  const scaly = flat(0xc8a040, { roughness: 0.6 });
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const leg = new T.Group();
+    leg.userData = { s };
+    const hip = V(s * 0.15, hipY, 0), knee = V(s * 0.17, hipY - 0.35, 0.18), ankle = V(s * 0.17, 0.2, -0.05), foot = V(s * 0.17, 0.04, 0.1);
+    leg.add(smooth(T, 0.12, 0.2, 0.12, plume, V(s * 0.16, hipY - 0.16, 0.08)));
+    leg.add(limb(hip, knee, 0.1, 0.07, plume));
+    leg.add(limb(knee, ankle, 0.055, 0.035, scaly));
+    leg.add(limb(ankle, foot, 0.035, 0.03, scaly));
+    for (const d of [-0.1, 0, 0.1]) leg.add(spike(T, foot, V(s * 0.17 + d, 0.02, 0.4), 0.028, scaly), spike(T, V(s * 0.17 + d, 0.02, 0.36), V(s * 0.17 + d, -0.02, 0.5), 0.02, clawMat));
+    leg.add(spike(T, ankle, V(s * 0.17, 0.05, -0.28), 0.025, clawMat));
+    g.add(leg);
+    legs.push(leg);
+  }
+
+  g.userData.tick = t => {
+    const breath = Math.sin(t * 1.8);
+    body.position.y = breath * 0.012;
+    head.rotation.y = Math.sin(t * 0.9) * 0.35;
+    head.rotation.x = Math.sin(t * 2.3) * 0.05;
+    for (const w of wings) w.rotation.z = w.userData.s * (0.06 + Math.max(0, Math.sin(t * 0.7)) ** 6 * 0.4);
+  };
+  return g;
+}
+
+
+// ---- Elephant: massive barrel body, pillar legs, fan ears, a curling trunk and curved ivory tusks --------------------
+export function buildElephant(ctx) {
+  const { THREE: T, spec, mat, flat, V, ellipsoid, limb } = ctx;
+  const g = new T.Group();
+  const hide = mat(spec.color, 'skin', { roughness: 0.95 });
+  const inner = flat(lighten(T, spec.color, 1.25), { roughness: 0.9 });
+  const ivory = flat(0xf0e8d0, { roughness: 0.35 });
+  const nail = flat(0xcfc6b0, { roughness: 0.6 });
+  const body = new T.Group();
+  g.add(body);
+  body.add(ellipsoid(0.62, 0.62, 0.95, hide, V(0, 1.35, -0.05)));
+  body.add(ellipsoid(0.5, 0.5, 0.55, hide, V(0, 1.5, 0.55)));
+  body.add(ellipsoid(0.4, 0.38, 0.4, hide, V(0, 1.4, -0.6)));
+  for (const [sx, z] of [[-1, 0.5], [1, 0.5], [-1, -0.55], [1, -0.55]]) {
+    const top = V(sx * 0.4, 1.1, z), foot = V(sx * 0.4, 0.1, z + 0.02);
+    body.add(limb(top, foot, 0.25, 0.2, hide));
+    body.add(ellipsoid(0.24, 0.1, 0.28, hide, V(sx * 0.4, 0.07, z + 0.04)));
+    for (const d of [-0.1, 0, 0.1]) body.add(ellipsoid(0.045, 0.04, 0.04, nail, V(sx * 0.4 + d, 0.07, z + 0.3)));
+  }
+  const head = new T.Group();
+  head.position.set(0, 1.75, 1.05);
+  body.add(head);
+  head.add(ellipsoid(0.38, 0.42, 0.42, hide, V(0, 0, 0)));
+  head.add(ellipsoid(0.3, 0.3, 0.22, hide, V(0, 0.12, 0.12)));
+  for (const s of [-1, 1]) {
+    const ear = ellipsoid(0.05, 0.5, 0.42, hide, V(s * 0.45, 0.02, -0.12));
+    ear.rotation.y = -s * 0.5;
+    head.add(ear);
+    const lining = ellipsoid(0.03, 0.4, 0.33, inner, V(s * 0.43, 0.0, -0.1));
+    lining.rotation.y = -s * 0.5;
+    head.add(lining);
+    head.add(ellipsoid(0.05, 0.05, 0.04, flat(0x120e0c), V(s * 0.3, 0.12, 0.32)));
+    // Tusks sweep down, out and forward.
+    const pts = [V(s * 0.2, -0.18, 0.3), V(s * 0.3, -0.5, 0.45), V(s * 0.34, -0.72, 0.8), V(s * 0.3, -0.62, 1.15)];
+    for (let i = 0; i < 3; i++) head.add(limb(pts[i], pts[i + 1], 0.07 - i * 0.015, 0.06 - i * 0.015, ivory));
+  }
+  // Trunk: a tapering chain of segments that hangs and curls up at the tip.
+  const trunkPts = [V(0, -0.05, 0.42), V(0, -0.35, 0.6), V(0, -0.85, 0.72), V(0, -1.3, 0.78), V(0, -1.5, 0.95), V(0, -1.45, 1.2)];
+  const trunk = new T.Group();
+  head.add(trunk);
+  for (let i = 0; i < trunkPts.length - 1; i++) trunk.add(limb(trunkPts[i], trunkPts[i + 1], 0.17 - i * 0.025, 0.145 - i * 0.025, hide));
+  // Tail with a tuft.
+  const tail = new T.Group();
+  tail.position.set(0, 1.45, -1.0);
+  body.add(tail);
+  tail.add(limb(V(0, 0, 0), V(0, -0.65, -0.12), 0.04, 0.025, hide));
+  tail.add(ellipsoid(0.05, 0.13, 0.05, flat(0x2a2420), V(0, -0.72, -0.13)));
+  g.userData.tick = t => {
+    trunk.rotation.x = Math.sin(t * 0.9) * 0.12;
+    head.rotation.y = Math.sin(t * 0.5) * 0.12;
+    tail.rotation.x = Math.sin(t * 1.7) * 0.2;
+  };
+  return g;
+}

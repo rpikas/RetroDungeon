@@ -64,8 +64,16 @@ public static class ViewerMessage
     /// Sized to the text rather than fixed: a round of a fight is a dozen lines and a result is two words,
     /// and a box with a scrollbar in it would be worse than the MessageBox this replaces.
     /// </summary>
-    public static void Show(IWin32Window? owner, string title, string text, ContentAlignment textAlign = ContentAlignment.MiddleCenter)
+    public static void Show(IWin32Window? owner, string title, string text, ContentAlignment textAlign = ContentAlignment.MiddleCenter, Image? picture = null)
     {
+        var picH = picture is null ? 0 : 104;   // room for the picture above the text
+        // Wide pictures (weapons) get a wider frame so they stay readable
+        var picW = picture is { } p && p.Width > p.Height * 1.5 ? 300 : 96;
+        PictureBox NewPicture(int left, int top) => new()
+        {
+            Image = picture, SizeMode = PictureBoxSizeMode.Zoom, Left = left - (picW - 96) / 2, Top = top, Width = picW, Height = 96,
+            BackColor = Color.Transparent
+        };
         var isCombatRewards = string.Equals(title?.Trim(), "Combat Rewards", StringComparison.OrdinalIgnoreCase);
         var isCombatRound = string.Equals(title?.Trim(), "Combat Round", StringComparison.OrdinalIgnoreCase);
         Control? initialFocusControl = null;
@@ -166,13 +174,15 @@ public static class ViewerMessage
             var width = Math.Min(760, Math.Max(420, screen.Width - 60));
             using var measureFont = ModernUi.Body(12f);
             var wrapped = TextRenderer.MeasureText(message, measureFont, new Size(width - 64, int.MaxValue), TextFormatFlags.WordBreak);
-            var height = Math.Clamp(wrapped.Height + 170, 200, Math.Max(240, screen.Height - 60));
+            var height = Math.Clamp(wrapped.Height + 170 + picH, 200, Math.Max(240, screen.Height - 60));
             form.FormBorderStyle = FormBorderStyle.None;
             form.ClientSize = new Size(width, height);
             var card = ModernUi.Card(form, title ?? string.Empty);
+            if (picture != null)
+                card.Controls.Add(NewPicture((card.Width - 96) / 2, 52));
             card.Controls.Add(new Label
             {
-                Left = 24, Top = 56, Width = card.Width - 48, Height = card.Height - 128, Text = message,
+                Left = 24, Top = 56 + picH, Width = card.Width - 48, Height = card.Height - 128 - picH, Text = message,
                 TextAlign = textAlign, BackColor = ModernUi.PanelColor, ForeColor = Color.White,
                 Font = ModernUi.Body(12f)
             });
@@ -195,7 +205,7 @@ public static class ViewerMessage
             var width = Math.Clamp(widest + chrome + 20, 420, maxWidth);
             var wrapped = TextRenderer.MeasureText(message, measureFont, new Size(width - chrome, int.MaxValue),
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
-            var height = Math.Clamp(wrapped.Height + 130, 120, Math.Max(240, screen.Height - 60));
+            var height = Math.Clamp(wrapped.Height + 130 + picH, 120, Math.Max(240, screen.Height - 60));
             form.ClientSize = new Size(width, height);
 
             var framePanel = new OldStyleFramePanel
@@ -226,9 +236,9 @@ public static class ViewerMessage
             var body = new Label
             {
                 Left = 18,
-                Top = 54,
+                Top = 54 + picH,
                 Width = framePanel.ClientSize.Width - 36,
-                Height = Math.Max(26, framePanel.ClientSize.Height - 104),
+                Height = Math.Max(26, framePanel.ClientSize.Height - 104 - picH),
                 AutoSize = false,
                 Text = message,
                 TextAlign = textAlign,
@@ -256,6 +266,8 @@ public static class ViewerMessage
             ok.Location = new Point(-100, -100);
 
             framePanel.Controls.Add(titleLabel);
+            if (picture != null)
+                framePanel.Controls.Add(NewPicture((framePanel.ClientSize.Width - 96) / 2, 50));
             framePanel.Controls.Add(body);
             framePanel.Controls.Add(hint);
             form.Controls.Add(framePanel);

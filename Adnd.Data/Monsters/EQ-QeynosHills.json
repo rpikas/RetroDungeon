@@ -6,112 +6,155 @@
       "HitPointsMin": 11, "HitPointsMax": 11,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 2 } ],
       "Zones": [ "Qeynos Hills", "North Qeynos" ], "Type": "Animal", "Size": "Small", "Alignment": "Neutral", "NumberOfAppearancesMin": 2, "NumberOfAppearancesMax": 5,
-      "Url": "https://eqlwiki.com/A_mangy_rat"
+      "WikiUrl": "https://wiki.project1999.com/A_Mangy_Rat", "Url": "https://eqlwiki.com/A_mangy_rat"
     },
     {
       "Name": "Snake", "Race": "Snake", "Class": "Warrior", "LevelMin": 1, "LevelMax": 1, "ArmorClass": 20,
       "HitPointsMin": 16, "HitPointsMax": 16,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 2 } ],
       "Zones": [ "Qeynos Hills", "North Qeynos" ], "Type": "Animal", "Size": "Small", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
-      "Url": "https://eqlwiki.com/A_snake"
+      "Drops": [ { "Item": "Snake Scales", "Chance": 30 }, { "Item": "Snake Fang", "Chance": 30 }, { "Item": "Snake Egg", "Chance": 30 } ],
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_Snake", "Url": "https://eqlwiki.com/A_snake"
     },
     {
       "Name": "Decaying Skeleton", "Race": "Skeleton", "Class": "Warrior", "LevelMin": 1, "LevelMax": 1, "ArmorClass": 1,
       "HitPointsMin": 16, "HitPointsMax": 16,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 4 } ],
       "Zones": [ "Qeynos Hills", "Everfrost Peaks", "North Qeynos" ], "Type": "Undead", "Alignment": "Chaotic Evil", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Drops": [ { "Item": "Rusty Short Sword", "Chance": 4.2 }, { "Item": "Rusty Broad Sword", "Chance": 4.2 }, { "Item": "Rusty Mace", "Chance": 4.2 }, { "Item": "Rusty Scimitar", "Chance": 4.2 }, { "Item": "Rusty Battle Axe", "Chance": 4.2 }, { "Item": "Rusty Axe", "Chance": 4.2 }, { "Item": "Rusty Long Sword", "Chance": 4.2 }, { "Item": "Rusty Spear", "Chance": 4.2 }, { "Item": "Rusty Rapier", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Bastard Sword", "Chance": 4.2 }, { "Item": "Splintering Club", "Chance": 4.2 }, { "Item": "Cracked Staff", "Chance": 4.2 }, { "Item": "Small Cloth Cap", "Chance": 5.1 }, { "Item": "Small Cloth Shirt", "Chance": 5.1 }, { "Item": "Small Cloth Gloves", "Chance": 5.1 }, { "Item": "Small Cloth Pants", "Chance": 5.1 }, { "Item": "Small Cloth Sleeves", "Chance": 5.1 }, { "Item": "Small Cloth Cord", "Chance": 5.1 }, { "Item": "Small Cloth Choker", "Chance": 5.1 }, { "Item": "Small Cloth Shawl", "Chance": 5.1 }, { "Item": "Small Cloth Veil", "Chance": 5.1 }, { "Item": "Small Cloth Wristband", "Chance": 5.1 } ], "Url": "https://eqlwiki.com/A_decaying_skeleton"
+      "WikiUrl": "https://wiki.project1999.com/A_Decaying_Skeleton", "Url": "https://eqlwiki.com/A_decaying_skeleton"
     },
     {
       "Name": "Fire Beetle", "Race": "Beetle", "Class": "Warrior", "LevelMin": 2, "LevelMax": 2, "ArmorClass": 32,
       "HitPointsMin": 32, "HitPointsMax": 32,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 4 } ],
       "Zones": [ "Qeynos Hills", "North Qeynos", "Western Karana" ], "Type": "Animal", "Size": "Small", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Url": "https://eqlwiki.com/A_fire_beetle"
+      "DropTables": [
+        { "Name": "1", "Chance": 25, "Rolls": 1, "Items": [ { "Item": "Fire Beetle Eye", "Chance": 100 } ] },
+        { "Name": "2", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Fire Beetle Leg", "Chance": 100 } ] },
+        { "Name": "3", "Chance": 35, "Rolls": 1, "Items": [ { "Item": "Fire Beetle Carapace", "Chance": 100 } ] },
+        { "Name": "4", "Chance": 30, "Rolls": 1, "Items": [ { "Item": "Cat's Eye Agate", "Chance": 100 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Fire_Beetle", "Url": "https://eqlwiki.com/A_fire_beetle"
     },
     {
       "Name": "Giant Rat", "Race": "Rat", "Class": "Warrior", "LevelMin": 2, "LevelMax": 4, "ArmorClass": 32,
       "HitPointsMin": 30, "HitPointsMax": 40,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 10 } ],
       "Zones": [ "Qeynos Hills", "North Qeynos" ], "Type": "Animal", "Size": "Small", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 4,
-      "Url": "https://eqlwiki.com/A_giant_rat"
+      "Drops": [ { "Item": "Giant Rat Whiskers", "Chance": 30 } ],
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_Giant_Rat", "Url": "https://eqlwiki.com/A_giant_rat"
     },
     {
       "Name": "Gray Wolf", "Race": "Animal", "Class": "Warrior", "LevelMin": 2, "LevelMax": 4, "ArmorClass": 38,
       "HitPointsMin": 39, "HitPointsMax": 39,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 10 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Animal", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 4,
-      "Url": "https://eqlwiki.com/A_gray_wolf"
+      "DropTables": [
+        { "Name": "1", "Chance": 40, "Rolls": 1, "Items": [ { "Item": "Ruined Wolf Pelt", "Chance": 50 } ] },
+        { "Name": "2", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Chunk of Meat", "Chance": 20 }, { "Item": "Wolf Meat", "Chance": 20 }, { "Item": "Low Quality Wolf Skin", "Chance": 20 }, { "Item": "Medium Quality Wolf Skin", "Chance": 20 }, { "Item": "High Quality Wolf Skin", "Chance": 20 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Gray_Wolf", "Url": "https://eqlwiki.com/A_gray_wolf"
     },
     {
       "Name": "Gnoll Scout", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 2, "LevelMax": 4, "ArmorClass": 38,
       "HitPointsMin": 39, "HitPointsMax": 39,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 6 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_gnoll_scout"
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 0, "Max": 0 }, "Silver": { "Min": 2, "Max": 4 }, "Copper": { "Min": 2, "Max": 10 } },
+      "DropTables": [
+        { "Name": "1", "Chance": 25, "Rolls": 1, "Items": [ { "Item": "Rusty Scythe", "Chance": 12 }, { "Item": "Rusty Long Sword", "Chance": 11 }, { "Item": "Rusty Battle Axe", "Chance": 11 }, { "Item": "Rusty Two Handed Sword", "Chance": 11 }, { "Item": "Rusty Mace", "Chance": 11 }, { "Item": "Worn Great Staff", "Chance": 11 }, { "Item": "Rusty Warhammer", "Chance": 11 }, { "Item": "Rusty Rapier", "Chance": 11 }, { "Item": "Rusty Shortened Spear", "Chance": 11 } ] },
+        { "Name": "2", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Patch of Gnoll Fur", "Chance": 50 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 50 } ] },
+        { "Name": "3", "Chance": 35, "Rolls": 1, "Items": [ { "Item": "Gnoll Fang", "Chance": 6 }, { "Item": "Water Flask", "Chance": 6 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Gnoll_Scout", "Url": "https://eqlwiki.com/A_gnoll_scout"
     },
     {
       "Name": "Large Snake", "Race": "Snake", "Class": "Warrior", "LevelMin": 3, "LevelMax": 5, "ArmorClass": 45,
       "HitPointsMin": 80, "HitPointsMax": 100,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 8 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Animal", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
-      "Url": "https://eqlwiki.com/A_large_snake"
+      "WikiUrl": "https://wiki.project1999.com/A_Large_Snake", "Url": "https://eqlwiki.com/A_large_snake"
     },
     {
       "Name": "Gnoll Watcher", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 4, "LevelMax": 4, "ArmorClass": 38,
       "HitPointsMin": 39, "HitPointsMax": 39,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 6 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_gnoll_watcher"
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 0, "Max": 0 }, "Silver": { "Min": 1, "Max": 7 }, "Copper": { "Min": 3, "Max": 27 } },
+      "DropTables": [
+        { "Name": "1", "Chance": 25, "Rolls": 1, "Items": [ { "Item": "Rusty Scythe", "Chance": 12 }, { "Item": "Rusty Long Sword", "Chance": 11 }, { "Item": "Rusty Battle Axe", "Chance": 11 }, { "Item": "Rusty Two Handed Sword", "Chance": 11 }, { "Item": "Rusty Mace", "Chance": 11 }, { "Item": "Worn Great Staff", "Chance": 11 }, { "Item": "Rusty Warhammer", "Chance": 11 }, { "Item": "Rusty Rapier", "Chance": 11 }, { "Item": "Rusty Shortened Spear", "Chance": 11 } ] },
+        { "Name": "2", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Patch of Gnoll Fur", "Chance": 50 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 50 } ] },
+        { "Name": "3", "Chance": 50, "Rolls": 1, "Items": [ { "Item": "Gnoll Fang", "Chance": 38 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Gnoll_Watcher", "Url": "https://eqlwiki.com/A_gnoll_watcher"
     },
     {
       "Name": "Rabid Wolf", "Race": "Animal", "Class": "Warrior", "LevelMin": 4, "LevelMax": 4, "ArmorClass": 45,
       "HitPointsMin": 60, "HitPointsMax": 60,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 12 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Animal", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Url": "https://eqlwiki.com/A_rabid_wolf"
+      "DropTables": [
+        { "Name": "1", "Chance": 100, "Rolls": 1, "Items": [ { "Item": "Diseased Wolf Pelt", "Chance": 100 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Rabid_Wolf", "Url": "https://eqlwiki.com/A_rabid_wolf"
     },
     {
       "Name": "Gnoll Hunter", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 5, "LevelMax": 7, "ArmorClass": 51,
       "HitPointsMin": 75, "HitPointsMax": 75,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 10 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_gnoll_hunter"
+      "WikiUrl": "https://wiki.project1999.com/A_Gnoll_Hunter", "Url": "https://eqlwiki.com/A_gnoll_hunter"
     },
     {
       "Name": "Brown Bear", "Race": "Animal", "Class": "Warrior", "LevelMin": 3, "LevelMax": 8, "ArmorClass": 51,
       "HitPointsMin": 75, "HitPointsMax": 75,
       "Attacks": [ { "Name": "Claw", "DamageMin": 1, "DamageMax": 10 } ],
       "Zones": [ "Qeynos Hills", "Western Karana" ], "Type": "Animal", "Size": "Large", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
-      "Url": "https://eqlwiki.com/A_brown_bear"
+      "Drops": [ { "Item": "Chunk of Meat", "Chance": 30 }, { "Item": "Bear Meat", "Chance": 30 }, { "Item": "Low Quality Bear Skin", "Chance": 8 }, { "Item": "Ruined Bear Pelt", "Chance": 8 }, { "Item": "Medium Quality Bear Skin", "Chance": 3 }, { "Item": "High Quality Bear Skin", "Chance": 3 } ],
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_Brown_Bear", "Url": "https://eqlwiki.com/A_brown_bear"
     },
     {
       "Name": "Putrid Skeleton", "Race": "Skeleton", "Class": "Warrior", "LevelMin": 5, "LevelMax": 12, "ArmorClass": 58,
       "HitPointsMin": 130, "HitPointsMax": 220,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 12 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Undead", "Alignment": "Chaotic Evil", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
-      "Drops": [ { "Item": "Rusty Short Sword", "Chance": 4.2 }, { "Item": "Rusty Broad Sword", "Chance": 4.2 }, { "Item": "Rusty Mace", "Chance": 4.2 }, { "Item": "Rusty Scimitar", "Chance": 4.2 }, { "Item": "Rusty Battle Axe", "Chance": 4.2 }, { "Item": "Rusty Axe", "Chance": 4.2 }, { "Item": "Rusty Long Sword", "Chance": 4.2 }, { "Item": "Rusty Spear", "Chance": 4.2 }, { "Item": "Rusty Rapier", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Bastard Sword", "Chance": 4.2 }, { "Item": "Splintering Club", "Chance": 4.2 }, { "Item": "Cracked Staff", "Chance": 4.2 }, { "Item": "Small Cloth Cap", "Chance": 5.1 }, { "Item": "Small Cloth Shirt", "Chance": 5.1 }, { "Item": "Small Cloth Gloves", "Chance": 5.1 }, { "Item": "Small Cloth Pants", "Chance": 5.1 }, { "Item": "Small Cloth Sleeves", "Chance": 5.1 }, { "Item": "Small Cloth Cord", "Chance": 5.1 }, { "Item": "Small Cloth Choker", "Chance": 5.1 }, { "Item": "Small Cloth Shawl", "Chance": 5.1 }, { "Item": "Small Cloth Veil", "Chance": 5.1 }, { "Item": "Small Cloth Wristband", "Chance": 5.1 } ], "Url": "https://eqlwiki.com/A_putrid_skeleton"
+      "Drops": [ { "Item": "Ration", "Chance": 15 }, { "Item": "Iron Ration", "Chance": 15 }, { "Item": "Water Flask", "Chance": 15 }, { "Item": "Bandages", "Chance": 15 }, { "Item": "Short Beer", "Chance": 15 } ],
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 0, "Max": 0 }, "Silver": { "Min": 2, "Max": 7 }, "Copper": { "Min": 3, "Max": 5 } },
+      "DropTables": [
+        { "Name": "1", "Chance": 35, "Rolls": 2, "Items": [ { "Item": "Bone Chips", "Chance": 50 }, { "Item": "Putrid Rib Bone", "Chance": 50 } ] }
+      ],
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_Putrid_Skeleton", "Url": "https://eqlwiki.com/A_putrid_skeleton"
     },
     {
       "Name": "Rabid Grizzly", "Race": "Animal", "Class": "Warrior", "LevelMin": 7, "LevelMax": 10, "ArmorClass": 71,
       "HitPointsMin": 144, "HitPointsMax": 144,
       "Attacks": [ { "Name": "Claw", "DamageMin": 1, "DamageMax": 27 } ],
       "Zones": [ "Qeynos Hills", "Western Karana", "Northern Karana" ], "Type": "Animal", "Size": "Large", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 1,
-      "Url": "https://eqlwiki.com/A_rabid_grizzly"
+      "DropTables": [
+        { "Name": "1", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Chunk of Meat", "Chance": 33 }, { "Item": "Bear Meat", "Chance": 33 }, { "Item": "Thick Grizzly Bear Skin", "Chance": 34 } ] },
+        { "Name": "2", "Chance": 35, "Rolls": 1, "Items": [ { "Item": "Grizzly Bear Skin", "Chance": 34 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Rabid_Grizzly", "Url": "https://eqlwiki.com/A_rabid_grizzly"
     },
     {
       "Name": "Dread Corpse", "Race": "Skeleton", "Class": "Warrior", "LevelMin": 8, "LevelMax": 10, "ArmorClass": 31,
       "HitPointsMin": 144, "HitPointsMax": 200,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 24 } ],
       "Zones": [ "Qeynos Hills" ], "Type": "Undead", "Alignment": "Chaotic Evil", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 3,
-      "Drops": [ { "Item": "Rusty Short Sword", "Chance": 4.2 }, { "Item": "Rusty Broad Sword", "Chance": 4.2 }, { "Item": "Rusty Mace", "Chance": 4.2 }, { "Item": "Rusty Scimitar", "Chance": 4.2 }, { "Item": "Rusty Battle Axe", "Chance": 4.2 }, { "Item": "Rusty Axe", "Chance": 4.2 }, { "Item": "Rusty Long Sword", "Chance": 4.2 }, { "Item": "Rusty Spear", "Chance": 4.2 }, { "Item": "Rusty Rapier", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Bastard Sword", "Chance": 4.2 }, { "Item": "Splintering Club", "Chance": 4.2 }, { "Item": "Cracked Staff", "Chance": 4.2 }, { "Item": "Small Cloth Cap", "Chance": 5.1 }, { "Item": "Small Cloth Shirt", "Chance": 5.1 }, { "Item": "Small Cloth Gloves", "Chance": 5.1 }, { "Item": "Small Cloth Pants", "Chance": 5.1 }, { "Item": "Small Cloth Sleeves", "Chance": 5.1 }, { "Item": "Small Cloth Cord", "Chance": 5.1 }, { "Item": "Small Cloth Choker", "Chance": 5.1 }, { "Item": "Small Cloth Shawl", "Chance": 5.1 }, { "Item": "Small Cloth Veil", "Chance": 5.1 }, { "Item": "Small Cloth Wristband", "Chance": 5.1 } ], "Url": "https://eqlwiki.com/A_dread_corpse"
+      "WikiUrl": "https://wiki.project1999.com/A_Dread_Corpse", "Url": "https://eqlwiki.com/A_dread_corpse"
     },
     {
       "Name": "Willowisp", "Race": "Will O' Wisp", "Class": "Warrior", "LevelMin": 9, "LevelMax": 11, "ArmorClass": 84,
       "HitPointsMin": 220, "HitPointsMax": 260,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 20 } ],
       "Zones": [ "Qeynos Hills", "Western Karana", "Northern Karana", "Eastern Karana" ], "Type": "Elemental", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 1,
-      "Url": "https://eqlwiki.com/A_willowisp"
+      "Drops": [ { "Item": "Burned Out Lightstone", "Chance": 30 }, { "Item": "Lightstone", "Chance": 15 } ],
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_Willowisp", "Url": "https://eqlwiki.com/A_willowisp"
     }
   ]
 }

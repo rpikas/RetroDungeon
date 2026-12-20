@@ -2,6 +2,7 @@
   "Source": "EQ",
   "Items": [
     { "Name": "Rusty Long Sword", "Slot": "PRIMARY SECONDARY", "Skill": "1H Slashing", "Delay": 35, "Dmg": 5, "Wt": 7.5, "Size": "MEDIUM", "Classes": ["WAR","PAL","RNG","SHD","BRD","ROG"], "ValueCopper": 190, "Description": "A pitted old blade dropped by low-level humanoids.", "Url": "https://eqlwiki.com/Rusty_Long_Sword" },
+    { "Name": "Rusty Morning Star", "Slot": "PRIMARY SECONDARY", "Skill": "1H Blunt", "Delay": 44, "Dmg": 6, "Wt": 10.0, "Size": "MEDIUM", "Classes": ["WAR","CLR","PAL","RNG","SHD","DRU","MNK","BRD","ROG","SHM"], "ValueCopper": 0, "Description": "A rusted morning star.", "Url": "https://eqlwiki.com/Rusty_Morning_Star" },
     { "Name": "Rusty Mace", "Slot": "PRIMARY SECONDARY", "Skill": "1H Blunt", "Delay": 38, "Dmg": 5, "Wt": 8.0, "Size": "MEDIUM", "Classes": ["WAR","CLR","PAL","RNG","SHD","DRU","MNK","BRD","ROG","SHM","BST"], "ValueCopper": 95, "Description": "A rusted mace.", "Url": "https://eqlwiki.com/Rusty_Mace" },
     { "Name": "Rusty Two Handed Sword", "Slot": "PRIMARY", "Skill": "2H Slashing", "Delay": 50, "Dmg": 9, "Wt": 12.0, "Size": "LARGE", "Classes": ["WAR","PAL","RNG","SHD"], "ValueCopper": 300, "Description": "A heavy rusted two-handed sword.", "Url": "https://eqlwiki.com/Rusty_Two_Handed_Sword" },
     { "Name": "Rusty Spear", "Slot": "PRIMARY", "Skill": "1H Piercing", "Delay": 38, "Dmg": 5, "Wt": 7.0, "Size": "LARGE", "Classes": ["WAR","RNG","SHD","BRD","ROG","SHM","BST"], "ValueCopper": 190, "Description": "A rusted spear.", "Url": "https://eqlwiki.com/Rusty_Spear" },

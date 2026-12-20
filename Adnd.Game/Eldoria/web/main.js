@@ -1506,9 +1506,21 @@ renderer.domElement.addEventListener('pointerup', e => {
   for (let o = hit?.object; o; o = o.parent) {
     if (o.userData?.blackburrowBook) {
       if (monsterGroup || chestObj) { addLog('You cannot travel during an encounter.'); break; }
+      if (teleporting) break;
       autoWalk = false;
-      bridge.post({ type: 'position', x: BLACKBURROW_ENTRANCE.x, z: BLACKBURROW_ENTRANCE.z - 3 });
-      enterBlackburrow(1, 'everfrost');
+      // Same short wait and message as the other travel books.
+      teleporting = true;
+      const bbNote = document.createElement('div');
+      bbNote.textContent = 'Teleporting to Blackburrow...';
+      bbNote.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);padding:14px 28px;background:rgba(20,12,4,0.85);color:#f3dc98;font:bold 26px Georgia,serif;border:2px solid #d9bc72;border-radius:8px;z-index:50;pointer-events:none';
+      document.body.appendChild(bbNote);
+      setTimeout(() => {
+        bbNote.remove();
+        teleporting = false;
+        bridge.post({ type: 'position', x: BLACKBURROW_ENTRANCE.x, z: BLACKBURROW_ENTRANCE.z - 3 });
+        enterBlackburrow(1, 'everfrost');
+        addLog('The book carries the party to Blackburrow.');
+      }, 2000);
       break;
     }
     if (o.userData?.qeynosBook || o.userData?.mythgarBook || o.userData?.northQeynosBook || o.userData?.karanaBook) {

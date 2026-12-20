@@ -112,20 +112,91 @@ public sealed class TreasureService
 
     public const string EqDropSourceTable = "EQ drop";
 
-    // Every EQ drop is rolled separately, by percent, once per defeated monster.
+    // Every EQ drop is rolled separately, by percent, once per defeated monster: coins first, then the flat drops and the wiki loot tables.
     private void RollEqDrops(MonsterInstance monster, TreasureResult result)
     {
+        if (monster.Template.Coins is { } coins)
+        {
+            var pp = RollEqCoin(coins.Platinum, "pp", monster, result);
+            var gp = RollEqCoin(coins.Gold, "gp", monster, result);
+            var sp = RollEqCoin(coins.Silver, "sp", monster, result);
+            var cp = RollEqCoin(coins.Copper, "cp", monster, result);
+            result.PlatinumPieces += pp;
+            result.GoldPieces += gp;
+            result.SilverPieces += sp;
+            result.CopperPieces += cp;
+            result.NonLair.PlatinumPieces += pp;
+            result.NonLair.GoldPieces += gp;
+            result.NonLair.SilverPieces += sp;
+            result.NonLair.CopperPieces += cp;
+            result.LogLines.Add($"{monster.DisplayName}: EQ coins {pp} pp, {gp} gp, {sp} sp, {cp} cp.");
+        }
+
+        if (!GameRulesProvider.Current.EqItemsEnabled)
+            return;
+
         foreach (var drop in monster.Template.Drops)
         {
             var roll = _random.NextDouble() * 100.0;
             if (roll >= drop.Chance)
+            {
+                result.LogLines.Add($"{monster.DisplayName}: EQ item {drop.Item}: chance {drop.Chance:0.##}%, roll {roll:0.0} >= {drop.Chance:0.##} -> no drop.");
                 continue;
-            result.LogLines.Add($"{monster.DisplayName}: EQ drop {drop.Item} (d100 {roll:0.0} < {drop.Chance:0.#}%).");
-            var placeholder = new TreasureMagicPlaceholderResult { Table = "EQ item", Count = 1, SourceTable = EqDropSourceTable, ResolvedName = drop.Item };
-            result.NonLair.MagicPlaceholders.Add(placeholder);
-            result.MagicPlaceholders.Add(placeholder);
+            }
+            result.LogLines.Add($"{monster.DisplayName}: EQ item {drop.Item}: chance {drop.Chance:0.##}%, roll {roll:0.0} < {drop.Chance:0.##} -> DROPPED.");
+            AddEqDrop(drop.Item, result);
+        }
+
+        foreach (var table in monster.Template.DropTables)
+        {
+            for (var i = 0; i < table.Rolls; i++)
+            {
+                var hit = _random.NextDouble() * 100.0;
+                var label = $"{monster.DisplayName}: EQ loot table {table.Name} roll {i + 1}/{table.Rolls}: chance {table.Chance:0.##}%, roll {hit:0.0}";
+                if (hit >= table.Chance)
+                {
+                    result.LogLines.Add($"{label} >= {table.Chance:0.##} -> nothing.");
+                    continue;
+                }
+                var pick = _random.NextDouble() * 100.0;
+                var cumulative = 0.0;
+                var found = false;
+                foreach (var entry in table.Items)
+                {
+                    cumulative += entry.Chance;
+                    if (pick >= cumulative)
+                        continue;
+                    result.LogLines.Add($"{label} < {table.Chance:0.##} -> hit; item pick {pick:0.0} of {table.Items.Sum(x => x.Chance):0.##} -> {entry.Item} ({entry.Chance:0.##}% within table) DROPPED.");
+                    AddEqDrop(entry.Item, result);
+                    found = true;
+                    break;
+                }
+                if (!found)
+                    result.LogLines.Add($"{label} < {table.Chance:0.##} -> hit; item pick {pick:0.0} of {table.Items.Sum(x => x.Chance):0.##} -> no item in table.");
+            }
         }
     }
+
+    private int RollEqCoin(Adnd.Core.Items.EqCoinRange range, string unit, MonsterInstance monster, TreasureResult result)
+    {
+        if (range.Max <= 0)
+        {
+            result.LogLines.Add($"{monster.DisplayName}: EQ coins {unit}: none carried (range 0-0).");
+            return 0;
+        }
+        var amount = _random.Next(range.Min, range.Max + 1);
+        var chance = 100.0 * (range.Max - Math.Max(range.Min, 1) + 1) / (range.Max - range.Min + 1);
+        result.LogLines.Add($"{monster.DisplayName}: EQ coins {unit}: range {range.Min}-{range.Max} (chance of any {chance:0.#}%), roll {amount} -> {(amount > 0 ? $"{amount} {unit} found" : "none found")}.");
+        return amount;
+    }
+
+    private static void AddEqDrop(string item, TreasureResult result)
+    {
+        var placeholder = new TreasureMagicPlaceholderResult { Table = "EQ item", Count = 1, SourceTable = EqDropSourceTable, ResolvedName = item };
+        result.NonLair.MagicPlaceholders.Add(placeholder);
+        result.MagicPlaceholders.Add(placeholder);
+    }
+
 
     private static TreasureMagicPlaceholderResult CreateWizardryPlaceholder(string name)
         => new()

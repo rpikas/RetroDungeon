@@ -11304,3 +11304,40 @@ Generally for adnd mobs that are missing pictures in encouter, create png pictur
 style as other adnd picuter, here comes one for Porcupine, Giant Even better is if you can find
 them in AD&D Monster Manual.pdf located here
 C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Rules
+
+how many eq items did you add
+
+In settings it should be possible to include or not include eq monsters, and items in adnd. It
+should never be included when playing wizardry. have separate json files for eq items. eq items
+can only be found in eq zones and are only dropped from eq monsters or sold by eq vendors. EQ
+vendors are not defined yet. lets start with a proof of concept by adding the items that could be
+dropped from a burly gnoll found here https://wiki.project1999.com/A_Burly_Gnoll when an eq
+monster has been killed there is a chanse it drops gold, silver, platina, copper accodring to
+what is defined in the wiki, add that to the json. There is also a chanse for different dropps,
+add that also to the json for the monster and randomize the chanse of loot after a kill
+
+Create a user friendly catalog for all eq items in word format with picutres
+
+continue to implement for all eq mobs the chanse that they might drop things defined on
+https://wiki.project1999.com/ alls on the EQ-Monster-Manuals add links to the
+https://wiki.project1999.com/ page that is the source
+
+
+write to the log probility of finding gold and other coins the roll and the out come also write
+to lo proability for finding items, roll and outcome to log
+
+when i clicked the black burrow book i did not see a message about beeing teleported as expected
+
+skirt and sleavs are not connected to the rest of the body, find a better method/engine/source to
+make it better or remove skrits and sleaves that risk be disconnected.
+
+in inspecting an item show a picture of it if avaliable, for example bear meat
+
+can you use this picture to create illustaration for some of the adnd weapons when identifying
+them?
+
+
+in andn When I inspected a Long sword +1 i expected to see a picture of a long sword but did not
+
+
+Can you draw pictures for all andn items and eq items without pictures and update catalog?

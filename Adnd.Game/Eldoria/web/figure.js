@@ -272,22 +272,32 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
   if (armor === 'none' || armor === 'cloth') {
     if (longRobe) {
       const robeMat = clothDouble.clone();
+      // The skirt starts inside the torso (hidden under the belt) and its depth narrows toward the waist, so it joins the body without a visible rim or gap.
+      const skirtTop = 1.1, skirtBottom = 0.07, skirtH = skirtTop - skirtBottom;
       const bend = sh => {
         sh.uniforms.robeMotion = motion;
         sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float robeMotion;\nvoid main() {')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += 0.03 * robeMotion * pow(clamp((0.43 - position.y) / 0.86, 0.0, 1.0), 2.0);');
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.x += 0.03 * robeMotion * pow(clamp((${(skirtH / 2).toFixed(4)} - position.y) / ${skirtH.toFixed(4)}, 0.0, 1.0), 2.0);`);
       };
       robeMat.onBeforeCompile = bend;
-      robeMat.customProgramCacheKey = () => 'movingRobe';
-      const robe = add(body, new T.CylinderGeometry(0.2 * w, 0.38 * w, 0.86, 36, 4, true), robeMat, 0, 0.5);
+      robeMat.customProgramCacheKey = () => 'movingRobe2';
+      const skirtGeo = new T.CylinderGeometry(0.19 * w, 0.38 * w, skirtH, 36, 6, true);
+      const sp = skirtGeo.attributes.position;
+      for (let i = 0; i < sp.count; i++) {
+        const s = (skirtH / 2 - sp.getY(i)) / skirtH;                                               // 0 at the waist, 1 at the hem
+        sp.setZ(i, sp.getZ(i) * (1.0 - 0.05 * s));
+      }
+      sp.needsUpdate = true;
+      skirtGeo.computeVertexNormals();
+      const robe = add(body, skirtGeo, robeMat, 0, skirtBottom + skirtH / 2);
       robe.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide });
       robe.customDistanceMaterial = new T.MeshDistanceMaterial({ side: T.DoubleSide });
       robe.customDepthMaterial.onBeforeCompile = bend;
       robe.customDistanceMaterial.onBeforeCompile = bend;
-      robe.customDepthMaterial.customProgramCacheKey = robe.customDistanceMaterial.customProgramCacheKey = () => 'movingRobe';
-      robe.scale.z = 0.9;
+      robe.customDepthMaterial.customProgramCacheKey = robe.customDistanceMaterial.customProgramCacheKey = () => 'movingRobe2';
       const hem = add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075);
       hem.rotation.x = Math.PI / 2;
+      hem.scale.y = 0.95;
       secondary.push(sway => { hem.position.x = 0.03 * sway; });
     }
   }
@@ -374,9 +384,11 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     shoulder.add(elbow);
     P(add(elbow, new T.SphereGeometry(0.034 * w, 14, 10), sleeveMat));
     if (longRobe) {
-      const sleeve = add(elbow, new T.CylinderGeometry(0.044 * w, 0.1 * w, 0.28, 20, 1, true), clothDouble, 0, -0.14);
+      // Open sleeve over a bare forearm that reaches from the elbow into the hand, so the sleeve never floats free of the arm.
+      add(elbow, new T.CylinderGeometry(0.034 * w, 0.028 * w, 0.28, 14), skin, 0, -0.14);
+      const sleeve = add(elbow, new T.CylinderGeometry(0.046 * w, 0.085 * w, 0.28, 20, 1, true), clothDouble, 0, -0.12);
       void sleeve;
-      add(elbow, new T.TorusGeometry(0.1 * w, 0.01, 8, 20), trimMat, 0, -0.28).rotation.x = Math.PI / 2;
+      add(elbow, new T.TorusGeometry(0.085 * w, 0.01, 8, 20), trimMat, 0, -0.26).rotation.x = Math.PI / 2;
     } else {
       P(add(elbow, new T.CylinderGeometry(0.04 * w, 0.032 * w, 0.27, 18), sleeveMat, 0, -0.135));
       P(add(elbow, new T.SphereGeometry(0.038 * w, 12, 10), sleeveMat, 0, -0.06, 0.01)).scale.set(1, 1.7, 1);    // forearm muscle

@@ -6,49 +6,73 @@
       "HitPointsMin": 31, "HitPointsMax": 31,
       "Attacks": [ { "Name": "Bite", "DamageMin": 1, "DamageMax": 4 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Animal", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 4,
-      "Url": "https://eqlwiki.com/A_white_wolf"
+      "Drops": [ { "Item": "Chunk of Meat", "Chance": 8 }, { "Item": "Wolf Meat", "Chance": 8 }, { "Item": "Low Quality Wolf Skin", "Chance": 8 }, { "Item": "White Wolf Skin", "Chance": 8 }, { "Item": "Ruined Wolf Pelt", "Chance": 8 }, { "Item": "High Quality Wolf Skin", "Chance": 3 }, { "Item": "Medium Quality Wolf Skin", "Chance": 3 } ],
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_White_Wolf", "Url": "https://eqlwiki.com/A_white_wolf"
     },
     {
       "Name": "Polar Bear Cub", "Race": "Bear", "Class": "Warrior", "LevelMin": 2, "LevelMax": 2, "ArmorClass": 32,
       "HitPointsMin": 31, "HitPointsMax": 31,
       "Attacks": [ { "Name": "Claw", "DamageMin": 2, "DamageMax": 7 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Animal", "Size": "Small", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
-      "Url": "https://eqlwiki.com/A_polar_bear_cub"
+      "DropTables": [
+        { "Name": "1", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Bear Meat", "Chance": 17 }, { "Item": "Low Quality Bear Skin", "Chance": 17 }, { "Item": "Medium Quality Bear Skin", "Chance": 17 }, { "Item": "High Quality Bear Skin", "Chance": 17 }, { "Item": "Polar Bear Skin", "Chance": 16 }, { "Item": "Ruined Bear Pelt", "Chance": 16 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Polar_Bear_Cub", "Url": "https://eqlwiki.com/A_polar_bear_cub"
     },
     {
       "Name": "Ice Goblin Scout", "Race": "Goblin", "Class": "Warrior", "LevelMin": 3, "LevelMax": 3, "ArmorClass": 38,
       "HitPointsMin": 51, "HitPointsMax": 51,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 6 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Humanoid", "Size": "Small", "NumberOfAppearancesMin": 2, "NumberOfAppearancesMax": 5,
-      "Drops": [ { "Item": "Rusty Short Sword", "Chance": 4.2 }, { "Item": "Rusty Broad Sword", "Chance": 4.2 }, { "Item": "Rusty Mace", "Chance": 4.2 }, { "Item": "Rusty Scimitar", "Chance": 4.2 }, { "Item": "Rusty Battle Axe", "Chance": 4.2 }, { "Item": "Rusty Axe", "Chance": 4.2 }, { "Item": "Rusty Long Sword", "Chance": 4.2 }, { "Item": "Rusty Spear", "Chance": 4.2 }, { "Item": "Rusty Rapier", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Bastard Sword", "Chance": 4.2 }, { "Item": "Splintering Club", "Chance": 4.2 }, { "Item": "Cracked Staff", "Chance": 4.2 }, { "Item": "Small Cloth Cap", "Chance": 5.1 }, { "Item": "Small Cloth Shirt", "Chance": 5.1 }, { "Item": "Small Cloth Gloves", "Chance": 5.1 }, { "Item": "Small Cloth Pants", "Chance": 5.1 }, { "Item": "Small Cloth Sleeves", "Chance": 5.1 }, { "Item": "Small Cloth Cord", "Chance": 5.1 }, { "Item": "Small Cloth Choker", "Chance": 5.1 }, { "Item": "Small Cloth Shawl", "Chance": 5.1 }, { "Item": "Small Cloth Veil", "Chance": 5.1 }, { "Item": "Small Cloth Wristband", "Chance": 5.1 } ], "Url": "https://eqlwiki.com/An_ice_goblin_scout"
+      "Drops": [ { "Item": "Bottle of Kalish", "Chance": 15 }, { "Item": "Short Beer", "Chance": 15 }, { "Item": "Rusty Dagger", "Chance": 8 }, { "Item": "Goblin Ice Necklace", "Chance": 8 }, { "Item": "Copper Band", "Chance": 3 }, { "Item": "Silver Stud", "Chance": 3 }, { "Item": "Bead Necklace", "Chance": 3 }, { "Item": "Copper Amulet", "Chance": 3 }, { "Item": "Malachite", "Chance": 3 }, { "Item": "Lapis Lazuli", "Chance": 3 }, { "Item": "Turquoise", "Chance": 3 }, { "Item": "Hematite", "Chance": 3 }, { "Item": "Cat's Eye Agate", "Chance": 3 }, { "Item": "Iron Ration", "Chance": 3 }, { "Item": "Water Flask", "Chance": 3 }, { "Item": "Ration", "Chance": 3 }, { "Item": "Mead", "Chance": 3 }, { "Item": "Bandages", "Chance": 3 }, { "Item": "Ale", "Chance": 3 }, { "Item": "Belt Pouch", "Chance": 3 }, { "Item": "Small Bag", "Chance": 3 }, { "Item": "Large Bag", "Chance": 3 }, { "Item": "Backpack", "Chance": 3 }, { "Item": "Small Box", "Chance": 3 }, { "Item": "A Torch", "Chance": 15 } ],
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 0, "Max": 0 }, "Silver": { "Min": 3, "Max": 4 }, "Copper": { "Min": 15, "Max": 15 } },
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/An_Ice_Goblin_Scout", "Url": "https://eqlwiki.com/An_ice_goblin_scout"
     },
     {
       "Name": "Scrawny Gnoll Guard", "Race": "Gnoll", "Class": "Warrior", "LevelMin": 5, "LevelMax": 5, "ArmorClass": 51,
       "HitPointsMin": 97, "HitPointsMax": 97,
       "Attacks": [ { "Name": "Hit", "DamageMin": 1, "DamageMax": 10 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 4,
-      "Drops": [ { "Item": "Gnoll Fang", "Chance": 37.0 }, { "Item": "Patch of Gnoll Fur", "Chance": 26.7 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15.1 }, { "Item": "Rusty Mace", "Chance": 6.6 }, { "Item": "Rusty Two Handed Sword", "Chance": 6.1 }, { "Item": "Rusty Spear", "Chance": 5.2 }, { "Item": "Worn Great Staff", "Chance": 4.7 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Hunting Bow", "Chance": 3.7 }, { "Item": "Rusty Long Sword", "Chance": 3.7 }, { "Item": "Rusty Rapier", "Chance": 3.2 }, { "Item": "Rusty Scythe", "Chance": 3.2 }, { "Item": "Rusty Battle Axe", "Chance": 2.6 } ], "Url": "https://eqlwiki.com/A_scrawny_gnoll_guard"
+      "Drops": [ { "Item": "Large Cloth Shirt", "Chance": 3 }, { "Item": "Rusty Scythe", "Chance": 3 }, { "Item": "Rusty Long Sword", "Chance": 3 }, { "Item": "Rusty Battle Axe", "Chance": 3 }, { "Item": "Rusty Two Handed Sword", "Chance": 3 }, { "Item": "Rusty Mace", "Chance": 3 }, { "Item": "Worn Great Staff", "Chance": 3 }, { "Item": "Rusty Warhammer", "Chance": 3 }, { "Item": "Rusty Morning Star", "Chance": 3 }, { "Item": "Cracked Staff", "Chance": 3 }, { "Item": "Rusty Rapier", "Chance": 3 }, { "Item": "Rusty Spear", "Chance": 3 }, { "Item": "Rusty Shortened Spear", "Chance": 3 }, { "Item": "Rusty Knuckles", "Chance": 3 }, { "Item": "Patch of Gnoll Fur", "Chance": 15 }, { "Item": "Blackburrow Gnoll Pelt", "Chance": 15 }, { "Item": "Gnoll Scalp", "Chance": 3 }, { "Item": "Gnoll Fang", "Chance": 8 } ],
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 0, "Max": 2 }, "Silver": { "Min": 4, "Max": 5 }, "Copper": { "Min": 0, "Max": 17 } },
+      "LootEstimated": true,
+      "WikiUrl": "https://wiki.project1999.com/A_Scrawny_Gnoll_Guard", "Url": "https://eqlwiki.com/A_scrawny_gnoll_guard"
     },
     {
       "Name": "Snow Orc Trooper", "Race": "Orc", "Class": "Warrior", "LevelMin": 7, "LevelMax": 9, "ArmorClass": 71,
       "HitPointsMin": 187, "HitPointsMax": 187,
       "Attacks": [ { "Name": "Hit", "DamageMin": 4, "DamageMax": 18 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 4,
-      "Drops": [ { "Item": "Rusty Short Sword", "Chance": 4.2 }, { "Item": "Rusty Broad Sword", "Chance": 4.2 }, { "Item": "Rusty Mace", "Chance": 4.2 }, { "Item": "Rusty Scimitar", "Chance": 4.2 }, { "Item": "Rusty Battle Axe", "Chance": 4.2 }, { "Item": "Rusty Axe", "Chance": 4.2 }, { "Item": "Rusty Long Sword", "Chance": 4.2 }, { "Item": "Rusty Spear", "Chance": 4.2 }, { "Item": "Rusty Rapier", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Bastard Sword", "Chance": 4.2 }, { "Item": "Splintering Club", "Chance": 4.2 }, { "Item": "Cracked Staff", "Chance": 4.2 }, { "Item": "Small Cloth Cap", "Chance": 5.1 }, { "Item": "Small Cloth Shirt", "Chance": 5.1 }, { "Item": "Small Cloth Gloves", "Chance": 5.1 }, { "Item": "Small Cloth Pants", "Chance": 5.1 }, { "Item": "Small Cloth Sleeves", "Chance": 5.1 }, { "Item": "Small Cloth Cord", "Chance": 5.1 }, { "Item": "Small Cloth Choker", "Chance": 5.1 }, { "Item": "Small Cloth Shawl", "Chance": 5.1 }, { "Item": "Small Cloth Veil", "Chance": 5.1 }, { "Item": "Small Cloth Wristband", "Chance": 5.1 } ], "Url": "https://eqlwiki.com/A_snow_orc_trooper"
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 0, "Max": 1 }, "Silver": { "Min": 3, "Max": 8 }, "Copper": { "Min": 3, "Max": 12 } },
+      "DropTables": [
+        { "Name": "2", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Lixt Wing Stalk", "Chance": 100 } ] },
+        { "Name": "3", "Chance": 30, "Rolls": 1, "Items": [ { "Item": "Wrath Orc Wristbands", "Chance": 100 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Snow_Orc_Trooper", "Url": "https://eqlwiki.com/A_snow_orc_trooper"
     },
     {
       "Name": "Polar Bear", "Race": "Bear", "Class": "Warrior", "LevelMin": 8, "LevelMax": 8, "ArmorClass": 71,
       "HitPointsMin": 187, "HitPointsMax": 187,
       "Attacks": [ { "Name": "Claw", "DamageMin": 4, "DamageMax": 19 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Animal", "Size": "Large", "Alignment": "Neutral", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 2,
-      "Url": "https://eqlwiki.com/A_polar_bear"
+      "DropTables": [
+        { "Name": "1", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Chunk of Meat", "Chance": 14 }, { "Item": "Bear Meat", "Chance": 15 }, { "Item": "Low Quality Bear Skin", "Chance": 15 }, { "Item": "Medium Quality Bear Skin", "Chance": 14 }, { "Item": "High Quality Bear Skin", "Chance": 14 }, { "Item": "Polar Bear Skin", "Chance": 14 }, { "Item": "Ruined Bear Pelt", "Chance": 14 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Polar_Bear", "Url": "https://eqlwiki.com/A_polar_bear"
     },
     {
       "Name": "Snow Orc Shaman", "Race": "Orc", "Class": "Shaman", "LevelMin": 15, "LevelMax": 15, "ArmorClass": 116,
       "HitPointsMin": 487, "HitPointsMax": 487,
       "Attacks": [ { "Name": "Hit", "DamageMin": 7, "DamageMax": 33 } ],
       "Zones": [ "Everfrost Peaks" ], "Type": "Humanoid", "NumberOfAppearancesMin": 1, "NumberOfAppearancesMax": 1,
-      "Drops": [ { "Item": "Rusty Short Sword", "Chance": 4.2 }, { "Item": "Rusty Broad Sword", "Chance": 4.2 }, { "Item": "Rusty Mace", "Chance": 4.2 }, { "Item": "Rusty Scimitar", "Chance": 4.2 }, { "Item": "Rusty Battle Axe", "Chance": 4.2 }, { "Item": "Rusty Axe", "Chance": 4.2 }, { "Item": "Rusty Long Sword", "Chance": 4.2 }, { "Item": "Rusty Spear", "Chance": 4.2 }, { "Item": "Rusty Rapier", "Chance": 4.2 }, { "Item": "Rusty Warhammer", "Chance": 4.2 }, { "Item": "Rusty Shortened Spear", "Chance": 4.2 }, { "Item": "Rusty Bastard Sword", "Chance": 4.2 }, { "Item": "Splintering Club", "Chance": 4.2 }, { "Item": "Cracked Staff", "Chance": 4.2 }, { "Item": "Small Cloth Cap", "Chance": 5.1 }, { "Item": "Small Cloth Shirt", "Chance": 5.1 }, { "Item": "Small Cloth Gloves", "Chance": 5.1 }, { "Item": "Small Cloth Pants", "Chance": 5.1 }, { "Item": "Small Cloth Sleeves", "Chance": 5.1 }, { "Item": "Small Cloth Cord", "Chance": 5.1 }, { "Item": "Small Cloth Choker", "Chance": 5.1 }, { "Item": "Small Cloth Shawl", "Chance": 5.1 }, { "Item": "Small Cloth Veil", "Chance": 5.1 }, { "Item": "Small Cloth Wristband", "Chance": 5.1 } ], "Url": "https://eqlwiki.com/A_snow_orc_shaman"
+      "Coins": { "Platinum": { "Min": 0, "Max": 0 }, "Gold": { "Min": 3, "Max": 3 }, "Silver": { "Min": 2, "Max": 2 }, "Copper": { "Min": 2, "Max": 2 } },
+      "DropTables": [
+        { "Name": "1", "Chance": 35, "Rolls": 1, "Items": [ { "Item": "Bronze Dagger", "Chance": 25 }, { "Item": "Bronze Main Gauche", "Chance": 25 }, { "Item": "Bronze Shortened Spear", "Chance": 25 }, { "Item": "Wrath Orc Wristbands", "Chance": 25 } ] },
+        { "Name": "2", "Chance": 55, "Rolls": 4, "Items": [ { "Item": "Rune of Fulguration", "Chance": 34 }, { "Item": "Words of Possession", "Chance": 34 }, { "Item": "Cyclamine Corm", "Chance": 33 }, { "Item": "Lixt Wing Stalk", "Chance": 33 } ] }
+      ],
+      "WikiUrl": "https://wiki.project1999.com/A_Snow_Orc_Shaman", "Url": "https://eqlwiki.com/A_snow_orc_shaman"
     }
   ]
 }

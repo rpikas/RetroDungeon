@@ -1,4 +1,5 @@
 using Adnd.Core.Config;
+using Adnd.Core.Combat.Sessions;
 using Adnd.Core.Items;
 using Adnd.Core.Monsters;
 using Adnd.Data.Items;
@@ -90,9 +91,11 @@ public class EqConversionTests
 
         var monsters = Directory.GetFiles(Path.Combine(data, "Monsters"), "EQ-*.json")
             .SelectMany(f => System.Text.Json.JsonSerializer.Deserialize<EqMonsterFileModel>(File.ReadAllText(f), options)!.Monsters).ToList();
-        Assert.Contains(monsters, m => m.Name == "Blackburrow Gnoll" && m.Drops.Any(d => d.Item == "Gnoll Fang"));
-        foreach (var drop in monsters.SelectMany(m => m.Drops))
-            Assert.Contains(items, i => i.Name == drop.Item);
+        Assert.Contains(monsters, m => m.Name == "Burly Gnoll" && m.DropTables.Count == 3);
+        Assert.All(monsters, m => Assert.StartsWith("https://wiki.project1999.com/", m.WikiUrl));
+        var names = items.Select(i => i.Name).ToHashSet();
+        foreach (var name in monsters.SelectMany(m => m.Drops.Select(d => d.Item).Concat(m.DropTables.SelectMany(t => t.Items.Select(i => i.Item)))))
+            Assert.Contains(name, names);
     }
 
     [Fact]
@@ -111,6 +114,48 @@ public class EqConversionTests
         Assert.Contains("Blackburrow", gnoll.Zones);
         Assert.Equal(77, gnoll.EqOriginal!.ArmorClass);
         Assert.Equal((1, 20), (gnoll.EqOriginal.Attacks[0].DamageMin, gnoll.EqOriginal.Attacks[0].DamageMax));
+    }
+
+    [Fact]
+    public void BurlyGnollDropsCoinsAndWikiLootTables()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Adnd.Data", "Monsters", "EQ-Blackburrow.json"))) dir = dir.Parent;
+        var file = System.Text.Json.JsonSerializer.Deserialize<EqMonsterFileModel>(File.ReadAllText(Path.Combine(dir!.FullName, "Adnd.Data", "Monsters", "EQ-Blackburrow.json")))!;
+        var gnoll = EqMonsterImporter.Convert(file.Monsters.Single(m => m.Name == "Burly Gnoll"), new GameRules());
+        Assert.Equal(new EqCoinRange(6, 18), gnoll.Coins!.Copper);
+        Assert.Equal(new EqCoinRange(0, 12), gnoll.Coins.Silver);
+        Assert.Equal(3, gnoll.DropTables.Count);
+        Assert.Equal(4, gnoll.DropTables[1].Rolls);
+
+        var items = Directory.GetFiles(Path.Combine(dir.FullName, "Adnd.Data", "Items"), "EQ-Items-*.json")
+            .SelectMany(f => System.Text.Json.JsonSerializer.Deserialize<EqItemFileModel>(File.ReadAllText(f))!.Items).Select(i => i.Name).ToHashSet();
+        Assert.All(gnoll.DropTables.SelectMany(t => t.Items), d => Assert.Contains(d.Item, items));
+
+        var service = new Adnd.Core.Treasure.TreasureService(null!, new Random(1));
+        var dropped = new List<string>();
+        for (var i = 0; i < 400; i++)
+        {
+            var result = service.RollTreasureForEncounter(new[] { new MonsterInstance(gnoll, 0) });
+            Assert.InRange(result.CopperPieces, 6, 18);
+            Assert.InRange(result.SilverPieces, 0, 12);
+            Assert.Equal(0, result.GoldPieces + result.PlatinumPieces);
+            dropped.AddRange(result.MagicPlaceholders.Select(p => p.ResolvedName));
+        }
+        // Table 2 (55% x 4 rolls) is common; table 1 (25%) yields a weapon about once in four kills.
+        Assert.True(dropped.Count(n => n is "Patch of Gnoll Fur" or "Blackburrow Gnoll Pelt" or "Short Beer") > 600);
+        Assert.InRange(dropped.Count(n => n.StartsWith("Rusty") || n == "Worn Great Staff" || n == "Ruined Gnoll Chain Coif"), 60, 140);
+    }
+
+    [Fact]
+    public void EqItemsCanBeSwitchedOffSeparatelyFromEqMonsters()
+    {
+        var rules = new GameRules { InEldoria = true, EqItemsEnabled = false };
+        Assert.True(rules.EqActive);
+        Assert.False(rules.EqItemsActive);
+        rules.Rules = Ruleset.Wizardry;
+        rules.EqItemsEnabled = true;
+        Assert.False(rules.EqItemsActive);
     }
 
     [Fact]

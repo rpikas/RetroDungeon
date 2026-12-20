@@ -44,6 +44,13 @@ public static class EqMonsterImporter
         var monster = MonsterImporter.Convert(json);
         monster.Zones = eq.Zones.ToList();
         monster.Drops = eq.Drops.Select(d => new Adnd.Core.Items.EqDrop(d.Item, d.Chance)).ToList();
+        monster.DropTables = eq.DropTables.Select(t => new Adnd.Core.Items.EqDropTable(t.Name, t.Chance, Math.Max(1, t.Rolls),
+            t.Items.Select(d => new Adnd.Core.Items.EqDrop(d.Item, d.Chance)).ToList())).ToList();
+        if (eq.Coins != null)
+        {
+            Adnd.Core.Items.EqCoinRange Range(EqCoinRangeJson r) => new(r.Min, Math.Max(r.Min, r.Max));
+            monster.Coins = new Adnd.Core.Items.EqCoins(Range(eq.Coins.Platinum), Range(eq.Coins.Gold), Range(eq.Coins.Silver), Range(eq.Coins.Copper));
+        }
         monster.EqLevel = (int)Math.Round((eq.LevelMin + eq.LevelMax) / 2.0, MidpointRounding.AwayFromZero);
         monster.EqOriginal = new EqOriginalStats(eq.LevelMin, eq.LevelMax, eq.ArmorClass, eq.HitPointsMin, eq.HitPointsMax,
             eq.Attacks.Select(a => (a.Name, a.DamageMin, a.DamageMax)).ToList(), rules.EqLevelFactor, rules.EqACFactor, rules.EqDamageFactor);

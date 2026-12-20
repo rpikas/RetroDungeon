@@ -31,7 +31,7 @@ public class ItemRepository
             if (IsEqFile(file))
             {
                 var rules = Adnd.Core.Config.GameRulesProvider.Current;
-                if (!rules.EqActive)
+                if (!rules.EqItemsActive)
                     continue;
                 try
                 {
