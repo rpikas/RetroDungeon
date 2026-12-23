@@ -304,7 +304,7 @@ function realize(T, head, ctx) {
         m.material.onBeforeCompile = (sh) => {
           sh.uniforms.hairTint = { value: tint };
           sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 hairTint;\nvoid main() {').replace('#include <map_fragment>',
-            '#include <map_fragment>\n{ float l = sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = hairTint * clamp(0.5 + 2.0 * l, 0.5, 1.3); }');
+            '#include <map_fragment>\n{ float l = sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = hairTint * clamp(0.15 + 1.6 * l, 0.2, 1.05); }');
         };
       } else if (url.includes('/hair_')) { m.scale.setScalar(1.03); m.position.y = -(top - 0.1) * 0.03; }
       if (url.includes('/beard_') && (ctx.beardLength ?? 1) !== 1) {

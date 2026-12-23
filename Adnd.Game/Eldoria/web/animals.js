@@ -34,7 +34,6 @@ export function modelFor(rawName, spec) {
       if (has(n, 'griffon', 'gryphon', 'hippogriff', 'griffawn', 'griffenne')) return { file: 'majestic_griffon.glb', h: 1.9, idle: '', walk: '', run: '' };
       return null;
     case 'dragon':
-      if (has(n, 'baby', 'young', 'small')) return { file: 'baby_dragon.glb', h: 1.3, idle: '', walk: '', run: '' };
       return null;
     case 'beholder':
       // TKesse, "Beholder (Dungeons & Dragons)", Sketchfab; its only clip serves as idle.

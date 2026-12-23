@@ -1,5 +1,28 @@
 import { texture, emblem } from './textures.js';
 
+// A soft sky / horizon / ground cube so polished metal has something to reflect instead of rendering flat grey.
+let envCube = null;
+function environment(T) {
+  if (envCube) return envCube;
+  const faces = [];
+  const S = 64;
+  for (let f = 0; f < 6; f++) {
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, S);
+    if (f === 2) { grad.addColorStop(0, '#9fc4ee'); grad.addColorStop(1, '#dbe8f4'); }          // +y sky
+    else if (f === 3) { grad.addColorStop(0, '#4a3c2c'); grad.addColorStop(1, '#2a2218'); }        // -y ground
+    else { grad.addColorStop(0, '#7fa8da'); grad.addColorStop(0.46, '#eef2f6'); grad.addColorStop(0.54, '#8a7c66'); grad.addColorStop(1, '#2e261c'); }
+    g.fillStyle = grad; g.fillRect(0, 0, S, S);
+    if (f === 4 || f === 0) { const sun = g.createRadialGradient(S * 0.7, S * 0.3, 0, S * 0.7, S * 0.3, S * 0.22); sun.addColorStop(0, 'rgba(255,248,225,1)'); sun.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = sun; g.fillRect(0, 0, S, S); }
+    faces.push(c);
+  }
+  envCube = new T.CubeTexture(faces);
+  envCube.colorSpace = T.SRGBColorSpace;
+  envCube.needsUpdate = true;
+  return envCube;
+}
+
 // Shared material factory: a tinted, textured, bump-mapped standard material.
 export function makeKit(T) {
   const cacheM = new Map();
@@ -13,6 +36,7 @@ export function makeKit(T) {
       emissive: o.emissive ?? 0x000000, emissiveIntensity: o.emissiveIntensity ?? 0,
       side: o.double ? T.DoubleSide : T.FrontSide
     });
+    if ((o.metalness ?? 0) > 0.3) { m.envMap = environment(T); m.envMapIntensity = o.env ?? 0.9; }
     cacheM.set(key, m);
     return m;
   };

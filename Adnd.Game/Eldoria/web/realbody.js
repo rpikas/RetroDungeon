@@ -223,7 +223,7 @@ function build(T, src, rig) {
       cur = next;
     }
     for (let i = 0; i < n; i++) {
-      const w = Math.min(1, Math.max(0, (1.32 - P[i * 3 + 1] * s) / 0.1)) * Math.min(1, Math.max(0, (0.185 * H - Math.abs(P[i * 3])) / (0.04 * H)));   // chest only: keep shoulders and arms intact
+      const w = T.MathUtils.smoothstep(P[i * 3 + 1] * s, 1.15, 1.29) * (1 - T.MathUtils.smoothstep(Math.abs(P[i * 3]), 0.075 * H, 0.1 * H));
       for (let k = 0; k < 3; k++) cur[i * 3 + k] = P[i * 3 + k] + (cur[i * 3 + k] - P[i * 3 + k]) * w;
     }
     smoothP = cur;
@@ -387,6 +387,23 @@ function build(T, src, rig) {
       const torsoShell = key === 'torso';
       const sh = new T.Mesh(makeGeo(shell[key], key, torsoShell ? SHELL + 0.005 : SHELL, torsoShell ? smoothBody() : P), shellMat(key));
       sh.name = 'realBodyShell';
+      if (torsoShell) {
+        // Cloth bridges the chest and hangs to the belt instead of tracing the underside of the bust.
+        const pos = sh.geometry.attributes.position;
+        let front = 0;
+        for (let i = 0; i < pos.count; i++) {
+          if (pos.getY(i) > 1.26 && pos.getY(i) < 1.43) front = Math.max(front, pos.getZ(i));
+        }
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i) / sx, y = pos.getY(i), z = pos.getZ(i);
+          if (y < 1.17 || y > 1.46 || z <= 0) continue;
+          const weight = T.MathUtils.smoothstep(y, 1.17, 1.31) * (1 - T.MathUtils.smoothstep(y, 1.36, 1.46))
+            * (1 - T.MathUtils.smoothstep(Math.abs(x), 0.09, 0.155)) * T.MathUtils.smoothstep(z, 0, 0.06);
+          const drape = front + 0.012 - 1.1 * x * x + 0.003 * Math.cos(95 * x + 5 * y);
+          pos.setZ(i, z + (drape - z) * weight);
+        }
+        sh.geometry.computeVertexNormals();
+      }
       if (key[0] === 'u' || key[0] === 'f') {
         const update = blendJoint(sh, key);
         if (update) {
@@ -419,6 +436,7 @@ function build(T, src, rig) {
       const b = rig.belt, hz = (zmax - zmin) / 2, mz = (zmax + zmin) / 2, r0 = b.waistR + 0.012;
       b.belt.scale.set((mx + 0.026) / r0, 1, (hz + 0.022) / r0);
       b.belt.position.z = mz;
+      rig.fitRobe?.(mx + 0.026, hz + 0.022, mz);
       b.buckle.position.z = mz + hz + 0.028;
       b.pouches.forEach((p) => { p.position.x = -(mx + 0.02); p.position.z = mz + 0.03; });
     }

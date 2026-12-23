@@ -1,5 +1,7 @@
 // Procedural surface textures (drawn on canvases, so no image files are needed). They are grey-scale detail
 // that is tinted by each material's colour, and the same canvas doubles as a bump map for relief.
+import { realPainters, REAL_SIZE } from './fabrics.js';
+
 const cache = new Map();
 
 function rng(seed) {
@@ -107,10 +109,11 @@ const painters = {
 export function texture(T, kind, repeat = 3, seed = 1) {
   const key = `${kind}|${repeat}|${seed}`;
   if (cache.has(key)) return cache.get(key);
-  const size = 256;
+  const real = realPainters[kind];
+  const size = real ? REAL_SIZE : 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  painters[kind](canvas.getContext('2d'), size, rng(seed * 977 + kind.length));
+  (real ?? painters[kind])(canvas.getContext('2d'), size, rng(seed * 977 + kind.length));
   const tex = new T.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.repeat.set(repeat, repeat);

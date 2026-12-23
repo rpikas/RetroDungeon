@@ -25,7 +25,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bounds = o => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o); };
 window.shoot = async name => {
-  const rand = Math.random; Math.random = () => 0.0001; // fixed pose and variation
+  const rand = Math.random; let seed = 7; Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; // repeatable variation (a constant would give every GLB material the same UUID)
   const m = createCreature(THREE, name);
   const dark = /wisp/i.test(name);
   renderer.setClearColor(dark ? 0x141a30 : 0x000000, dark ? 1 : 0);
@@ -38,9 +38,10 @@ window.shoot = async name => {
     const b = bounds(m); const key = [b.min.x, b.max.x, b.min.y, b.max.y, b.max.z].map(v => v.toFixed(2)).join();
     stable = key === last ? stable + 1 : 0; last = key;
   }
+  if (m.children[0]?.userData?.body) for (let i = 0; i < 40; i++) { await sleep(250); m.userData.tick?.(0.4); } // figures load GLB head/body/armor asynchronously
   m.userData.tick?.(0.4);
   const b = bounds(m), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
-  holder.rotation.y = 0.65;
+  holder.rotation.y = window.YAW ?? 0.65;
   const bb = bounds(holder), cc = bb.getCenter(new THREE.Vector3()), ss = bb.getSize(new THREE.Vector3());
   const r = Math.max(ss.length() * 0.5, 0.3);
   const dist = r / Math.sin(THREE.MathUtils.degToRad(15)) * 0.95;
@@ -60,6 +61,7 @@ window.shoot = async name => {
       renderer.render(scene, camera);
     }
   }
+  window.__last = holder; window.__r = { renderer, scene, camera };
   const url = renderer.domElement.toDataURL('image/png');
   Math.random = rand;
   scene.remove(holder);
@@ -90,14 +92,21 @@ def main():
         br = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         page = br.new_page(viewport={"width": 640, "height": 640})
         page.on("pageerror", lambda e: print("PAGE ERROR", e))
+        if os.environ.get("ELDORIA_LOG"): page.on("console", lambda m: print("LOG", m.text[:300]))
         page.route(base + "/__render.html", lambda r: r.fulfill(body=PAGE, content_type="text/html"))
         page.goto(base + "/__render.html")
         page.wait_for_function("window.ready === true", timeout=60000)
+        if os.environ.get("ELDORIA_YAW"):
+            page.evaluate("y => { window.YAW = y; }", float(os.environ["ELDORIA_YAW"]))
         for n in names:
             url = page.evaluate("n => window.shoot(n)", n)
             path = os.path.join(out, re.sub(r"\W", "", n) + ".png")
             open(path, "wb").write(base64.b64decode(url.split(",", 1)[1]))
             print("ok", n, flush=True)
+            if os.environ.get("ELDORIA_EVAL"):
+                r = page.evaluate(os.environ["ELDORIA_EVAL"])
+                if str(r).startswith("data:image"): open(os.path.join(out, "eval.png"), "wb").write(base64.b64decode(r.split(",", 1)[1]))
+                else: print(r)
         br.close()
 
 

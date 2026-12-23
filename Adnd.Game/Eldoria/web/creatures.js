@@ -1,7 +1,8 @@
-import { buildFigure } from './figure.js';
+﻿import { buildFigure } from './figure.js';
 import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp, buildStirge, buildWisp, buildManes, buildShadow, buildRustMonster, buildShrieker, buildMindFlayer, buildChimera, buildOoze, buildAviak, buildElephant } from './beasts.js';
 import { attachModel } from './animals.js';
 import { buildArtCreature } from './artsprite.js';
+import { buildDragon } from './dragons.js';
 
 // Procedural creatures for outdoor encounters. Every creature faces +z, stands on y = 0 and returns a Group
 // whose userData.tick(seconds) plays a small idle animation.
@@ -145,10 +146,10 @@ const has = (n, ...words) => words.some(w => n.includes(w));
 
 function classify(rawName) {
   const n = (rawName ?? '').toLowerCase();
-  const dragonColors = { red: 0xa82820, blue: 0x2a58b0, green: 0x2f8a3a, black: 0x23232b, white: 0xe6ecf0, gold: 0xc9a227, silver: 0xbfc6cc, brass: 0xb5883a, bronze: 0x8c6a30, copper: 0xa8603a };
+  const dragonColors = { red: 0xa82820, blue: 0x2a58b0, green: 0x2f8a3a, black: 0x23232b, white: 0xe6ecf0, gold: 0xc9a227, silver: 0xbfc6cc, platinum: 0xd0d6de, chromatic: 0x6a3a8a, brass: 0xb5883a, bronze: 0x8c6a30, copper: 0xa8603a };
   if (has(n, 'dragon', 'wyvern', 'wyrm', 'drake')) {
     const key = Object.keys(dragonColors).find(c => n.includes(c));
-    return { kind: 'dragon', color: dragonColors[key] ?? 0x4d7a3a, size: has(n, 'young', 'small', 'baby') ? 0.8 : has(n, 'ancient', 'old') ? 1.6 : 1.25, tex: 'scale' };
+    return { kind: 'dragon', dragon: key, color: dragonColors[key] ?? 0x4d7a3a, size: has(n, 'young', 'small', 'baby') ? 0.8 : has(n, 'ancient', 'old') ? 1.6 : 1.25, tex: 'scale' };
   }
   if (has(n, 'beholder', 'evil eye')) return { kind: 'beholder', color: 0x7a4a8a, size: has(n, 'evil eye') ? 0.9 : 1.2, tex: 'skin' };
   if (has(n, 'elephant')) return { kind: 'elephant', color: 0x7c7770, size: has(n, 'calf') ? 0.55 : has(n, 'bull') ? 1.25 : 1.1, tex: 'skin' };
@@ -631,82 +632,6 @@ function buildWings(ctx, y, z, span, color, feathered) {
   }
   return wings;
 
-}
-
-function buildDragon(ctx) {
-  const { THREE, spec, mat, flat, V, ellipsoid, limb, cone, eyes } = ctx;
-  const g = new THREE.Group();
-  const body = new THREE.Group();
-  g.add(body);
-  const m = mat(spec.color);
-  const belly = mat(new THREE.Color(spec.color).lerp(new THREE.Color(0xd8c890), 0.55).getHex());
-  const horn = flat(0xd8d0b8, { roughness: 0.4 });
-  const dark = flat(0x141010);
-  const cy = 1.5;
-
-  body.add(ellipsoid(0.85, 0.8, 1.6, m, V(0, cy, 0)));
-  body.add(ellipsoid(0.7, 0.5, 1.4, belly, V(0, cy - 0.4, 0)));
-  body.add(ellipsoid(0.8, 0.75, 0.7, m, V(0, cy + 0.05, 1.0)));
-
-  // Legs with claws.
-  for (const [zz, size] of [[0.95, 0.24], [-0.95, 0.3]]) {
-    for (const s of [-1, 1]) {
-      const hip = V(s * 0.75, cy - 0.2, zz);
-      const knee = V(s * 0.95, 0.75, zz - 0.25);
-      const foot = V(s * 0.95, 0.08, zz + 0.2);
-      g.add(limb(hip, knee, size, size * 0.7, m), limb(knee, foot, size * 0.7, size * 0.5, m));
-      g.add(ellipsoid(size * 0.75, 0.1, size * 1.4, m, V(s * 0.95, 0.1, zz + 0.35)));
-      for (let c = -1; c <= 1; c++) g.add(cone(0.035, 0.18, horn, V(s * 0.95 + c * 0.1, 0.1, zz + 0.62), { x: Math.PI / 2, y: 0, z: 0 }));
-    }
-  }
-
-  // Neck rising to the head.
-  const neck = [V(0, cy + 0.3, 1.4), V(0, cy + 0.75, 1.85), V(0, cy + 1.25, 2.1), V(0, cy + 1.65, 2.3)];
-  let prev = neck[0], r = 0.5;
-  for (let i = 1; i < neck.length; i++) {
-    body.add(ellipsoid(r, r, r, m, prev));
-    body.add(limb(prev, neck[i], r, r * 0.78, m));
-    prev = neck[i]; r *= 0.78;
-  }
-  const head = new THREE.Group();
-  head.position.copy(prev).add(V(0, 0.1, 0.1));
-  head.add(ellipsoid(0.3, 0.27, 0.42, m));
-  head.add(limb(V(0, -0.02, 0.2), V(0, -0.1, 0.85), 0.24, 0.15, m));
-  head.add(limb(V(0, -0.2, 0.1), V(0, -0.22, 0.8), 0.14, 0.1, belly));
-  head.add(ellipsoid(0.1, 0.07, 0.07, dark, V(0.07, -0.05, 0.88)));
-  head.add(ellipsoid(0.1, 0.07, 0.07, dark, V(-0.07, -0.05, 0.88)));
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) head.add(cone(0.018, 0.1, flat(0xf4eedc), V(s * 0.1, -0.15, 0.3 + i * 0.13), { x: Math.PI, y: 0, z: 0 }));
-    head.add(cone(0.06, 0.55, horn, V(s * 0.17, 0.3, -0.25), { x: -1.1, y: 0, z: -s * 0.25 }));
-    head.add(cone(0.035, 0.25, horn, V(s * 0.32, 0.05, -0.1), { x: 0, y: 0, z: -s * 1.2 }));
-  }
-  eyes(head, 0.2, 0.15, 0.25, 0.055, 0xffb020);
-  body.add(head);
-
-  // Back spines and tail.
-  for (let i = 0; i < 9; i++) {
-    const z = 1.5 - i * 0.35;
-    body.add(cone(0.07, 0.25 + (i < 4 ? 0.1 : 0), horn, V(0, cy + 0.85 - (i > 5 ? (i - 5) * 0.12 : 0), z), { x: -0.2, y: 0, z: 0 }));
-  }
-  let tp = V(0, cy, -1.4), tr = 0.55;
-  for (let i = 1; i <= 8; i++) {
-    const next = V(Math.sin(i * 0.6) * 0.35, cy - 0.15 * i + (i > 5 ? 0.1 * (i - 5) : 0), -1.4 - i * 0.55);
-    body.add(ellipsoid(tr, tr, tr, m, tp));
-    body.add(limb(tp, next, tr, tr * 0.8, m));
-    if (i % 2 === 0) body.add(cone(tr * 0.35, tr * 1.2, horn, tp.clone().add(V(0, tr * 0.9, 0))));
-    tp = next; tr *= 0.8;
-  }
-
-  const wings = buildWings(ctx, cy + 0.6, 0.6, 3.6, new THREE.Color(spec.color).multiplyScalar(0.9).getHex(), false);
-  wings.forEach(w => body.add(w));
-
-  g.userData.tick = t => {
-    body.position.y = Math.sin(t * 1.6) * 0.03;
-    head.rotation.y = Math.sin(t * 0.7) * 0.3;
-    head.rotation.x = Math.sin(t * 1.3) * 0.07;
-    wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.25 + Math.sin(t * 1.8) * 0.25); });
-  };
-  return g;
 }
 
 function buildHumanoid(ctx) {

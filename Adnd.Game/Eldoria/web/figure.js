@@ -67,21 +67,29 @@ export function weaponKind(name) {
 
 const hash = s => [...(s ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-// Gives a face-covering hood or mask two smooth eye holes by discarding the fragments over the eyes.
-function withEyeHoles(material) {
-  const m = material.clone();
-  m.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vEyeP;\nvoid main() {\n vEyeP = position;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'varying vec3 vEyeP;\nvoid main() {')
-      .replace('#include <alphatest_fragment>', `
-        if (vEyeP.z > 0.0) {
-          vec2 e = vec2(abs(vEyeP.x) - 0.04, vEyeP.y - 0.0065);
-          if ((e.x * e.x) / (0.025 * 0.025) + (e.y * e.y) / (0.017 * 0.017) < 1.0) discard;
-        }
-        #include <alphatest_fragment>`);
-  };
-  return m;
+function hoodGeometry(T) {
+  // Horizontal sections: height, half-width, depth, face opening angle, rearward offset.
+  const profile = [
+    [0.164, 0, 0, 0, -0.045], [0.158, 0.051, 0.069, 0, -0.04],
+    [0.14, 0.087, 0.111, 0, -0.023], [0.113, 0.11, 0.14, 0, -0.014],
+    [0.09, 0.121, 0.148, 0.36, -0.012], [0.05, 0.125, 0.149, 0.63, -0.011],
+    [0, 0.127, 0.147, 0.75, -0.014], [-0.061, 0.12, 0.144, 0.72, -0.014],
+    [-0.108, 0.111, 0.13, 0.56, -0.008], [-0.14, 0.122, 0.128, 0.26, -0.006],
+    [-0.157, 0.14, 0.132, 0, -0.005], [-0.17, 0.153, 0.126, 0, -0.004],
+    [-0.185, 0.167, 0.143, 0, -0.003], [-0.202, 0.185, 0.146, 0, 0]
+  ];
+  const segments = 48;
+  const geo = new T.CylinderGeometry(1, 1, 1, segments, profile.length - 1, true);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [y, x, z, gap, offset] = profile[Math.floor(i / (segments + 1))];
+    const a = gap + (Math.PI * 2 - 2 * gap) * (i % (segments + 1)) / segments;
+    const fold = 1 + (0.018 + 0.045 * Math.max(0, -5 * y)) * Math.cos(8 * a + 9 * y);
+    const drop = Math.max(0, -y - 0.11) * 0.65 * Math.pow(Math.cos(a), 4);
+    p.setXYZ(i, x * Math.sin(a) * fold, y - drop, offset + z * Math.cos(a) * fold);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 // A close-up iris: dark limbal ring, fibrous colour, lighter collarette and a soft-edged pupil.
@@ -212,18 +220,30 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     knee.add(boot);
     add(knee, new T.CylinderGeometry(0.052 * w, 0.06 * w, 0.24, 20), bootMat, 0, -0.31);
     add(knee, new T.TorusGeometry(0.056 * w, 0.01, 8, 20), leather(0x4a3220), 0, -0.19).rotation.x = Math.PI / 2;
-    add(boot, new T.BoxGeometry(0.095 * w, 0.075, 0.2), bootMat, 0, -0.03, 0.045);
-    add(boot, new T.SphereGeometry(0.047 * w, 14, 10), bootMat, 0, -0.03, 0.135).scale.set(1, 0.8, 1);
-    add(boot, new T.BoxGeometry(0.1 * w, 0.018, 0.22), leather(0x1f140c), 0, -0.07, 0.05);
+    const last = [[0, -0.065], [0.044, -0.058], [0.051, -0.025], [0.048, 0.035],
+      [0.055, 0.105], [0.054, 0.143], [0.04, 0.17], [0, 0.182]];
+    for (const sole of [false, true]) {
+      const shape = new T.LatheGeometry(last.map(([r, z]) => new T.Vector2(r, z)), 24);
+      shape.rotateX(Math.PI / 2);
+      const pos = shape.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i), h = 1 + pos.getY(i) / 0.055;
+        const rise = 0.032 + 0.04 * Math.exp(-180 * z * z);
+        pos.setXYZ(i, pos.getX(i) * w * (sole ? 1.09 : 1), sole ? -0.089 + h * 0.014 : -0.074 + h * rise, z);
+      }
+      shape.computeVertexNormals();
+      add(boot, shape, sole ? leather(0x1f140c) : bootMat);
+    }
 
     // muscle masses, seam, and boot detail
     P(add(hip, new T.SphereGeometry(0.075 * w, 16, 12), pants, 0, -0.15)).scale.set(1, 1.7, 1.05);        // quadriceps
     P(add(knee, new T.SphereGeometry(0.052 * w, 14, 10), pants, 0, -0.1, -0.025)).scale.set(1, 1.9, 1);   // calf
     P(add(knee, new T.BoxGeometry(0.006, 0.4, 0.006), leather(0x24170d), side * 0.052 * w, -0.215, 0));     // outer seam
-    add(knee, new T.TorusGeometry(0.058 * w, 0.012, 8, 20), leather(0x2a1a0e), 0, -0.43).rotation.x = Math.PI / 2; // boot cuff
     add(boot, new T.BoxGeometry(0.03 * w, 0.06, 0.012), leather(0x4a3220), 0, 0.12, 0.052 * w);       // tongue
-    for (let i = 0; i < 4; i++) add(knee, new T.BoxGeometry(0.036 * w, 0.006, 0.006), kit.mat(null, 0xd8cdb0), 0, -0.2 - i * 0.04, 0.056 * w); // laces
-    add(boot, new T.BoxGeometry(0.1 * w, 0.03, 0.05), leather(0x1f140c), 0, -0.045, -0.06);            // heel
+    for (let i = 0; i < 5; i++) {
+      const lace = add(knee, new T.CylinderGeometry(0.003, 0.003, 0.046 * w, 6), leather(0xa77b51), 0, -0.21 - i * 0.026, (0.053 + i * 0.001) * w);
+      lace.rotation.z = Math.PI / 2 + (i % 2 ? 0.48 : -0.48);
+    }
     if (armor === 'plate') {
       add(boot, new T.SphereGeometry(0.05 * w, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), steel(), 0, -0.02, 0.15).scale.set(1, 0.7, 1.3); // sabaton
       for (let i = 0; i < 3; i++) add(boot, new T.BoxGeometry(0.1 * w, 0.012, 0.03), steel(0x9aa2ad), 0, -0.01, 0.08 + i * 0.035);
@@ -261,19 +281,13 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     add(body, new T.TorusGeometry(0.19 * w, 0.01, 8, 32), gold(), 0, 1.5).rotation.x = Math.PI / 2;
   }
   if (armor === 'chain') {
-    const mail = mat('mail', 0x8a9098, { metalness: 0.8, roughness: 0.5 });
-    const tunic = add(body, lathe(prof.slice(1), 1.05), mail, 0, 0.93);                             // mail shirt over the whole torso
+    const tunic = P(add(body, lathe(prof.slice(1), 1.05), torsoMat, 0, 0.93));
     tunic.scale.z = 0.76;
-    for (let i = 0; i < 2; i++) {                                                                   // ring bands
-      const band = add(body, new T.TorusGeometry((0.2 + i * 0.01) * w, 0.008, 6, 32), mail, 0, 1.06 + i * 0.22);
-      band.rotation.x = Math.PI / 2; band.scale.y = 0.76;
-    }
   }
-  if (armor === 'none' || armor === 'cloth') {
-    if (longRobe) {
+  let fitRobe;
+  if (longRobe) {
       const robeMat = clothDouble.clone();
-      // The skirt starts inside the torso (hidden under the belt) and its depth narrows toward the waist, so it joins the body without a visible rim or gap.
-      const skirtTop = 1.1, skirtBottom = 0.07, skirtH = skirtTop - skirtBottom;
+      const skirtTop = 1.15, skirtBottom = 0.07, skirtH = skirtTop - skirtBottom;
       const bend = sh => {
         sh.uniforms.robeMotion = motion;
         sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float robeMotion;\nvoid main() {')
@@ -281,25 +295,53 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
       };
       robeMat.onBeforeCompile = bend;
       robeMat.customProgramCacheKey = () => 'movingRobe2';
-      const skirtGeo = new T.CylinderGeometry(0.19 * w, 0.38 * w, skirtH, 36, 6, true);
+      const segments = 96, rows = 32;
+      const hemRows = [0.968, 0.974, 0.991, 0.996, 1];
+      const skirtGeo = new T.CylinderGeometry(1, 1, skirtH, segments, rows, true);
       const sp = skirtGeo.attributes.position;
-      for (let i = 0; i < sp.count; i++) {
-        const s = (skirtH / 2 - sp.getY(i)) / skirtH;                                               // 0 at the waist, 1 at the hem
-        sp.setZ(i, sp.getZ(i) * (1.0 - 0.05 * s));
-      }
-      sp.needsUpdate = true;
-      skirtGeo.computeVertexNormals();
+      const colors = new T.BufferAttribute(new Float32Array(sp.count * 3), 3);
+      skirtGeo.setAttribute('color', colors);
+      robeMat.vertexColors = true;
+      robeMat.color.set(0xffffff);
+      robeMat.bumpScale = 0.04;
+      // Start inside the solid belt, then ease out over the hips. Refit when the body mesh arrives.
+      fitRobe = (rx, rz, center) => {
+        for (let i = 0; i < sp.count; i++) {
+          const a = (i % (segments + 1)) * Math.PI * 2 / segments;
+          const row = Math.floor(i / (segments + 1));
+          const t = row < rows - 4 ? row / (rows - 3) : hemRows[row - rows + 4];
+          skirtGeo.attributes.uv.setY(i, 1 - t);
+          const hip = 1 - Math.exp(-12 * t);
+          const x = rx * (0.94 + 0.28 * hip) + (0.37 * w - 1.22 * rx) * t;
+          const z = rz * (0.94 + 0.32 * hip) + (0.32 - 1.26 * rz) * t;
+          const phase = 13 * a + 1.2 * Math.sin(3 * a + t) + 0.55 * Math.cos(5 * a - 2 * t);
+          const fold = Math.sin(phase) + 0.28 * Math.sin(phase * 2) + 0.45 * Math.sin(7 * a + t);
+          const ripple = fold * (0.007 * hip + 0.016 * t);
+          const y = skirtH * (0.5 - t) + t * t * (0.008 * fold + 0.012 * Math.cos(a));
+          sp.setXYZ(i, (x + ripple) * Math.sin(a), y, (z + ripple) * Math.cos(a) + center * (1 - t));
+          const dye = row === rows - 3 || row === rows - 2 ? trimMat.color : clothMat.color;
+          const shade = (0.84 + 0.11 * fold) * (0.65 + 0.35 * hip);
+          colors.setXYZ(i, dye.r * shade, dye.g * shade, dye.b * shade);
+        }
+        sp.needsUpdate = true;
+        colors.needsUpdate = true;
+        skirtGeo.computeVertexNormals();
+        const normal = skirtGeo.attributes.normal;
+        const seam = new T.Vector3(), end = new T.Vector3();
+        for (let i = 0; i < sp.count; i += segments + 1) {
+          seam.fromBufferAttribute(normal, i).add(end.fromBufferAttribute(normal, i + segments)).normalize();
+          normal.setXYZ(i, seam.x, seam.y, seam.z);
+          normal.setXYZ(i + segments, seam.x, seam.y, seam.z);
+        }
+        skirtGeo.computeBoundingSphere();
+      };
+      fitRobe(waistR + 0.012, (waistR + 0.012) * 0.76, 0);
       const robe = add(body, skirtGeo, robeMat, 0, skirtBottom + skirtH / 2);
       robe.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide });
       robe.customDistanceMaterial = new T.MeshDistanceMaterial({ side: T.DoubleSide });
       robe.customDepthMaterial.onBeforeCompile = bend;
       robe.customDistanceMaterial.onBeforeCompile = bend;
       robe.customDepthMaterial.customProgramCacheKey = robe.customDistanceMaterial.customProgramCacheKey = () => 'movingRobe2';
-      const hem = add(body, new T.TorusGeometry(0.378 * w, 0.014, 8, 36), trimMat, 0, 0.075);
-      hem.rotation.x = Math.PI / 2;
-      hem.scale.y = 0.95;
-      secondary.push(sway => { hem.position.x = 0.03 * sway; });
-    }
   }
 
   // belt with buckle, pouch
@@ -385,10 +427,10 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     P(add(elbow, new T.SphereGeometry(0.034 * w, 14, 10), sleeveMat));
     if (longRobe) {
       // Open sleeve over a bare forearm that reaches from the elbow into the hand, so the sleeve never floats free of the arm.
-      add(elbow, new T.CylinderGeometry(0.034 * w, 0.028 * w, 0.28, 14), skin, 0, -0.14);
-      const sleeve = add(elbow, new T.CylinderGeometry(0.046 * w, 0.085 * w, 0.28, 20, 1, true), clothDouble, 0, -0.12);
-      void sleeve;
-      add(elbow, new T.TorusGeometry(0.085 * w, 0.01, 8, 20), trimMat, 0, -0.26).rotation.x = Math.PI / 2;
+      P(add(elbow, new T.CylinderGeometry(0.034 * w, 0.028 * w, 0.28, 14), skin, 0, -0.14));
+      const bell = lathe([[0.07, -0.26], [0.068, -0.24], [0.052, -0.14], [0.05, -0.09], [0.042, -0.06], [0.014, -0.04], [0, -0.04]]);
+      add(elbow, bell, clothDouble);
+      add(elbow, new T.TorusGeometry(0.07 * w, 0.005, 8, 28), trimMat, 0, -0.26).rotation.x = Math.PI / 2;
     } else {
       P(add(elbow, new T.CylinderGeometry(0.04 * w, 0.032 * w, 0.27, 18), sleeveMat, 0, -0.135));
       P(add(elbow, new T.SphereGeometry(0.038 * w, 12, 10), sleeveMat, 0, -0.06, 0.01)).scale.set(1, 1.7, 1);    // forearm muscle
@@ -566,22 +608,38 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     helm.userData.helm = true;
     head.add(helm);
   } else if (hatKind === 'Wizard') {
-    add(head, new T.CylinderGeometry(0.26, 0.27, 0.012, 32), hatMat, 0, 0.085).rotation.z = 0.05;
-    const cone = add(head, new T.ConeGeometry(0.135, 0.45, 28, 4), hatMat, 0.02, 0.31);
-    cone.rotation.z = -0.16;
-    add(head, new T.CylinderGeometry(0.137, 0.14, 0.035, 28), gold(), 0.0, 0.11);
+    const felt = new T.LatheGeometry([[0.099, 0.065], [0.243, 0.05], [0.25, 0.056],
+      [0.245, 0.062], [0.137, 0.081], [0.13, 0.125], [0.119, 0.147],
+      [0.12, 0.16], [0.103, 0.18], [0.09, 0.25], [0.072, 0.295], [0.071, 0.307],
+      [0.054, 0.335], [0.036, 0.39], [0.021, 0.423], [0, 0.456]].map(([r, y]) => new T.Vector2(r, y)), 48);
+    const p = felt.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), x = p.getX(i), z = p.getZ(i);
+      const bend = Math.max(0, (y - 0.15) / 0.306);
+      const wave = 0.018 * Math.sin(3 * Math.atan2(x, z) + 0.4);
+      p.setXYZ(i, x + 0.135 * bend ** 3, y + (y < 0.07 ? wave : 0) - 0.065 * bend ** 5, z - 0.05 * bend);
+    }
+    felt.computeVertexNormals();
+    add(head, felt, hatDouble);
+    add(head, new T.CylinderGeometry(0.134, 0.14, 0.036, 36, 1, true), leather(0x432917), 0, 0.105);
+    add(head, new T.TorusGeometry(0.019, 0.004, 8, 20), gold(), 0, 0.105, 0.138);
   } else if (hatKind === 'Feather') {
     add(head, new T.CylinderGeometry(0.085, 0.115, 0.08, 24), hatMat, 0, 0.1);
     add(head, new T.TorusGeometry(0.13, 0.012, 8, 28), hatMat, 0, 0.065).rotation.x = Math.PI / 2;
     const feather = add(head, new T.ConeGeometry(0.014, 0.3, 8), mat(null, 0xb03a2e), 0.09, 0.2, -0.02);
     feather.rotation.z = -0.7;
   } else if (hatKind === 'Hood') {
-    const hood = add(head, new T.SphereGeometry(0.125, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.68), withEyeHoles(hatDouble), 0, 0.015);
-    hood.scale.set(1, 1.1, 1.12);
-    add(head, new T.CylinderGeometry(0.13, 0.15, 0.1, 24, 1, true), hatDouble, 0, -0.1, -0.02);
+    add(head, hoodGeometry(T), hatDouble);
     if (look.mask) {
-      const mask = add(head, new T.CylinderGeometry(0.1, 0.095, 0.075, 20, 1, true, -1.15, 2.3), cloth(0x101012, true), 0, -0.06, 0);
-      mask.scale.set(1, 1, 1.02);
+      const mask = new T.CylinderGeometry(0.109, 0.101, 0.135, 28, 10, true, -1.32, 2.64);
+      const p = mask.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i), x = p.getX(i);
+        p.setZ(i, p.getZ(i) + 0.017 + 0.004 * Math.cos(136 * y + 25 * Math.abs(x)));
+        p.setY(i, y + 0.018 * Math.exp(-480 * x * x));
+      }
+      mask.computeVertexNormals();
+      add(head, mask, cloth(0x19181a, true), 0, -0.105);
     }
   } else if (hatKind === 'Cap') {
     const crown = add(head, new T.SphereGeometry(0.118, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), hatMat, 0, 0.03);
@@ -840,11 +898,18 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     add(body, new T.CylinderGeometry(0.05, 0.05, 0.3 * w, 16), cloth(0x6a5a3a), 0, 1.45, z - 0.01).rotation.z = Math.PI / 2;
     for (const side of [-1, 1]) add(body, new T.BoxGeometry(0.035, 0.4, 0.012), leather(0x2a1a0e), side * 0.1 * w, 1.3, z + 0.07);
   }
-  if (look.quiver || wKind === 'bow') {
+  const rangeKind = eq.range ? weaponKind(eq.range) : 'none';
+  const gearZ = hasPack ? backZ - 0.09 : eq.back ? -0.28 : -0.16;
+  if (look.quiver || wKind === 'bow' || rangeKind === 'bow') {
     const q = new T.Group();
-    q.position.set(0.1, 1.38, backZ - 0.09);
+    q.position.set(0.1 * w, 1.38, gearZ);
     q.rotation.z = -0.3;
     add(q, new T.CylinderGeometry(0.045, 0.04, 0.46, 16), leather(0x4a3220), 0, 0);
+    for (const y of [-0.18, 0.13]) {
+      add(q, new T.CylinderGeometry(0.047, 0.047, 0.027, 20), leather(0x29190f), 0, y);
+      add(q, new T.BoxGeometry(0.031, 0.026, 0.115), leather(0x392317), 0, y, 0.065);
+      add(q, new T.SphereGeometry(0.006, 8, 6), gold(), 0, y, -0.047);
+    }
     add(q, new T.TorusGeometry(0.045, 0.008, 8, 16), gold(), 0, 0.22).rotation.x = Math.PI / 2;
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
@@ -889,28 +954,15 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
   }
 
   // The ranged weapon (bow, spear, javelin...) is slung across the back, with a quiver when it is a bow.
-  const rangeKind = eq.range ? weaponKind(eq.range) : 'none';
   if (rangeKind !== 'none' && rangeKind !== 'sword' && rangeKind !== 'scimitar') {
     const slung = buildWeapon(T, kit, rangeKind);
     const long = rangeKind === 'spear' || rangeKind === 'staff';
-    slung.position.set(long ? -0.02 : 0, long ? 1.0 : 1.3, backZ - (hasPack ? 0.16 : 0.07));
+    slung.position.set(long ? -0.02 : 0, long ? 1.0 : 1.3, gearZ - (hasPack ? 0.07 : 0.01));
     slung.rotation.z = long ? 0.28 : 0.15;
     if (rangeKind === 'bow') slung.rotation.y = Math.PI;            // the grip bulges away from the back
     body.add(slung);
     const angle = slung.rotation.z;
     secondary.push(sway => { slung.rotation.z = angle + sway * 0.02; });
-    if (rangeKind === 'bow' && !look.quiver && wKind !== 'bow') {
-      const q = new T.Group();
-      q.position.set(0.1, 1.38, backZ - 0.09);
-      q.rotation.z = -0.3;
-      add(q, new T.CylinderGeometry(0.045, 0.04, 0.46, 16), leather(0x4a3220), 0, 0);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        add(q, new T.CylinderGeometry(0.004, 0.004, 0.3, 5), wood(0xc9a56a), Math.cos(a) * 0.02, 0.32, Math.sin(a) * 0.02);
-      }
-      body.add(q);
-      secondary.push(sway => { q.rotation.z = -0.3 + sway * 0.025; });
-    }
   }
 
   // ---- held items --------------------------------------------------------------------------------------
@@ -937,9 +989,13 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     }
     add(weapon, new T.CylinderGeometry(0.0115, 0.0105, 0.07, 8), fistMat, 0, gripY + 0.04, gripZ);
     const toGrip = new T.Vector3(0, -0.095, -0.03);
-    const block = add(grip, new T.CylinderGeometry(0.036, 0.034, toGrip.length() + 0.02, 12), fistMat);
+    const block = add(grip, new T.SphereGeometry(1, 18, 12), fistMat);
+    block.scale.set(0.035, toGrip.length() * 0.73, 0.027);
     block.position.copy(toGrip).multiplyScalar(0.5);
     block.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), toGrip.clone().normalize());
+    const thumb = add(grip, new T.SphereGeometry(0.014, 12, 8), fistMat, -0.021, -0.074, -0.049);
+    thumb.scale.y = 2;
+    thumb.rotation.z = -0.68;
     if (useRealArmor) add(rightArm.hand, new T.CylinderGeometry(0.042, 0.035, 0.06, 20), fistMat, 0, 0.015);
     grip.add(weapon);
   }
@@ -1014,7 +1070,7 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
     attachRealArmor(T, armorAsset, { body, legs, arms, proc, structural, skinColor, motion, widthScale: info.widthScale ?? 1, debug: !!globalThis.__bodyDebug });
   } else attachRealBody(T, {
     female, raceName: info.race, raceWidth: race.width, widthScale: info.widthScale ?? 1, skinColor,
-    unarmored: armor === 'none' || armor === 'cloth', longRobe,
+    unarmored: armor === 'none' || armor === 'cloth', longRobe, fitRobe,
     body, legs, arms, proc, mats: { torso: torsoMat, sleeve: sleeveMat, pants }, belt: { belt, buckle, pouches, waistR },
     debug: !!globalThis.__bodyDebug
   });

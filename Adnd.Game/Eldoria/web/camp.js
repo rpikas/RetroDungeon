@@ -42,7 +42,7 @@ export function createCampUi({ post, hour, onLeave }) {
 
   function actionsHtml() {
     const b = (k, key, label, cls = '') => `<button class="${cls}" data-act="${k}"><kbd>${key}</kbd>${label}</button>`;
-    return `<div class="actions">${b('inspect', 'I', 'Inspect')}${b('equip', 'E', 'Equip')}${b('equipAll', 'A', 'Equip all')}${b('reorder', 'O', 'Reorder')}${b('rest', 'R', 'Rest', 'primary')}${b('leave', 'Esc', 'Break camp', 'ghost')}</div>`;
+    return `<div class="actions">${b('equipAll', 'A', 'Equip all')}${b('reorder', 'O', 'Reorder')}${b('rest', 'R', 'Rest', 'primary')}${b('leave', 'Esc', 'Break camp', 'ghost')}</div>`;
   }
 
   function restInfo() {
@@ -100,15 +100,19 @@ export function createCampUi({ post, hour, onLeave }) {
     else if (a === 'leave') { open = false; render(); onLeave(); act('leave'); }
   }
 
+  function pickMember(i) {
+    if (mode === 'reorder') {
+      if (!order.includes(i)) order.push(i);
+    } else {
+      selected = i;
+      if (mode === 'menu') doAction('inspect');
+    }
+    render();
+  }
+
   root.addEventListener('click', e => {
     const card = e.target.closest('.mcard');
-    if (card) {
-      const i = +card.dataset.i;
-      if (mode === 'reorder') { if (!order.includes(i)) order.push(i); }
-      else selected = i;
-      render();
-      return;
-    }
+    if (card) return pickMember(+card.dataset.i);
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
     if (btn.dataset.act) doAction(btn.dataset.act);
@@ -133,14 +137,14 @@ export function createCampUi({ post, hour, onLeave }) {
       else if (e.key === 'Enter') doAction('doRest');
       else if (e.key === 'ArrowUp' || e.key === 'ArrowRight' || k === '+') { hours = Math.min(72, hours + 1); render(); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft' || k === '-') { hours = Math.max(1, hours - 1); render(); }
+    } else if (/^[1-9]$/.test(k) && +k <= rows.length) {
+      if (!e.repeat) pickMember(+k - 1);
     } else if (mode === 'reorder') {
       if (e.key === 'Escape') doAction('back');
       else if (e.key === 'Enter') doAction('doOrder');
       else if (e.key === 'Backspace') { order.pop(); render(); }
-      else if (/^[1-9]$/.test(k) && +k <= rows.length && !order.includes(+k - 1)) { order.push(+k - 1); render(); }
     } else {
-      if (/^[1-9]$/.test(k) && +k <= rows.length) { selected = +k - 1; render(); }
-      else if (k === 'i') doAction('inspect');
+      if (k === 'i') doAction('inspect');
       else if (k === 'e') doAction('equip');
       else if (k === 'a') doAction('equipAll');
       else if (k === 'o') doAction('reorder');
