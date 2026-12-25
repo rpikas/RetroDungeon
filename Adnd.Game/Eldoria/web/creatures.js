@@ -1,8 +1,9 @@
-﻿import { buildFigure } from './figure.js';
-import { buildCat, buildBeetle, buildScorpion, buildCentipede, buildWasp, buildStirge, buildWisp, buildManes, buildShadow, buildRustMonster, buildShrieker, buildMindFlayer, buildChimera, buildOoze, buildAviak, buildElephant } from './beasts.js';
+import { buildFigure } from './figure.js';
+import { buildHelm, makeKit } from './gear.js';
+import { buildBerserker, buildOgreMage, buildSuMonster, buildToad, buildWereboar, buildCockatrice, buildMinotaur, buildDoppleganger, buildCat, buildGiantWeasel, buildTick, buildBeetle, buildScorpion, buildCentipede, buildWasp, buildStirge, buildWisp, buildManes, buildLemure, buildGoblin, buildBugbear, buildKobold, buildGiantBat, buildShadow, buildRustMonster, buildShrieker, buildVioletFungus, buildMindFlayer, buildChimera, buildOoze, buildAviak, buildHarpy, buildElephant } from './beasts.js';
 import { attachModel } from './animals.js';
 import { buildArtCreature } from './artsprite.js';
-import { buildDragon } from './dragons.js';
+import { buildDragon, buildHydra } from './dragons.js';
 
 // Procedural creatures for outdoor encounters. Every creature faces +z, stands on y = 0 and returns a Group
 // whose userData.tick(seconds) plays a small idle animation.
@@ -10,14 +11,28 @@ import { buildDragon } from './dragons.js';
 const ARMOR_NAME = { plate: 'Plate Mail', chain: 'Chain Mail', studded: 'Studded Leather', leather: 'Leather Armor', fur: 'Hide Armor' };
 const WEAPON_NAME = { sword: 'Sword', scimitar: 'Scimitar', axe: 'Axe', spear: 'Spear', club: 'Club', bigclub: 'Club', stone: 'Club', bone: 'Club', mace: 'Mace', flail: 'Flail', dagger: 'Dagger', halberd: 'Halberd' };
 
+export function encounterClass(name) {
+  const lvl = /^\s*lvl\s*\d+\s+(.+)$/i.exec(name);
+  if (!lvl) return null;
+  const cls = lvl[1].trim();
+  return ({ 'magic-user': 'MagicUser', 'magic user': 'MagicUser', mage: 'MagicUser', priest: 'Cleric' }[cls.toLowerCase()]
+    ?? cls.replace(/^./, c => c.toUpperCase()));
+}
+
 function figureInfo(name, spec) {
   const n = name.toLowerCase();
+  if (spec.kind === 'undead' && has(n, 'vampire')) {
+    return {
+      name, vampire: true, race: 'Human', gender: 'Male', class: 'MagicUser',
+      equipment: { body: '', mainHand: '', head: '', shield: false, back: 'Cloak' },
+      appearance: { skin: 'Pale', hairColor: 'Black', hairStyle: 'Short', beard: 'None',
+        face: 'Angular', demeanor: 'Evil', eyes: 'Amber', clothColor: 'Black' }
+    };
+  }
   if (spec.kind !== 'humanoid' || spec.noFigure || spec.snout || spec.horns || spec.canineEars || has(n, 'ogre', 'troll', 'giant', 'cyclops', 'ettin', 'minotaur', 'kobold', 'gnoll', 'lizard', 'hobgoblin')) return null;
-  const race = has(n, 'hobgoblin') ? 'Hobgoblin' : has(n, 'goblin') ? 'Goblin' : has(n, 'bugbear') ? 'Bugbear'
+  const race = has(n, 'hobgoblin') ? 'Hobgoblin' : has(n, 'goblin') ? 'Goblin'
     : /\borcs?\b/.test(n) || has(n, 'orcish') ? 'Orc' : has(n, 'dwarf') ? 'Dwarf' : has(n, 'gnome') ? 'Gnome' : has(n, 'halfling') ? 'Halfling' : has(n, 'elf') ? 'Elf' : has(n, 'ghast', 'humanoid') ? 'HalfOrc' : 'Human';
-  const lvl = /^\s*lvl\s*\d+\s+(.+)$/i.exec(name);
-  const lvlClass = lvl ? ({ 'magic-user': 'MagicUser', 'magic user': 'MagicUser', mage: 'MagicUser', priest: 'Cleric' }[lvl[1].trim().toLowerCase()]
-    ?? lvl[1].trim().replace(/^./, c => c.toUpperCase())) : null;
+  const lvlClass = encounterClass(name);
   const cls = lvlClass ?? (has(n, 'mage', 'wizard') ? 'MagicUser' : has(n, 'cleric', 'priest', 'pilgrim') ? 'Cleric' : has(n, 'thief', 'bandit', 'brigand') ? 'Thief' : 'Fighter');
   const monster = !['Human', 'Dwarf', 'Elf', 'Gnome', 'Halfling'].includes(race);
   const eq = { body: ARMOR_NAME[spec.armor] ?? '', mainHand: WEAPON_NAME[spec.weapon] ?? '', head: spec.helm ? 'Helm' : '', shield: !!spec.shield };
@@ -55,7 +70,7 @@ function figureInfo(name, spec) {
   }
   return {
     name: name + Math.floor(Math.random() * 1000), class: cls, race, gender: Math.random() < 0.15 && race === 'Human' ? 'Female' : 'Male',
-    equipment: eq, heightScale: 0.97 + Math.random() * 0.08, widthScale: 0.95 + Math.random() * 0.1,
+    equipment: eq, helmStyle: spec.helm, heightScale: 0.97 + Math.random() * 0.08, widthScale: 0.95 + Math.random() * 0.1,
     appearance: {
       skin: hob ? pick(['Natural', 'Tanned', 'Light', 'Dark']) : 'Natural', hairColor: hob ? pick(['Black', 'Black', 'Dark brown', 'Red']) : dwarf ? pick(['Red', 'Auburn', 'Black', 'Dark brown', 'Grey', 'Blond']) : pick(['Black', 'Dark brown', 'Brown', 'Auburn', 'Grey', 'Blond']), hairStyle: race === 'Goblin' ? 'Bald' : monster ? pick(['Bald', 'Mohawk', 'Wild', 'Short']) : pick(['Short', 'Ponytail', 'Long', 'Shaved']),
       armorColor: dwarf ? pick(['Grey', 'Grey', 'Brown', 'Navy', 'Forest']) : undefined,
@@ -82,12 +97,17 @@ function buildFigureCreature(THREE, info) {
     arms.forEach((arm, i) => {
       arm.shoulder.rotation.x = Math.sin(t * 1.3 + phase + i * 2) * 0.06;
       arm.elbow.rotation.x = -0.2 + s * 0.03;
+      if (info.vampire) {
+        arm.shoulder.rotation.x -= i ? 0.32 : 0.95;
+        arm.elbow.rotation.x -= i ? 0.45 : 0.68;
+      }
     });
     legs.forEach(leg => { leg.hip.rotation.x = 0; leg.knee.rotation.x = 0; });
   };
   group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return group;
 }
+import { EXTRA_BUILDERS, classifyExtra } from './monsters_extra.js';
 export function createCreature(THREE, name, art) {
   const spec = classify(name);
   if (spec.kind === 'blob' && art) {
@@ -100,12 +120,18 @@ export function createCreature(THREE, name, art) {
   if (info) return buildFigureCreature(THREE, info);
   const ctx = makeContext(THREE, spec);
   const group = ({
-    dragon: buildDragon, quad: buildQuadruped, horse: buildHorse, bird: buildQuadruped, humanoid: buildHumanoid, undead: buildHumanoid,
+    giantweasel: buildGiantWeasel,
+    violetfungus: buildVioletFungus,
+    harpy: buildHarpy,
+    sumonster: buildSuMonster, toad: buildToad, wereboar: buildWereboar,
+    cockatrice: buildCockatrice, displacer: buildCat, doppleganger: buildDoppleganger, minotaur: buildMinotaur, ogremage: buildOgreMage, berserker: buildBerserker,
+    hydra: buildHydra,
+    dragon: buildDragon, quad: buildQuadruped, horse: buildHorse, bird: buildQuadruped, bat: buildGiantBat, humanoid: buildHumanoid, undead: buildHumanoid, tick: buildTick, goblin: buildGoblin, bugbear: buildBugbear, kobold: buildKobold,
     insect: buildInsect, spider: buildInsect, serpent: buildSerpent, beholder: buildBeholder, blob: buildBlob, otyugh: buildBlob, pitfiend: buildBlob, gargoyle: buildBlob, piercer: buildBlob, modeled: buildBlob,
-    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp, stirge: buildStirge, wisp: buildWisp, manes: buildManes, shadow: buildShadow, rustmonster: buildRustMonster, shrieker: buildShrieker, mindflayer: buildMindFlayer, chimera: buildChimera, ooze: buildOoze, aviak: buildAviak, elephant: buildElephant,
+    cat: buildCat, beetle: buildBeetle, scorpion: buildScorpion, centipede: buildCentipede, wasp: buildWasp, stirge: buildStirge, wisp: buildWisp, manes: buildManes, lemure: buildLemure, shadow: buildShadow, rustmonster: buildRustMonster, shrieker: buildShrieker, mindflayer: buildMindFlayer, chimera: buildChimera, ooze: buildOoze, aviak: buildAviak, elephant: buildElephant, ...EXTRA_BUILDERS,
   }[spec.kind])(ctx);
   // Flyers hover well above the ground and bob gently; main.js lifts the whole creature by userData.flyHeight.
-  const hover = { dragon: 1.8, bird: 1.4, beholder: 1.1, wasp: 1.3, stirge: 1.2, wisp: 0.9 }[spec.kind];
+  const hover = spec.hover ?? { dragon: 1.8, bird: 1.4, harpy: 1.4, bat: 1.6, beholder: 1.1, wasp: 1.3, stirge: 1.2, wisp: 0.9 }[spec.kind];
   if (hover !== undefined) {
     const inner = new THREE.Group();
     while (group.children.length) inner.add(group.children[0]);
@@ -144,18 +170,32 @@ export function createCreature(THREE, name, art) {
 
 const has = (n, ...words) => words.some(w => n.includes(w));
 
-function classify(rawName) {
+export function classify(rawName) {
   const n = (rawName ?? '').toLowerCase();
   const dragonColors = { red: 0xa82820, blue: 0x2a58b0, green: 0x2f8a3a, black: 0x23232b, white: 0xe6ecf0, gold: 0xc9a227, silver: 0xbfc6cc, platinum: 0xd0d6de, chromatic: 0x6a3a8a, brass: 0xb5883a, bronze: 0x8c6a30, copper: 0xa8603a };
   if (has(n, 'dragon', 'wyvern', 'wyrm', 'drake')) {
-    const key = Object.keys(dragonColors).find(c => n.includes(c));
+    const key = has(n, 'wyvern') ? 'wyvern' : Object.keys(dragonColors).find(c => n.includes(c));
     return { kind: 'dragon', dragon: key, color: dragonColors[key] ?? 0x4d7a3a, size: has(n, 'young', 'small', 'baby') ? 0.8 : has(n, 'ancient', 'old') ? 1.6 : 1.25, tex: 'scale' };
   }
   if (has(n, 'beholder', 'evil eye')) return { kind: 'beholder', color: 0x7a4a8a, size: has(n, 'evil eye') ? 0.9 : 1.2, tex: 'skin' };
   if (has(n, 'elephant')) return { kind: 'elephant', color: 0x7c7770, size: has(n, 'calf') ? 0.55 : has(n, 'bull') ? 1.25 : 1.1, tex: 'skin' };
   if (has(n, 'aviak')) return { kind: 'aviak', color: has(n, 'rook') ? 0x3a3f58 : 0x6a5a40, size: 1.15, tex: 'skin' };
   if (has(n, 'griffon', 'gryphon', 'griffawn', 'griffenne', 'hippogriff', 'pegasus')) return { kind: 'bird', color: 0xb08a4a, size: 1.2, tex: 'fur', wings: true, beak: true, mane: false, tail: 'lion' };
-  if (has(n, 'eagle', 'hawk', 'harpy', 'vulture', 'bird') || /\b(owls?|rocs?)\b/.test(n)) return { kind: 'bird', color: 0x6a5238, size: 0.8, tex: 'fur', wings: true, beak: true, bipedBird: true };
+  if (has(n, 'harpy', 'harpies')) return { kind: 'harpy', color: 0x493933, size: 0.88, tex: 'fur' };
+  if (has(n, 'cockatrice')) return { kind: 'cockatrice', color: 0xb46a26, size: 0.66, tex: 'fur' };
+  if (has(n, 'displacer beast')) return { kind: 'displacer', cat: 'panther', color: 0x212038, size: 1.24, tex: 'fur' };
+  if (has(n, 'doppleganger', 'doppelganger')) return { kind: 'doppleganger', color: 0xb2b5aa, size: 1, tex: 'skin' };
+  if (has(n, 'berserker')) return { kind: 'berserker', color: 0xc8946c, size: 0.98, tex: 'skin' };
+  if (has(n, 'ogre mag')) return { kind: 'ogremage', color: 0x93b6d2, size: 1.5, tex: 'skin' };
+  if (has(n, 'minotaur')) return { kind: 'minotaur', color: 0x734329, size: 1.35, tex: 'fur' };
+  if (has(n, 'su-monster', 'su monster')) return { kind: 'sumonster', color: 0x978b78, size: 0.95, tex: 'fur' };
+  if (has(n, 'wereboar')) return { kind: 'wereboar', color: 0x49342a, size: 1.13, tex: 'fur' };
+  if (has(n, 'toad') && has(n, 'giant', 'poisonous') && !has(n, 'ice')) {
+    const poison = has(n, 'poisonous');
+    return { kind: 'toad', poison, color: poison ? 0x51425e : 0x79833b, size: poison ? 0.84 : 1.14, tex: 'skin' };
+  }
+  if (has(n, 'eagle', 'hawk', 'vulture', 'bird') || /\b(owls?|rocs?)\b/.test(n)) return { kind: 'bird', color: 0x6a5238, size: 0.8, tex: 'fur', wings: true, beak: true, bipedBird: true };
+  if (/\bticks?\b/.test(n)) return { kind: 'tick', color: 0x673123, size: 1, tex: 'skin' };
   if (has(n, 'spider', 'tarantula')) return { kind: 'spider', color: 0x2a2224, size: 0.9, tex: 'skin', legs: 8 };
   if (has(n, 'beetle')) {
     const v = has(n, 'stag') ? 'stag' : has(n, 'rhino', 'horn') ? 'rhino' : has(n, 'fire') ? 'fire' : 'giant';
@@ -168,7 +208,9 @@ function classify(rawName) {
   if (has(n, 'pit fiend')) return { kind: 'pitfiend', color: 0x7a2a22, size: 1.5, tex: 'skin' };
   if (has(n, 'gargoyle')) return { kind: 'gargoyle', color: 0x8a8a86, size: 1.1, tex: 'skin' };
   if (has(n, 'piercer')) return { kind: 'piercer', color: 0x7a7468, size: has(n, 'giant', 'huge') ? 1.4 : 1, tex: 'skin' };
-  if (has(n, 'owlbear', 'golem', 'centaur', 'manticore', 'treant') || /\bimps?\b/.test(n) || has(n, 'lemure', 'yellow mold', 'mold, yellow', 'su-monster', 'su monster', 'toad', 'hell hound', 'hellhound', 'wererat', 'violet fungus', 'violet fungi', 'carnivorous ape', 'ape, carni')) return { kind: 'modeled', color: 0x7a6a52, size: has(n, 'golem') ? 1.3 : 1.2, tex: 'skin' };
+  if (has(n, 'lemure')) return { kind: 'lemure', color: 0xb7a58f, size: 1, tex: 'skin' };
+  if (has(n, 'violet fungus', 'violet fungi', 'fungi, violet', 'fungus, violet')) return { kind: 'violetfungus', color: 0x9569ac, size: 0.86, tex: 'skin' };
+  if (has(n, 'owlbear', 'golem', 'centaur', 'manticore', 'treant') || /\bimps?\b/.test(n) || has(n, 'yellow mold', 'mold, yellow', 'toad', 'hell hound', 'hellhound', 'wererat', 'carnivorous ape', 'ape, carni')) return { kind: 'modeled', color: 0x7a6a52, size: has(n, 'golem') ? 1.3 : 1.2, tex: 'skin' };
   if (has(n, 'pudding', 'ooze', 'slime', 'jelly', 'gelatinous', 'protoplasm', 'ochre')) {
     const o = has(n, 'gelatinous') ? 'cube' : has(n, 'pudding') ? 'pudding' : has(n, 'jelly', 'ochre') ? 'jelly' : has(n, 'slime') ? 'slime' : 'ooze';
     return { kind: 'ooze', ooze: o, color: { cube: 0x88d8a8, pudding: 0x17151c, jelly: 0xc89028, slime: 0x4a9a3a, ooze: 0x7c7c74 }[o], size: 1.1, tex: 'skin' };
@@ -176,14 +218,19 @@ function classify(rawName) {
   if (has(n, 'chimera', 'chimaera')) return { kind: 'chimera', cat: 'lion', chimera: true, color: 0xc19a55, size: 1.35, tex: 'fur' };
   if (has(n, 'mind flayer', 'mindflayer', 'illithid')) return { kind: 'mindflayer', color: 0x5a4a6a, size: 1, tex: 'skin' };
   if (has(n, 'centipede', 'chasm crawler')) return { kind: 'centipede', color: 0x8a3a1c, size: 1, tex: 'skin' };
-  if (/\bmanes\b/.test(n)) return { kind: 'manes', color: 0x9aa08a, size: 1, tex: 'skin' };
+  if (/\bmanes\b/.test(n)) return { kind: 'manes', color: 0x998374, size: 0.59, tex: 'skin' };
   if (/will[ -]?o[ -]?(the[ -])?wisp/.test(n)) return { kind: 'wisp', color: 0x9af0c8, size: 1, tex: 'skin' };
+  if (/^(giant bats?|bats?,? giant)$/.test(n.trim())) return { kind: 'bat', color: 0x594438, size: 0.92, tex: 'fur' };
   if (has(n, 'stirge')) return { kind: 'stirge', color: 0x9a5a38, size: 0.8, tex: 'skin' };
   if (has(n, 'wasp', 'hornet') || /\bbees?\b/.test(n)) return { kind: 'wasp', wasp: /\bbees?\b/.test(n) ? 'bee' : 'wasp', color: 0xe8c820, size: 0.9, tex: 'skin' };
   if (/\bants?\b/.test(n) || has(n, 'insect', 'mantis') || /\b(fly|flies)\b/.test(n)) {
     return { kind: 'insect', color: /\bants?\b/.test(n) ? 0x3a1c12 : 0x2f3a22, size: 0.9, tex: 'skin', legs: 6 };
   }
-  if (has(n, 'snake', 'serpent', 'worm', 'eel', 'naga', 'asp', 'viper', 'cobra', 'python', 'hydra')) return { kind: 'serpent', color: has(n, 'green') ? 0x3a7a3a : has(n, 'large') ? 0x4a5a2a : has(n, 'snake') ? 0x5a6a30 : 0x6a5a2a, size: has(n, 'large') ? 1.4 : 1.1, tex: 'scale' };
+  if (has(n, 'hydra')) {
+    const count = n.match(/(\d+)[ -]*head/);
+    return { kind: 'hydra', heads: Math.min(17, Number(count?.[1]) || 5), pyro: has(n, 'pyro'), size: 0.94 };
+  }
+  if (has(n, 'snake', 'serpent', 'worm', 'eel', 'naga', 'asp', 'viper', 'cobra', 'python')) return { kind: 'serpent', color: has(n, 'green') ? 0x3a7a3a : has(n, 'large') ? 0x4a5a2a : has(n, 'snake') ? 0x5a6a30 : 0x6a5a2a, size: has(n, 'large') ? 1.4 : 1.1, tex: 'scale' };
   if (/^shadows?\b(?!\s+(mastiff|dragon|demon|wolf))/.test(n) || has(n, 'stalker')) return { kind: 'shadow', color: 0x0b0b10, size: 1, tex: 'skin' };
   if (has(n, 'skeleton', 'skeletal', 'dread corpse', 'zombie', 'ghoul', 'wight', 'wraith', 'ghost', 'mummy', 'undead', 'vampire', 'lich', 'spectre', 'ghast') || /\bshadow\b(?!\s+wolf)/.test(n)) {
     const bone = has(n, 'skeleton', 'lich');
@@ -201,6 +248,7 @@ function classify(rawName) {
     return { kind: 'horse', color: white ? 0xeeeae0 : has(n, 'black') ? 0x1c1814 : has(n, 'war', 'heavy', 'draft') ? 0x4a3020 : has(n, 'wild') ? 0x8a5a30 : 0x6e4426, mane: white ? 0xd8d4c8 : 0x1c1208, size: has(n, 'pony') ? 0.75 : has(n, 'war', 'heavy', 'draft') ? 1.15 : 1, tex: 'skin', unicorn: has(n, 'unicorn') };
   }
   if (/\b(ox|oxen)\b/.test(n) || has(n, 'mule', 'bull', 'cow', 'stag', 'deer', 'elk', 'moose', 'antelope', 'goat', 'sheep', 'herd', 'camel', 'buffalo', 'bison')) return { kind: 'quad', color: has(n, 'deer', 'stag', 'elk') ? 0x8a5a32 : 0x6b4a2e, size: 1.2, tex: 'fur', len: 1.7, h: 1.05, r: 0.46, headR: 0.3, snout: 0.5, ears: 'point', tail: 'long', horns: has(n, 'stag', 'elk', 'moose', 'bull', 'ox', 'goat', 'buffalo', 'bison', 'deer') ? 'antlers' : null, neck: 0.8 };
+  if (has(n, 'giant weasel', 'weasel, giant')) return { kind: 'giantweasel', color: 0x714730, size: 0.86, tex: 'fur' };
   if (/\brats?\b/.test(n) || has(n, 'badger', 'weasel', 'wolverine', 'otter', 'beaver', 'rodent', 'ferret', 'rabbit', 'hare')) return { kind: 'quad', color: 0x5a4c40, size: 0.8, tex: 'fur', len: 1, h: 0.35, r: 0.36, headR: 0.22, snout: 0.35, ears: 'round', tail: 'stub', fangs: true };
   if (has(n, 'lizard', 'crocodile', 'alligator', 'basilisk', 'salamander', 'dinosaur', 'saurus', 'rex', 'turtle')) return { kind: 'quad', color: 0x5a7a3a, size: 1.3, tex: 'scale', len: 1.9, h: 0.35, r: 0.4, headR: 0.3, snout: 0.8, ears: null, tail: 'croc', fangs: true, sprawl: true };
   if (has(n, 'blink dog', 'dog')) return { kind: 'quad', color: 0x9a7a4a, size: 1, tex: 'fur', len: 1.2, h: 0.6, r: 0.33, headR: 0.25, snout: 0.4, ears: 'point', tail: 'bush' };
@@ -208,9 +256,11 @@ function classify(rawName) {
     const troll = has(n, 'troll'), giant = has(n, 'giant');
     return { kind: 'humanoid', color: troll ? 0x4f7a3a : giant ? 0xc89a78 : 0xa08a52, cloth: 0x5a4028, size: giant ? 1.8 : 1.4, tex: 'skin', h: 2.1, bulk: troll ? 0.95 : 1.35, weapon: 'none', weaponChoices: troll ? ['bigclub', 'bigclub', 'stone', 'bone', 'none', 'none'] : giant ? ['bigclub', 'stone', 'bigclub', 'none'] : ['club', 'bigclub', 'stone', 'bone', 'club', 'none'], tusks: !giant && !troll, brow: true, hunch: true, eyes: 0xffd040, hair: giant ? 0x4a2e18 : null, warts: troll, longArms: troll, claws: troll, bareLegs: true, belly: !troll, armor: giant ? 'fur' : null, smallEyes: true, longNose: troll, pointyEars: troll, earSize: 0.8 };
   }
-  if (has(n, 'bugbear')) return { kind: 'humanoid', color: 0x8a5a30, cloth: 0x5a3e28, size: 1.25, tex: 'fur', h: 1.9, bulk: 1.15, weapon: 'sword', shield: null, armor: 'studded', armorColor: 0x6a4a2a, pointyEars: true, earSize: 1.5, fangs: true, longNose: true, brow: true, eyes: 0xf0e8c0, hunch: true, claws: true, bareLegs: true, longArms: true };
+  if (has(n, 'bugbear')) return { kind: 'bugbear', color: 0x95532e, size: 1.25, tex: 'fur' };
   if (has(n, 'troglodyte')) return { kind: 'humanoid', color: 0x6a6a4a, cloth: 0x4a3a26, size: 1.0, tex: 'scale', h: 1.6, bulk: 1.0, weapon: 'spear', snout: 'reptile', eyes: 0xffd040, hunch: true, claws: true, bareLegs: true };
+  if (/^kobolds?$/.test(n.trim())) return { kind: 'kobold', color: 0x8a452b, size: 0.68, tex: 'scale' };
   if (/\bkobolds?\b/.test(n) || has(n, 'lizard man', 'lizardman', 'lizard folk')) return { kind: 'humanoid', color: 0x8a4a30, cloth: 0x4a3a26, size: 0.8, tex: 'scale', h: 1.3, bulk: 0.85, weapon: 'spear', snout: 'reptile', eyes: 0xffd040, hunch: true, claws: true, bareLegs: true, armor: 'leather', shield: 'small' };
+  if (/^goblins?$/.test(n.trim())) return { kind: 'goblin', color: 0x889451, size: 0.84, tex: 'skin' };
   if (has(n, 'goblin') && !has(n, 'hobgoblin')) return { kind: 'humanoid', color: has(n, 'ice') ? 0x8a9ab4 : 0x6c8a3a, cloth: has(n, 'ice') ? 0x6a6a70 : 0x4a3a26, size: 0.85, tex: 'skin', h: 1.3, bulk: 0.85, weapon: 'sword', pointyEars: true, earSize: 1.6, longNose: true, fangs: true, eyes: 0xffe040, hunch: true, armor: 'leather', helm: 'leather', shield: 'small', shieldColor: 0x6a4a2a, claws: true };
   if (has(n, 'hobgoblin')) return { kind: 'humanoid', color: 0xa06a3a, cloth: 0x7a2a22, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.1, weapon: 'sword', weaponChoices: ['sword', 'axe', 'spear', 'mace', 'flail', 'dagger', 'scimitar', 'halberd', 'axe', 'mace'], pointyEars: true, brow: true, fangs: true, eyes: 0xff5030, armor: 'chain', helm: 'nasal', shield: 'round', shieldColor: 0x8a2a22 };
   if (/\borcs?\b/.test(n) || has(n, 'orcish')) {
@@ -225,7 +275,6 @@ function classify(rawName) {
     return { kind: 'humanoid', color: has(n, 'scrawny') ? 0x6a5a48 : 0x4a5068, cloth: shaman ? 0x5a2a6a : elite ? 0x7a2020 : 0x5a4a26, size: pup ? 0.7 : has(n, 'scrawny') ? 1.0 : elite ? 1.25 : 1.12, tex: 'fur', h: pup ? 1.3 : 1.9, bulk: has(n, 'scrawny') ? 0.85 : 1.1, weapon: shaman ? 'mace' : elite ? 'sword' : 'spear', armsIn: true, snout: 'canine', canineEars: true, mane: 0x2a2a38, eyes: 0xe8d040, hunch: true, armor: elite ? 'chain' : 'leather', armorColor: elite ? 0x8a8a96 : 0x5a4a30, claws: true, fangs: true };
   }
   if (has(n, 'gnoll')) return { kind: 'humanoid', color: 0x9a7a4a, cloth: 0x4a3a26, size: 1.15, tex: 'fur', h: 1.9, bulk: 1.05, weapon: 'spear', snout: 'canine', canineEars: true, mane: 0x4a3a28, eyes: 0xffd040, hunch: true, armor: 'leather', armorColor: 0x5a4a30, shield: 'round', shieldColor: 0x6a4a2a, claws: true, bareLegs: true, fangs: true };
-  if (has(n, 'minotaur')) return { kind: 'humanoid', color: 0x6a4a30, cloth: 0x3a2a1a, size: 1.35, tex: 'fur', h: 2.0, bulk: 1.3, weapon: 'axe', snout: 'bull', horns: true, canineEars: false, pointyEars: true, earSize: 0.8, eyes: 0xff4020, hunch: true, bareLegs: true, claws: true, armor: 'leather', armorColor: 0x3a2a1a };
   if (has(n, 'humanoid', 'ghast')) return { kind: 'humanoid', color: 0x8a6a4a, cloth: 0x3a2e24, size: 1.1, tex: 'skin', h: 1.8, bulk: 1.15, weapon: 'club', brow: true, eyes: 0xff5030, hunch: true, armor: 'leather' };
   if (has(n, 'gnome')) return { kind: 'humanoid', color: 0xd8a888, cloth: 0x4a5a3a, size: 0.75, tex: 'skin', h: 1.2, bulk: 1, weapon: 'club', hair: 0xb0a090, armor: 'leather', helm: null };
   if (has(n, 'halfling')) return { kind: 'humanoid', color: 0xe2b48c, cloth: 0x5a4a2a, size: 0.7, tex: 'skin', h: 1.1, bulk: 1, weapon: 'sword', hair: 0x6a4a2a, armor: 'leather' };
@@ -234,7 +283,9 @@ function classify(rawName) {
   if (has(n, 'muddite')) return { kind: 'humanoid', color: 0x7a5a3c, cloth: 0x4a3a28, size: has(n, 'elder') ? 0.95 : 0.75, tex: 'skin', noFigure: true, h: 1.5, bulk: 1.1, weapon: has(n, 'elder') ? 'mace' : 'club', brow: true, eyes: 0xffd040, hunch: true, bareLegs: true, claws: true, warts: true, hair: has(n, 'elder') ? 0xb0a090 : null };
   if (has(n, 'scarecrow')) return { kind: 'humanoid', color: 0xc8a850, cloth: 0x6a4a28, size: 1, tex: 'skin', noFigure: true, h: 1.8, bulk: 0.8, weapon: 'none', hair: 0xd8b858, eyes: 0xff7020, hunch: true, armor: 'leather', armorColor: 0x7a5a30, longArms: true };
   if (has(n, 'bandit', 'brigand', 'raider', 'thief', 'highwayman', 'smuggler', 'nomad', 'dervish', 'tribesman', 'berserker', 'cavem')) return { kind: 'humanoid', color: 0xc89870, cloth: 0x5a4a3a, size: 1, tex: 'skin', h: 1.75, bulk: 1.05, weapon: has(n, 'dervish') ? 'scimitar' : 'sword', weaponChoices: has(n, 'cavem') ? ['bigclub', 'club', 'stone', 'none'] : null, hair: 0x2a1a10, armor: 'leather', helm: has(n, 'berserker') ? 'spiked' : null, shield: has(n, 'berserker') ? null : 'small', eyes: 0x202020, brow: has(n, 'cavem') };
-  if (/\b(man|men|human|merchant|mage|cleric|fighter|pilgrim|knight|soldier|guard|wizard|priest|character)s?\b/.test(n) || has(n, 'lvl')) return { kind: 'humanoid', color: 0xd8a888, cloth: 0x6a3030, size: 1, tex: 'skin', h: 1.75, bulk: 1, weapon: 'sword', hair: 0x3a2a1a, eyes: 0x202020, armor: 'chain', helm: 'nasal', shield: 'round', shieldColor: 0x3a4a7a };  return { kind: 'blob', color: hashColor(n), size: 1, tex: 'skin' };
+  if (/\b(man|men|human|merchant|mage|cleric|fighter|pilgrim|knight|soldier|guard|wizard|priest|character)s?\b/.test(n) || has(n, 'lvl')) return { kind: 'humanoid', color: 0xd8a888, cloth: 0x6a3030, size: 1, tex: 'skin', h: 1.75, bulk: 1, weapon: 'sword', hair: 0x3a2a1a, eyes: 0x202020, armor: 'chain', helm: 'nasal', shield: 'round', shieldColor: 0x3a4a7a };  const extra = classifyExtra(n);
+  if (extra) return extra;
+  return { kind: 'blob', color: hashColor(n), size: 1, tex: 'skin' };
 }
 
 function hashColor(n) {
@@ -845,15 +896,10 @@ function buildHumanoid(ctx) {
 
   // Helmets.
   if (spec.helm) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.12, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), spec.helm === 'leather' ? leather.clone() : metal);
-    cap.material.side = THREE.DoubleSide;
-    cap.position.set(0, hr * 0.18, -hr * 0.05);
-    head.add(cap);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.02, hr * 0.06, 8, 24), metal);
-    rim.rotation.x = Math.PI / 2; rim.position.set(0, hr * 0.42, -hr * 0.05);
-    head.add(rim);
-    if (spec.helm === 'spiked') head.add(cone(hr * 0.12, hr * 0.7, metal, V(0, hr * 1.4, -hr * 0.05)));
-    if (spec.helm === 'spiked' || spec.helm === 'nasal') head.add(new THREE.Mesh(new THREE.BoxGeometry(hr * 0.12, hr * 0.7, hr * 0.06), metal).translateY(hr * 0.1).translateZ(hr * 1.08));
+    const helm = buildHelm(THREE, makeKit(THREE), spec.helm);
+    helm.scale.set(hr * 10, hr * 9, hr * 10.5);
+    helm.position.y = hr * 0.08;
+    head.add(helm);
   }
   torso.add(head);
 

@@ -96,9 +96,9 @@ public sealed class EncounterMonsterFactory
         return CreateGroup(monsterName, count, groupId, forcedHumanAlignment: null, dungeonLevel: null);
     }
 
-    public List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, int? dungeonLevel)
+    public List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, int? dungeonLevel, Monster? selectedTemplate = null)
     {
-        return CreateGroup(monsterName, count, groupId, forcedHumanAlignment: null, dungeonLevel: dungeonLevel);
+        return CreateGroup(monsterName, count, groupId, forcedHumanAlignment: null, dungeonLevel, selectedTemplate);
     }
 
     public List<MonsterInstance> CreateGroupWithDragonHitPointsPerDie(
@@ -146,7 +146,7 @@ public sealed class EncounterMonsterFactory
         return list;
     }
 
-    private List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, string? forcedHumanAlignment, int? dungeonLevel)
+    private List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, string? forcedHumanAlignment, int? dungeonLevel, Monster? selectedTemplate = null)
     {
         count = Math.Max(1, count);
         if (count > GameRulesProvider.Current.MaxSizeEncounter)
@@ -159,6 +159,7 @@ public sealed class EncounterMonsterFactory
         var template = isArchfiendEncounter
             ? GetRandomMonsterByJsonType("Devil, Archfiend")
             : TryResolvePiercerVariant(allMonsters, monsterName)
+                ?? selectedTemplate
                 ?? FindMonsterByName(allMonsters, monsterName)
                 ?? allMonsters.FirstOrDefault(m => string.Equals(m.Name, monsterName, StringComparison.OrdinalIgnoreCase));
 
@@ -803,6 +804,7 @@ public sealed class EncounterMonsterFactory
             DungeonLevel = source.DungeonLevel, // Also copy DungeonLevel
             UnidentifiedName = source.UnidentifiedName,
             Level = source.Level,
+            EqOriginal = source.EqOriginal,
             Drops = source.Drops.ToList(),
             DropTables = source.DropTables.ToList(),
             Coins = source.Coins,

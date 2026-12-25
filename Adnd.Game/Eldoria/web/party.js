@@ -2,6 +2,60 @@ import { buildFigure } from './figure.js';
 import { createCreature } from './creatures.js';
 import { CITY } from './citylayout.js';
 
+function buildReins(T, horse, head, arms) {
+  const tack = new T.Group();
+  horse.add(tack);
+  const leather = new T.MeshStandardMaterial({ color: 0x61361e, roughness: 0.66 });
+  const brass = new T.MeshStandardMaterial({ color: 0xe4ae56, metalness: 0.45, roughness: 0.32 });
+  const ring = new T.TorusGeometry(0.032, 0.006, 8, 20);
+  const mouthpiece = new T.Mesh(new T.CylinderGeometry(0.007, 0.007, 1, 8), brass);
+  const up = new T.Vector3(0, 1, 0);
+  const axis = new T.Vector3();
+  tack.add(mouthpiece);
+  const segments = 16;
+  const grip = new T.Vector3();
+  const sides = arms.map(({ hand }, i) => {
+    const side = i === 0 ? -1 : 1;
+    const bit = new T.Mesh(ring, brass);
+    bit.rotation.y = Math.PI / 2;
+    const geo = new T.CylinderGeometry(1, 1, 1, 8, segments, true);
+    const strap = new T.Mesh(geo, leather);
+    tack.add(bit, strap);
+    const pos = geo.attributes.position;
+    pos.setUsage(T.DynamicDrawUsage);
+    return () => {
+      // Both horse coats share the same Head bone, with +Y pointing down the muzzle.
+      horse.worldToLocal(head.localToWorld(bit.position.set(-side * 0.00186, 0.0089, -0.0013)));
+      horse.worldToLocal(hand.localToWorld(grip.set(0, -0.075, 0)));
+      const end = bit.position;
+      for (let j = 0; j <= segments; j++) {
+        const t = j / segments, bend = 4 * t * (1 - t);
+        const x = T.MathUtils.lerp(grip.x, end.x, t) + side * 0.093 * bend;
+        const y = T.MathUtils.lerp(grip.y, end.y, t) - 0.115 * bend;
+        const z = T.MathUtils.lerp(grip.z, end.z - 0.026, t);
+        for (let k = 0; k <= 8; k++) {
+          const angle = k * Math.PI / 4;
+          pos.setXYZ(j * 9 + k, x + 0.006 * Math.sin(angle), y + 0.014 * Math.cos(angle), z);
+        }
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      return end;
+    };
+  });
+  function update() {
+    tack.visible = true;
+    const left = sides[0](), right = sides[1]();
+    mouthpiece.position.lerpVectors(left, right, 0.5);
+    mouthpiece.position.z += 0.031;
+    axis.subVectors(right, left);
+    mouthpiece.scale.y = axis.length();
+    mouthpiece.quaternion.setFromUnitVectors(up, axis.normalize());
+  }
+  return { tack, update };
+}
+
 // The party in formation: three in the front row, up to three in a second row behind. The dead are dragged along.
 export function createParty(THREE, world, members, opts = {}) {
   const group = new THREE.Group();
@@ -52,6 +106,7 @@ export function createParty(THREE, world, members, opts = {}) {
   group.add(leader);
   let heading = 0;
   let walk = 0, walkAmount = 0, runAmount = 0;
+  const strides = figures.map((_, i) => i * 0.147);
   const dead = figures.map(() => false);
   figures.forEach(f => { f.rotation.order = 'YXZ'; });
 
@@ -83,60 +138,92 @@ export function createParty(THREE, world, members, opts = {}) {
   } else world.setClearing(sx, sz, 12);
   leader.position.set(sx, ground(sx, sz), sz);
 
-  // Rotation about x: negative swings a hanging limb forward, positive swings it back.
-  function pose(fig, phase, amount, run, dt) {
+  // One cycle runs from heel strike to the next strike of the same foot.
+  function strideLength(scale, run) {
+    return (1.76 + 1.42 * run) * Math.max(0.71 + 0.13 * run, scale);
+  }
+
+  function pose(fig, cycle, amount, run) {
     const { legs, arms, body, armed } = fig.userData;
-    const armSwing = armed ? 0.25 + 0.12 * run : 0.55 + 0.35 * run;
-    const blend = dt === undefined ? 1 : 1 - Math.exp(-12 * dt);
-    const toward = (current, target) => current + (target - current) * blend;
-    const scale = fig.scale.y, forwardX = Math.sin(heading), forwardZ = Math.cos(heading);
-    const footPoint = (leg, hip, knee) => {
-      const side = leg.hip.position.x * scale;
-      const reach = (-Math.sin(hip) * 0.46 - Math.sin(hip + knee) * 0.47) * scale;
-      return { x: fig.position.x + Math.cos(heading) * side + forwardX * reach,
-        z: fig.position.z - Math.sin(heading) * side + forwardZ * reach };
-    };
-    legs.forEach((leg, i) => {
-      const p = phase + i * Math.PI;
-      let hip = -Math.sin(p) * (0.55 + 0.3 * run) * amount;
-      let knee = Math.max(0, Math.cos(p)) * (0.85 + 0.4 * run) * amount;
-      const foot = footPoint(leg, hip, knee);
-      const planted = 1 - amount * Math.max(0, Math.cos(p));
-      const rise = Math.max(-0.12, Math.min(0.12, (ground(foot.x, foot.z) - ground(fig.position.x, fig.position.z)) / scale)) * planted;
-      if (Math.abs(rise) > 0.0001) {
-        const down = Math.cos(hip) * 0.46 + Math.cos(hip + knee) * 0.47 - rise;
-        const ahead = -Math.sin(hip) * 0.46 - Math.sin(hip + knee) * 0.47;
-        const length = Math.max(0.011, Math.min(0.93, Math.hypot(down, ahead)));
-        knee = Math.acos(Math.max(-1, Math.min(1, (length * length - 0.46 ** 2 - 0.47 ** 2) / (2 * 0.46 * 0.47))));
-        hip = Math.atan2(-ahead, down) - Math.atan2(0.47 * Math.sin(knee), 0.46 + 0.47 * Math.cos(knee));
-      }
-      leg.hip.rotation.x = toward(leg.hip.rotation.x, hip);
-      leg.knee.rotation.x = toward(leg.knee.rotation.x, knee);
-    });
-    arms.forEach((arm, i) => {
-      const p = phase + (1 - i) * Math.PI;   // arm opposes the leg on its own side
-      arm.shoulder.rotation.x = toward(arm.shoulder.rotation.x, -Math.sin(p) * armSwing * amount);
-      arm.elbow.rotation.x = toward(arm.elbow.rotation.x, -0.15 - run * 0.5 * amount - Math.max(0, Math.sin(p)) * 0.5 * amount);
-    });
-    fig.rotation.x = 0.14 * run * amount;
-    body.position.y = toward(body.position.y, Math.abs(Math.cos(phase)) * (0.035 + 0.055 * run) * amount);
-    body.rotation.y = toward(body.rotation.y, Math.sin(phase) * 0.05 * amount);
+    const { clamp, smoothstep, lerp } = THREE.MathUtils;
+    const scale = fig.scale.y, sin = Math.sin(heading), cos = Math.cos(heading);
+    const stride = strideLength(scale, run) / scale;
+    const travel = 0.953 - 0.026 * run;
+    const stance = Math.max(travel / stride, 0.5 * (1 - run));
+    const phase = cycle * Math.PI * 2;
+    const lean = (0.035 + 0.13 * run) * amount;
+    const base = ground(fig.position.x, fig.position.z);
     const sample = 0.12 * scale;
-    legs.forEach((leg, i) => {
-      const foot = footPoint(leg, leg.hip.rotation.x, leg.knee.rotation.x);
-      const slope = -Math.atan2(ground(foot.x + forwardX * sample, foot.z + forwardZ * sample) - ground(foot.x - forwardX * sample, foot.z - forwardZ * sample), 2 * sample);
-      const planted = 1 - amount * Math.max(0, Math.cos(phase + i * Math.PI));
-      const angle = Math.max(-0.65, Math.min(0.65, slope - leg.hip.rotation.x - leg.knee.rotation.x)) * planted;
-      leg.boot.rotation.x = toward(leg.boot.rotation.x, angle);
+    const compression = Math.cos(2 * (phase - Math.PI * stance));
+    let pelvis = amount * lerp(-0.068 + 0.044 * compression, -0.068 - 0.045 * compression, run);
+    const targets = legs.map(({ hip, knee, boot }, i) => {
+      const p = (cycle + i * 0.5) % 1;
+      const support = Math.min(1, p / stance);
+      const swing = Math.max(0, (p - stance) / (1 - stance));
+      const arc = Math.sin(Math.PI * swing);
+      const heel = -0.19 + 0.14 * run, toe = 0.62 + 0.34 * run;
+      // During support the sole moves back by exactly the distance travelled.
+      // Roll around the heel on landing and around the toe at push-off.
+      let reach = 0.427 - 0.074 * run - travel * support;
+      let roll = heel * (1 - smoothstep(support, 0, 0.2)) + toe * smoothstep(support, 0.59, 1);
+      if (p > stance) {
+        reach += travel * smoothstep(swing, 0.08, 0.93);
+        roll = lerp(toe, heel, smoothstep(swing, 0.22, 0.82)) + 0.18 * run * arc;
+      }
+      reach *= amount;
+      roll *= amount;
+      const side = hip.position.x * scale, ahead = (hip.position.z + reach) * scale;
+      const x = fig.position.x + cos * side + sin * ahead;
+      const z = fig.position.z - sin * side + cos * ahead;
+      const rise = clamp((ground(x, z) - base) / scale, -0.14, 0.14);
+      const slope = clamp(-Math.atan2(ground(x + sin * sample, z + cos * sample)
+        - ground(x - sin * sample, z - cos * sample), 2 * sample), -0.55, 0.55) * (1 - arc);
+      const thigh = -knee.position.y, shin = -boot.position.y, length = thigh + shin;
+      const sole = hip.position.y - length, pivot = roll < 0 ? -0.06 : 0.166;
+      const pitch = roll + slope;
+      const forward = reach + pivot * (Math.cos(slope) - Math.cos(pitch)) + sole * Math.sin(pitch);
+      const lift = rise + pivot * (Math.sin(pitch) - Math.sin(slope)) + sole * (Math.cos(pitch) - 1)
+        + amount * arc * (0.087 + 0.16 * run) * (1.25 - 0.5 * swing);
+      // Lower the hips rather than letting the extended leg lose contact.
+      const limit = lift + Math.sqrt(Math.max(0, length * length - forward * forward)) - length;
+      const ease = 0.036 * amount;
+      if (ease > 0 && pelvis > limit - ease) {
+        const overlap = Math.max(0, ease - Math.abs(limit - pelvis));
+        pelvis = Math.min(pelvis, limit) - overlap * overlap / (4 * ease);
+      } else pelvis = Math.min(pelvis, limit);
+      return { thigh, shin, forward, lift, pitch };
+    });
+    legs.forEach(({ hip, knee, boot }, i) => {
+      const { thigh, shin, forward, lift, pitch } = targets[i];
+      const down = thigh + shin + pelvis - lift;
+      const bend = Math.acos(clamp((down * down + forward * forward - thigh * thigh - shin * shin) / (2 * thigh * shin), -1, 1));
+      const angle = Math.atan2(-forward, down) - Math.atan2(shin * Math.sin(bend), thigh + shin * Math.cos(bend));
+      hip.rotation.x = angle - lean;
+      knee.rotation.x = bend;
+      boot.rotation.x = pitch - angle - bend;
+    });
+    const hipY = legs[0].hip.position.y;
+    body.rotation.x = lean;
+    body.position.z = -hipY * Math.sin(lean);
+    body.position.y = pelvis + hipY * (1 - Math.cos(lean));
+    const swing = Math.cos(phase + 0.12) * amount;
+    body.rotation.y = -0.048 * swing;
+    arms.forEach((arm, i) => {
+      const pump = i ? -swing : swing;
+      arm.shoulder.rotation.x = pump * (armed ? 0.22 : 0.41 + 0.24 * run);
+      arm.elbow.rotation.x = -0.15 - (0.15 + 0.78 * run) * amount + 0.15 * pump;
     });
   }
 
   const mounted = figures.map(() => false);
   const mounts = figures.map(() => null);
+  const reins = figures.map(() => null);
   const parked = figures.map(() => false);
   let parkedShown = true;
   let riding = true;
-  const SEAT_Y = 1.45;   // where a rider's pelvis sits over the ground when on a horse (horse scale 1)
+  const BACK_Y = 1.385;
+  const SEATED_HIP = 0.105;
+  const FLANK_X = 0.25;  // half-width of the horse at the saddle, before adding leg clearance
 
   function ensureMount(i) {
     if (mounts[i]) return mounts[i];
@@ -156,20 +243,27 @@ export function createParty(THREE, world, members, opts = {}) {
     h.userData.tick?.(performance.now() / 1000 + i);
     const bob = moving ? Math.abs(Math.sin(walk * 0.9 + k)) * 0.07 : 0;
     h.position.y += bob;
-    fig.position.y += SEAT_Y - 0.93 * fig.scale.y + bob;
+    const { legs, arms, body } = fig.userData;
+    fig.position.y += BACK_Y - (legs[0].hip.position.y - SEATED_HIP) * fig.scale.y + bob;
     fig.position.x -= Math.sin(heading) * 0.1;   // seated just behind the withers
     fig.position.z -= Math.cos(heading) * 0.1;
-    const { legs, arms } = fig.userData;
-    legs.forEach((leg, j) => {
-      // astride: thighs splay out over the horse's flanks, shins hang straight down with the boots (feet) beside the belly
-      const out = j === 0 ? -1 : 1;
-      leg.hip.rotation.x = -0.7;
-      leg.hip.rotation.z = out * 0.15;
-      leg.knee.rotation.x = 1.9;
-      leg.knee.rotation.z = -out * 0.15;
-      leg.boot.rotation.x = 0;
+    body.position.y = 0;
+    body.rotation.y = 0;
+    legs.forEach(({ hip, knee, boot }) => {
+      // Use the fitted rig: both hip spacing and thigh reach vary with race and armor.
+      const reach = FLANK_X / fig.scale.x + 0.054 - Math.abs(hip.position.x);
+      const spread = Math.sign(hip.position.x) * Math.asin(THREE.MathUtils.clamp(reach / -knee.position.y, 0.1, 0.92));
+      hip.rotation.set(-0.89, 0, spread);
+      // Undo the spread before bending the knee so the boots stay outside the belly.
+      knee.rotation.set(1.13, 0, -spread, 'ZXY');
+      boot.rotation.x = -0.24;
     });
     arms.forEach(arm => { arm.shoulder.rotation.x = -0.5; arm.elbow.rotation.x = -0.7; });
+    if (!reins[i] && h.userData.model) {
+      const head = h.userData.model.getObjectByName('Head');
+      if (head) reins[i] = buildReins(THREE, h, head, arms);
+    }
+    reins[i]?.update();
   }
   const isRiding = i => riding && mounted[i] && !dead[i];
 
@@ -206,6 +300,10 @@ export function createParty(THREE, world, members, opts = {}) {
   let resolver = opts.city ? (x, z) => opts.city.resolve(x, z) : null;
 
   function layout(moving, dt) {
+    for (const fig of figures) {
+      fig.userData.body.rotation.x = 0;
+      fig.userData.body.position.z = 0;
+    }
     const sin = Math.sin(heading), cos = Math.cos(heading);
     const alive = figures.map((_, i) => i).filter(i => !dead[i]);
     const rowGap = alive.some(isRiding) ? 3.4 : 2.3;
@@ -269,9 +367,11 @@ export function createParty(THREE, world, members, opts = {}) {
           mounts[fi].visible = parked[fi] && parkedShown;
           if (mounts[fi].visible) mounts[fi].userData.tick?.(performance.now() / 1000 + fi);
         }
-        pose(fig, walk + k * 0.9, walkAmount, runAmount, dt);
+        pose(fig, strides[fi], walkAmount, runAmount);
       }
-      fig.userData.animateSecondary(dt ?? 0, alt > 0.05 || isRiding(fi) ? (moving ? 1 : 0) : walkAmount, walk + k * 0.9);
+      const traveling = alt > 0.05 || isRiding(fi);
+      fig.userData.animateSecondary(dt ?? 0, traveling ? (moving ? 1 : 0) : walkAmount,
+        traveling ? walk + k * 0.9 : strides[fi] * Math.PI * 2, !traveling);
     });
 
     // The dead lie on their backs, head first, dragged by the living from the rear.
@@ -394,6 +494,9 @@ export function createParty(THREE, world, members, opts = {}) {
     const moving = distance > 1e-6;
     runAmount += ((moving && running ? 1 : 0) - runAmount) * (1 - Math.exp(-8 * dt));
     walk += distance * (Math.PI * 2 / (2.4 + 0.8 * runAmount));
+    figures.forEach((fig, i) => {
+      strides[i] = (strides[i] + distance / strideLength(fig.scale.y, runAmount)) % 1;
+    });
     walkAmount += ((moving ? 1 : 0) - walkAmount) * (1 - Math.exp(-8 * dt));
     layout(moving, dt);
   }
@@ -421,6 +524,7 @@ export function createParty(THREE, world, members, opts = {}) {
     figures.forEach((fig, i) => {
       // a dismounted horse waits where it was left
       parked[i] = !on && park && !dead[i] && (parked[i] || !!mounts[i]?.visible);
+      if (reins[i]) reins[i].tack.visible = false;
       if (mounts[i]) mounts[i].visible = parked[i] && parkedShown;
       fig.userData.legs.forEach(l => { l.hip.rotation.z = 0; l.knee.rotation.z = 0; });
     });

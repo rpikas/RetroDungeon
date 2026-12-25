@@ -1,7 +1,7 @@
 import { request, store } from './realhead.js';
 
 // Hunyuan3D-generated armour (models/armor_*_male.glb, vertex coloured, cut below the collar so the real head stays).
-// One mesh is skinned on the figure's own pivots (torso, upper arm, forearm, hand, thigh, shin) with weights that are
+// One mesh is skinned on the figure's own pivots (torso, upper arm, forearm, hand, thigh, shin, boot) with weights that are
 // smoothed over the mesh, so the joints bend instead of tearing. Landmarks are fractions of the mesh height H (feet at y = 0).
 
 const NECK_BASE = 1.574;        // figure-space height where the collar is cut (same neck base realbody.js uses)
@@ -98,11 +98,13 @@ function build(T, mesh, rig, A) {
     const ease = () => Math.min(1, Math.max(0, -v.y / (0.06 * s * H)));
     XF['t' + side] = () => { can(); v.sub(Hp); out(); v.y *= 1 + (fT - 1) * ease(); };
     XF['s' + side] = () => { can(); v.sub(Kp); out(); v.y *= 1 + (fS - 1) * ease(); v.z += (Kp.z - Hp.z) * s * sz; };
+    const ankleY = rig.legs[side < 0 ? 0 : 1].boot.position.y;
+    XF['b' + side] = () => { XF['s' + side](); v.y -= ankleY; };
   }
 
   // ---- bones and the dominant bone of every vertex ----------------------------------------------------
   const KEYS = ['torso'];
-  for (const side of [-1, 1]) for (const p of ['u', 'f', 'h', 't', 's']) KEYS.push(p + side);
+  for (const side of [-1, 1]) for (const p of ['u', 'f', 'h', 't', 's', 'b']) KEYS.push(p + side);
   const B = KEYS.length;
   const pivot = (key) => {
     if (key === 'torso') return rig.body;
@@ -112,6 +114,7 @@ function build(T, mesh, rig, A) {
       case 'f': return rig.arms[i].elbow;
       case 'h': return rig.arms[i].hand;
       case 't': return rig.legs[i].hip;
+      case 'b': return rig.legs[i].boot;
       default: return rig.legs[i].knee;
     }
   };
@@ -128,7 +131,10 @@ function build(T, mesh, rig, A) {
     const inside = cx > axisX - 0.05 * H;
     const shoulderCap = t < 0 && y > (Sf[1] - 0.02) * H && cx > 0.125 * H && perp < 0.1 * H;
     if ((t >= -0.01 * H && perp < radius(t) && inside && y > 0.30 * H) || shoulderCap) return (t > tW ? 'h' : t > tE ? 'f' : 'u') + side;
-    if (!A.skirt && y < SPLIT_Y * H && cx < 0.2 * H) return (y > KNEE_Y * H ? 't' : 's') + side;
+    if (!A.skirt && y < SPLIT_Y * H && cx < 0.2 * H) {
+      const ankle = SHIN + rig.legs[side < 0 ? 0 : 1].boot.position.y;
+      return (y > KNEE_Y * H ? 't' : y * s * fS < ankle + 0.025 ? 'b' : 's') + side;
+    }
     return 'torso';
   };
 
@@ -151,7 +157,9 @@ function build(T, mesh, rig, A) {
   const used = [], ind = [];
   for (let i = 0; i < idx.count; i += 3) {
     const a = idx.getX(i), b = idx.getX(i + 1), d = idx.getX(i + 2);
-    if ((P[a * 3 + 1] + P[b * 3 + 1] + P[d * 3 + 1]) / 3 > CUT * H) continue;
+    const height = (P[a * 3 + 1] + P[b * 3 + 1] + P[d * 3 + 1]) / (3 * H);
+    // The robe's baked-in shoes are part of the same rigid mesh as its hem.
+    if (height > CUT || (A.skirt && height < 0.052)) continue;
     let polygon = [a, b, d];
     if (rig.arms[0].hand.userData.fist &&
         polygon.some(vi => ['h-1', 'f-1'].includes(keyOf(vi)) && wristDistance(vi) > 0)) {
@@ -199,7 +207,7 @@ function build(T, mesh, rig, A) {
 
   // top three influences per vertex, with their rest positions/normals in pivot-local space
   const bi = new Uint8Array(m * 3), bw = new Float32Array(m * 3), rp = new Float32Array(m * 9), rn = new Float32Array(m * 9);
-  const rgb = new Float32Array(m * 3), DEBUG = { torso: 0xcc4444, u: 0x44cc44, f: 0x4444cc, t: 0xcccc44, s: 0x44cccc, h: 0xcc44cc };
+  const rgb = new Float32Array(m * 3), DEBUG = { torso: 0xcc4444, u: 0x44cc44, f: 0x4444cc, t: 0xcccc44, s: 0x44cccc, b: 0x5577dd, h: 0xcc44cc };
   const dc = new T.Color(), skinCol = new T.Color(rig.skinColor ?? 0xe0b894);
   for (let i = 0; i < m; i++) {
     const order = Array.from({ length: B }, (_, k) => k).sort((a, b) => W[i * B + b] - W[i * B + a]).slice(0, 3);
@@ -286,6 +294,11 @@ function build(T, mesh, rig, A) {
       if (A.skirt && KEYS[bi[i * 3]] === 'torso') {
         const hem = Math.max(0, Math.min(1, (HIP_Y - y) / HIP_Y));
         x += 0.03 * (rig.motion?.value ?? 0) * hem * hem;
+        if (hem > 0) {
+          const offset = rig.drape(y, z);
+          z += offset;
+          y += Math.abs(offset) * 0.55;
+        }
       }
       po[i * 3] = x; po[i * 3 + 1] = y; po[i * 3 + 2] = z;
       no[i * 3] = nx / l; no[i * 3 + 1] = ny / l; no[i * 3 + 2] = nz / l;
@@ -299,4 +312,7 @@ function build(T, mesh, rig, A) {
   rig.body.add(skin);
   rig.structural.forEach((o) => { o.visible = false; });
   rig.proc.forEach((o) => { o.visible = false; });
+  if (A.skirt) for (const leg of rig.legs) {
+    leg.knee.traverse(o => { if (!rig.proc.includes(o)) o.visible = true; });
+  }
 }

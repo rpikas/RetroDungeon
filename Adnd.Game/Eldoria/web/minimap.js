@@ -3,6 +3,7 @@
 import { CITY, PLACES, ROADS, STATIONS, DUNGEON_ENTRANCE, HALAS, halasDist } from './citylayout.js';
 import { mountainRise, everfrostSnow } from './landmarks.js';
 import { everfrostPaths, everfrostMasks, everfrostLabel } from './everfrost.js';
+import { zoneMap } from './zones.js';
 import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
 import { QEYNOS, QEYNOS_BLACKBURROW, QEYNOS_SPOTS, SUREFALL, NORTH_QEYNOS, KARANA, KARANA_SITES, qeynosLand, qeynosRoadDist, qeynosMountainRise } from './qeynos.js';
 
@@ -133,6 +134,23 @@ function drawStations(g, sx, sz, k, labelSize) {
   }
 }
 
+// Zone boundaries as dashed gold lines; zone names are written on the world map only.
+function drawZones(g, sx, sz, k, labelSize) {
+  const { edges, labels } = zoneMap();
+  g.save();
+  g.setLineDash([6, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255, 214, 90, 0.9)';
+  g.beginPath();
+  for (const [x1, z1, x2, z2] of edges) { g.moveTo(sx + x1 * k, sz + z1 * k); g.lineTo(sx + x2 * k, sz + z2 * k); }
+  g.stroke();
+  g.restore();
+  if (!labelSize) return;
+  g.font = `italic bold ${labelSize}px Georgia, serif`; g.textAlign = 'center';
+  for (const l of labels) {
+    g.lineWidth = 3; g.strokeStyle = 'rgba(20, 14, 0, 0.85)'; g.strokeText(l.name.toUpperCase(), sx + l.x * k, sz + l.z * k);
+    g.fillStyle = l.color; g.fillText(l.name.toUpperCase(), sx + l.x * k, sz + l.z * k);
+  }
+}
+
 function drawArrow(g, x, y, yaw, s) {
   g.save();
   g.translate(x, y);
@@ -200,6 +218,7 @@ export function createMinimap(world) {
     const f = Math.min(1, Math.max(0, (wzoom - 1) / 1.5));
     const sx = WORLD_SIZE / 2 - p.x * f * k, sz = WORLD_SIZE / 2 - p.z * f * k;
     bg.drawImage(terrain, sx - span / 2 * k, sz - span / 2 * k, span * k, span * k);
+    drawZones(bg, sx, sz, k, 11);
     drawRoads(bg, sx, sz, k);
     drawCity(bg, sx, sz, k, 16, wzoom >= 3);
     drawStations(bg, sx, sz, k, 14);
@@ -223,6 +242,7 @@ export function createMinimap(world) {
     const dx = (cx - p.x) / CELL * px, dz = (cz - p.z) / CELL * px;
     g.drawImage(cache, SIZE / 2 + dx - CELLS * px / 2, SIZE / 2 + dz - CELLS * px / 2, CELLS * px, CELLS * px);
     const sx = SIZE / 2 - p.x / CELL * px, sz = SIZE / 2 - p.z / CELL * px;
+    drawZones(g, sx, sz, px / CELL, 0);
     drawRoads(g, sx, sz, px / CELL);
     drawCity(g, sx, sz, px / CELL, 12, true);
     drawStations(g, sx, sz, px / CELL, 10);

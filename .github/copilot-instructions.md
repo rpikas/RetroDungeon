@@ -27,6 +27,8 @@
 - When resolving monster artwork filenames, also try variants with commas removed from monster names (e.g., 'Ape, Carnevourus' -> 'ApeCarnevourus').
 - AD&D monsters missing an encounter picture: prefer extracting the illustration from Adnd.Game\Assets\Rules\AD&D Monster Manual.pdf; otherwise create a PNG in the same style. Save as Adnd.Game\Assets\Monsters\MM1\<NameWithoutCommasOrSpaces>MM.png (e.g. PorcupineGiantMM.png).
 ## General Rules
+- When asked to make a monster's 3D model more like its 2D picture, first list the visible differences between the current model and the reference, as for the Copper Dragon, Rust Monster and Goblin.
+- For Eldoria 3D model and animation updates, aim for greater photorealism. Make 10 refinement passes, inspecting renders from multiple angles and comparing silhouettes to available references before settling for a result.
 - Append every new instruction the user gives to "ai instructions" in the repo root, verbatim, separated by a blank line and hard-wrapped at 100 characters per line.
 - When an implementation change affects the Wizardry comparison Excel (Adnd.Game\Assets\Rules\Wixardry rules\Wizardry-vs-RetroDungeon.xlsx), update the Excel in the same change.
 - Every character appearance detail (face, hair, beard, tattoo, piercing, demeanor, body) must also be reflected in Eldoria (Adnd.Game\Eldoria\web\figure.js and the party data sent from EldoriaForm.SendParty).

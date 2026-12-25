@@ -1117,7 +1117,8 @@ public sealed class EldoriaForm : Form
             {
                 outcome = charGroups != null
                     ? _combat.StartEncounterWithGroupCounts(this, charGroups, party, _characterRepository, dungeonLevel)
-                    : _combat.StartEncounter(this, found.Name, count, party, _characterRepository, dungeon ? dungeonLevel : null);
+                    : _combat.StartEncounter(this, found.Name, count, party, _characterRepository, dungeon ? dungeonLevel : null,
+                        selectedTemplate: found);
             }
             finally
             {

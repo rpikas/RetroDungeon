@@ -2,6 +2,7 @@ using Adnd.Core.Config;
 using Adnd.Core.Combat.Sessions;
 using Adnd.Core.Items;
 using Adnd.Core.Monsters;
+using Adnd.Data.Encounters.Factories;
 using Adnd.Data.Items;
 using Adnd.Data.Monsters;
 using Xunit;
@@ -96,6 +97,25 @@ public class EqConversionTests
         var names = items.Select(i => i.Name).ToHashSet();
         foreach (var name in monsters.SelectMany(m => m.Drops.Select(d => d.Item).Concat(m.DropTables.SelectMany(t => t.Items.Select(i => i.Item)))))
             Assert.Contains(name, names);
+    }
+
+    [Fact]
+    public void EncounterLinkUsesTheRecordedWikiPageRatherThanTheDisplayName()
+    {
+        var mob = new EqMonsterJsonModel { Name = "Giant Rat", WikiUrl = "https://wiki.project1999.com/A_Giant_Rat" };
+        var monster = EqMonsterImporter.Convert(mob, new GameRules());
+        var encounter = new EncounterMonsterFactory().CreateGroup(mob.Name, 1, "default", null, monster);
+        Assert.Equal(mob.WikiUrl, Assert.Single(encounter).Template.EqOriginal?.WikiUrl?.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("file:///monster.html")]
+    [InlineData("https://wiki.project1999.com.example.org/A_Gnoll")]
+    public void EncounterLinkIgnoresMissingOrNonWikiPages(string url)
+    {
+        var monster = EqMonsterImporter.Convert(new EqMonsterJsonModel { Name = "Gnoll", WikiUrl = url }, new GameRules());
+        Assert.Null(monster.EqOriginal?.WikiUrl);
     }
 
     [Fact]

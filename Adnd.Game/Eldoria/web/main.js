@@ -6,7 +6,7 @@ import { preloadHeads } from './realhead.js';
 preloadHeads();
 import { bridge } from './bridge.js';
 import { layout } from './layout.js';
-import { createCreature } from './creatures.js';
+import { createCreature, encounterClass } from './creatures.js';
 import { createCombatFx } from './combatfx.js';
 import { createMinimap } from './minimap.js';
 import { createCity } from './city.js';
@@ -15,6 +15,7 @@ import { createMountain } from './mountain.js';
 import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
 import { createDungeon, createEntrance } from './dungeon.js';
 import { BLACKBURROW_ENTRANCE, blackburrowLevel, createBlackburrowEntrance } from './blackburrow.js';
+import { zoneAt } from './zones.js';
 import { QEYNOS_BLACKBURROW, QEYNOS_BOOK, NORTH_QEYNOS, KARANA_SITES, createQeynos, qeynosLand, qeynosZone } from './qeynos.js';
 import { everfrostSnow } from './landmarks.js';
 import { createDungeonMap } from './dungeonmap.js';
@@ -627,6 +628,29 @@ function sizedCreature(name, art, sizes) {
   }
   return m;
 }
+function encounterRanks(names) {
+  const fighters = [], others = [], casters = [];
+  names.forEach((name, i) => {
+    const cls = encounterClass(name);
+    if (['Fighter', 'Paladin', 'Ranger'].includes(cls)) fighters.push(i);
+    else if (['MagicUser', 'Illusionist', 'Cleric', 'Druid', 'Bard'].includes(cls)) casters.push(i);
+    else others.push(i);
+  });
+  if (!fighters.length || !casters.length) return null;
+
+  // Assign positions by combat index, never reorder the targets used by combat effects.
+  const slots = [];
+  let row = 0;
+  for (const rank of [fighters.concat(others), casters]) {
+    for (let start = 0; start < rank.length; start += 4) {
+      const width = Math.min(4, rank.length - start);
+      for (let j = 0; j < width; j++) slots[rank[start + j]] = { row, side: j - (width - 1) / 2 };
+      row++;
+    }
+  }
+  return { slots, rows: row };
+}
+
 function showMonsters(name, count, groups, art, sizes) {
   clearMonsters();
   if (!party) return;
@@ -665,11 +689,16 @@ function showMonsters(name, count, groups, art, sizes) {
     fx = best.dx; fz = best.dz; free = best.room;
     showMonsters.reach = reach;
   }
+  const ranks = groups?.length ? encounterRanks(names.slice(0, shown)) : null;
+  const far = Math.max(2.5, free - 0.8);
+  // In short rooms bring the first rank closer instead of stacking casters on top of it.
+  const front = ranks ? Math.max(1.5, Math.min(ahead, far - 1.8 * (ranks.rows - 1))) : ahead;
+  const gap = ranks ? Math.min(3.5, (far - front) / (ranks.rows - 1)) : 3.5;
   for (let i = 0; i < shown; i++) {
-    const side = (i % 4) - (Math.min(shown, 4) - 1) / 2;
-    const row = Math.floor(i / 4);
+    const side = ranks ? ranks.slots[i].side : (i % 4) - (Math.min(shown, 4) - 1) / 2;
+    const row = ranks ? ranks.slots[i].row : Math.floor(i / 4);
     const spread = dungeon ? 1.8 : big ? 5 : 2.8;
-    const dist = Math.min(ahead + row * 3.5, Math.max(2.5, free - 0.8));
+    const dist = Math.min(front + row * gap, far);
     let x = origin.x + fx * dist - fz * side * spread;
     let z = origin.z + fz * dist + fx * side * spread;
     if (dungeon) {
@@ -1371,7 +1400,7 @@ function tickFlight(dt) {
     if (!party.dead[i]) fig.rotation.set(0, f.hd, 0);
   });
   world.update(dt, party.leader.position);
-  posLabel.textContent = `Flying · ${x.toFixed(0)}, ${z.toFixed(0)}`;
+  posLabel.textContent = `Zone: ${zoneAt(x, z)}\nFlying · ${x.toFixed(0)}, ${z.toFixed(0)}`;
   sinceReport += dt;
   if (sinceReport > 1) { sinceReport = 0; bridge.post({ type: 'position', x, z }); }
 
@@ -1882,7 +1911,7 @@ function frame() {
 
     const target = party.leader.position;
     sinceReport += dt;
-    posLabel.textContent = `Position ${target.x.toFixed(0)}, ${target.z.toFixed(0)} · ${world.biomeAt(target.x, target.z)} · ${world.terrainAt(target.x, target.z)}`;
+    posLabel.textContent = `Zone: ${zoneAt(target.x, target.z)}\nPosition ${target.x.toFixed(0)}, ${target.z.toFixed(0)} · ${world.biomeAt(target.x, target.z)} · ${world.terrainAt(target.x, target.z)}`;
     if (sinceReport > 1) {
       sinceReport = 0;
       bridge.post({ type: 'position', x: target.x, z: target.z });

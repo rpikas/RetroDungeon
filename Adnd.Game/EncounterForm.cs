@@ -2945,6 +2945,13 @@ public sealed class EncounterForm : Form
     {
         var text = BuildEncounterInfoText();
         var mmEntries = new List<(string ButtonText, string MonsterName, string ImagePath)>();
+        var wikiEntries = new Dictionary<Uri, string>();
+
+        void AddWikiLink(Monster? template)
+        {
+            if (template is { Source: Sources.EQ, EqOriginal.WikiUrl: { } wiki })
+                wikiEntries.TryAdd(wiki, template.Name);
+        }
 
         if (_session != null)
         {
@@ -2955,7 +2962,9 @@ public sealed class EncounterForm : Form
 
             foreach (var group in groups)
             {
-                var templateName = group.FirstOrDefault()?.Template?.Name;
+                var template = group.First().Template;
+                AddWikiLink(template);
+                var templateName = template?.Name;
                 if (string.IsNullOrWhiteSpace(templateName))
                     continue;
 
@@ -2968,6 +2977,7 @@ public sealed class EncounterForm : Form
         }
         else
         {
+            AddWikiLink(_singleMonsterTemplate);
             var mmMonsterName = ResolveEncounterMonsterNameForMmArt();
             var mmImagePath = TryFindMonsterMmImagePath(mmMonsterName);
             if (!string.IsNullOrWhiteSpace(mmImagePath))
@@ -2987,6 +2997,8 @@ public sealed class EncounterForm : Form
 
         form.KeyDown += (_, e) =>
         {
+            if (e.KeyCode == Keys.Enter && form.ActiveControl is LinkLabel)
+                return;
             if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Escape)
             {
                 form.DialogResult = DialogResult.OK;
@@ -3019,6 +3031,30 @@ public sealed class EncounterForm : Form
             WrapContents = true,
             AutoScroll = true
         };
+
+        foreach (var (wiki, name) in wikiEntries)
+        {
+            var link = new LinkLabel
+            {
+                Text = $"{name} on Project 1999",
+                AutoSize = true,
+                UseMnemonic = false,
+                Margin = new Padding(0, 5, 12, 5)
+            };
+            link.LinkClicked += (_, _) =>
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(wiki.AbsoluteUri) { UseShellExecute = true });
+                    link.LinkVisited = true;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    ViewerMessage.Say(form, "Project 1999", $"Could not open the browser.\n{wiki.AbsoluteUri}", null);
+                }
+            };
+            buttonsPanel.Controls.Add(link);
+        }
 
         foreach (var entry in mmEntries)
         {

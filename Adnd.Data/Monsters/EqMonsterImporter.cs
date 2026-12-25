@@ -53,7 +53,12 @@ public static class EqMonsterImporter
         }
         monster.EqLevel = (int)Math.Round((eq.LevelMin + eq.LevelMax) / 2.0, MidpointRounding.AwayFromZero);
         monster.EqOriginal = new EqOriginalStats(eq.LevelMin, eq.LevelMax, eq.ArmorClass, eq.HitPointsMin, eq.HitPointsMax,
-            eq.Attacks.Select(a => (a.Name, a.DamageMin, a.DamageMax)).ToList(), rules.EqLevelFactor, rules.EqACFactor, rules.EqDamageFactor);
+            eq.Attacks.Select(a => (a.Name, a.DamageMin, a.DamageMax)).ToList(), rules.EqLevelFactor, rules.EqACFactor, rules.EqDamageFactor)
+        {
+            WikiUrl = Uri.TryCreate(eq.WikiUrl, UriKind.Absolute, out var wiki)
+                && wiki.Scheme == Uri.UriSchemeHttps && wiki.Host == "wiki.project1999.com"
+                && wiki.IsDefaultPort && wiki.UserInfo.Length == 0 && wiki.AbsolutePath.Length > 1 ? wiki : null
+        };
         monster.DungeonLevel = 0;
         return monster;
     }

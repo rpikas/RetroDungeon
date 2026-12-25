@@ -209,7 +209,7 @@ function shapeWeights(ctx) {
 }
 
 // The hair assets leave bare patches (temples, crown). Paint the scalp skin in the hair colour so nothing shows through.
-function paintScalp(T, mesh, top, hairColor, skinFactor) {
+function paintScalp(T, mesh, top, hairColor, skinFactor, covered) {
   const geo = mesh.geometry.clone();
   const pos = geo.attributes.position;
   let minZ = Infinity, maxZ = -Infinity;
@@ -223,7 +223,7 @@ function paintScalp(T, mesh, top, hairColor, skinFactor) {
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i), z = pos.getZ(i);
     const crown = smooth(top - 0.07, top - 0.065, y) * smooth(zFront, zFront - 0.03, z);   // not the forehead
-    const sides = 0;   // temples keep plain skin: the painted colour never matched the texture
+    const sides = covered ? smooth(top - 0.165, top - 0.137, y) * smooth(zFront, zFront - 0.06, z) : 0;
     const t = Math.max(crown, sides);
     for (let k = 0; k < 3; k++) col[i * 3 + k] = 1 + (target[k] - 1) * t;
   }
@@ -266,14 +266,16 @@ function realize(T, head, ctx) {
       if (i !== undefined) mesh.morphTargetInfluences[i] = v;
     }
   };
+  let skull;
   for (const p of parts) {
     const m = new T.Mesh(p.geometry, p.mesh.material);
+    if (p.isBody) skull = m;
     m.name = p.name;
     m.morphTargetDictionary = p.mesh.morphTargetDictionary;
     m.morphTargetInfluences = p.mesh.morphTargetInfluences ? p.mesh.morphTargetInfluences.map(() => 0) : undefined;
     const kind = p.isBody ? 'skin' : p.name === 'eyes' ? 'eyes' : (p.name === 'brows' || p.name === 'lashes') ? 'hair' : 'plain';
     prep(m, kind);
-    if (p.isBody && hairFile(ctx)) paintScalp(T, m, top, ctx.hairColor, skinFactor);
+    if (p.isBody && !ctx.bald) paintScalp(T, m, top, ctx.hairColor, skinFactor, ctx.covered);
     if (p.name === 'brows' || p.name === 'lashes') { m.material.alphaTest = 0.3; }
     apply(m);
     group.add(m);
@@ -362,7 +364,33 @@ function realize(T, head, ctx) {
   // hats are built around the procedural skull centre; move them onto the real skull (the nose is left out of its depth)
   const skullZ = (minZ + (maxZ - minZ - 0.025) / 2 - neckZ) * k;
   const markZ = (minZ + 0.75 * (maxZ - minZ) - neckZ) * k - 0.06;
-  head.children.forEach((c) => { if (c.userData.part === 'skin') c.visible = false; else if (c.userData.part === 'mark') { c.position.z += markZ; c.position.y -= 0.025; } else if (c.userData.part === 'hat') { c.position.y -= 0.01; c.position.z += skullZ; c.scale.x *= 1.1; c.scale.z *= 1.25; if (!c.userData.helm) { c.scale.y *= 1.15; } } });
+  // Race and face morphs can raise the crown or push the back of the skull out past the base mesh.
+  const crown = new T.Box3(), v = new T.Vector3();
+  if (head.children.some(c => c.userData.part === 'hat' && c.isGroup)) {
+    for (let i = 0; i < bp.count; i++) {
+      if (bp.getY(i) < top - 0.15) continue;
+      skull.getVertexPosition(i, v).multiplyScalar(k).add(group.position);
+      if (v.y > 0.017) crown.expandByPoint(v);
+    }
+  }
+  head.children.forEach(c => {
+    if (c.userData.part === 'skin') c.visible = false;
+    else if (c.userData.part === 'mark') { c.position.z += markZ; c.position.y -= 0.025; }
+    else if (c.userData.part === 'hat' && c.isGroup && !crown.isEmpty()) {
+      const helm = c.userData.helm;
+      c.position.y -= 0.01;
+      c.position.z += (crown.min.z + crown.max.z) / 2;
+      c.scale.x *= Math.max(0.085, crown.max.x, -crown.min.x) / (helm ? 0.093 : 0.088);
+      c.scale.z *= (crown.max.z - crown.min.z) / (helm ? 0.213 : 0.204);
+      c.scale.y *= (crown.max.y + 0.01) / (helm ? 0.122 : 0.119);
+    } else if (c.userData.part === 'hat') {
+      c.position.y -= 0.01;
+      c.position.z += skullZ;
+      c.scale.x *= 1.1;
+      c.scale.z *= 1.25;
+      c.scale.y *= 1.15;
+    }
+  });
   (ctx.neckBits ?? []).forEach((c) => { c.visible = false; });
 }
 

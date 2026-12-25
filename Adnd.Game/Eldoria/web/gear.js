@@ -177,18 +177,121 @@ export function buildShield(T, kit, color, plain) {
   return g;
 }
 
+function turned(T, profile, shape) {
+  const geo = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 64);
+  if (shape) {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      p.setXYZ(i, ...shape(x, y, z, Math.atan2(x, z), Math.hypot(x, z)));
+    }
+    geo.computeVertexNormals();
+  }
+  return geo;
+}
+
+export function buildHat(T, kit, kind, fabric) {
+  const g = new T.Group();
+  const { add, leather, gold, mat } = kit;
+  const band = leather(0x452c1d);
+  if (kind === 'Turban') {
+    add(g, turned(T, [[0.092, 0.039], [0.106, 0.086], [0.094, 0.129], [0.064, 0.157], [0, 0.168]]), fabric);
+    for (let i = 0; i < 6; i++) {
+      const sign = i % 2 ? 1 : -1;
+      const r = 0.113 - 0.0016 * i * i, h = 0.046 + i * 0.019;
+      add(g, turned(T, [[r - 0.024, -0.019], [r, -0.02], [r + 0.008, -0.014], [r + 0.01, 0],
+        [r + 0.007, 0.009], [r + 0.008, 0.014], [r, 0.021], [r - 0.023, 0.023]],
+      (x, y, z, a) => [x, h + y + sign * x * 0.23 + 0.012 * Math.cos(a) + 0.003 * Math.sin(5 * a + i), z]), fabric);
+    }
+    add(g, new T.SphereGeometry(0.016, 20, 14), gold(), 0, 0.087, 0.126).scale.set(1, 1.32, 0.45);
+    add(g, new T.OctahedronGeometry(0.012, 1), mat(null, 0x8e1e26, { roughness: 0.18 }), 0, 0.087, 0.132);
+    return g;
+  }
+  const wizard = kind === 'Wizard', feather = kind === 'Feather', cap = kind === 'Cap';
+  const radius = wizard ? 0.215 : feather ? 0.149 : cap ? 0.108 : 0.193;
+  const brim = (x, y, z, a, r) => {
+    const f = Math.max(0, (r - 0.093) / (radius - 0.093));
+    const wave = cap ? -0.024 * Math.max(0, Math.cos(a)) ** 6 :
+      feather ? 0.048 * Math.max(0, Math.sin(a)) ** 3 + 0.009 * Math.cos(2 * a) :
+      0.011 * Math.sin(3 * a + 0.4) - 0.014 * Math.cos(2 * a);
+    return [x, y + f * wave, z + (cap ? f * 0.047 * Math.max(0, Math.cos(a)) ** 5 : 0)];
+  };
+  add(g, turned(T, [[0.088, 0.046], [radius - 0.004, 0.042], [radius, 0.045],
+    [radius - 0.001, 0.049], [radius - 0.006, 0.051], [0.093, 0.054]], brim), fabric);
+  const profile = wizard ? [[0.11, 0.048], [0.106, 0.089], [0.096, 0.115], [0.097, 0.126],
+    [0.085, 0.143], [0.073, 0.203], [0.061, 0.235], [0.062, 0.245], [0.045, 0.271],
+    [0.031, 0.309], [0.017, 0.338], [0, 0.361]] :
+    cap ? [[0.102, 0.036], [0.106, 0.064], [0.098, 0.092], [0.075, 0.119], [0.04, 0.135], [0, 0.141]] :
+    [[0.108, 0.046], [0.106, 0.082], [0.098, 0.124], [0.093, 0.14], [0.081, 0.149], [0.059, 0.148], [0.034, 0.134], [0, 0.132]];
+  add(g, turned(T, profile, (x, y, z, a, r) => {
+    const bend = Math.max(0, (y - 0.12) / 0.241);
+    const fold = 1 + 0.024 * Math.sin(7 * a + 26 * y) * T.MathUtils.smoothstep(y, 0.078, 0.13);
+    return [x * fold + (wizard ? 0.112 * bend ** 3 : 0), y - (wizard ? 0.056 * bend ** 5 : 0)
+      + r * 0.038 * Math.sin(3 * a + y * 9), z * fold - (wizard ? 0.042 * bend : 0)];
+  }), fabric);
+  add(g, turned(T, [[0.104, 0.049], [0.111, 0.051], [0.11, cap ? 0.063 : 0.078], [0.104, cap ? 0.065 : 0.08]]), cap ? fabric : band);
+  if (wizard || feather) {
+    const clasp = add(g, new T.TorusGeometry(0.012, 0.0027, 8, 24), gold(), 0, 0.065, 0.112);
+    clasp.scale.x = 1.33;
+    add(g, new T.CylinderGeometry(0.0015, 0.0015, 0.019, 8), gold(), 0.007, 0.065, 0.114).rotation.z = Math.PI / 2;
+  }
+  if (feather) {
+    const path = new T.CatmullRomCurve3([[0.107, 0.057, 0.018], [0.125, 0.145, -0.026],
+      [0.159, 0.21, -0.09], [0.185, 0.227, -0.171]].map(p => new T.Vector3(...p)));
+    const vane = new T.PlaneGeometry(1, 1, 2, 36), p = vane.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.floor(i / 3) / 36, c = path.getPoint(t);
+      const w = (i % 3 - 1) * Math.sin(t * Math.PI) * (i % 11 === 0 ? 0.019 : 0.031);
+      p.setXYZ(i, c.x + w * 0.84, c.y + w * t, c.z + w * (1 - t) - Math.abs(w) * 0.48);
+    }
+    vane.computeVertexNormals();
+    add(g, vane, mat('cloth', 0x9f3027, { double: true }));
+    add(g, new T.TubeGeometry(path, 28, 0.0016, 6), leather(0xd4ad71));
+  }
+  return g;
+}
+
 export function buildHelm(T, kit, style) {
   const g = new T.Group();
-  const { add, steel, gold } = kit;
-  const dome = add(g, new T.SphereGeometry(0.122, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.43), steel(), 0, 0.01);   // rim stays above the eyes
-  dome.scale.set(1.06, 1.32, 1.12);
-  add(g, new T.TorusGeometry(0.126, 0.011, 8, 32), gold(), 0, 0.045).rotation.x = Math.PI / 2;
-  const nasal = add(g, new T.BoxGeometry(0.022, 0.135, 0.012), steel(), 0, -0.0225, 0.124);
-  nasal.rotation.x = 0.12;
-  for (const s of [-1, 1]) add(g, new T.BoxGeometry(0.012, 0.09, 0.07), steel(), s * 0.122, -0.002, 0.02); // cheek plates, hanging from the dome rim
+  const { add, steel, gold, leather } = kit;
+  const hide = style === 'leather', metal = hide ? leather(0x593421) : steel(0x98a4ad);
+  const edge = hide ? leather(0x342116) : steel(0x49525c);
+  const trim = style === 'crest' ? gold() : steel(0xc3ad82);
+  const fit = (x, y, z) => [x, y + 0.019 * z / 0.11 * (1 - T.MathUtils.smoothstep(y, 0.04, 0.13)), z];
+  add(g, turned(T, [[0.105, 0.009], [0.11, 0.034], [0.106, 0.067], [0.093, 0.097],
+    [0.074, 0.119], [0.046, 0.135], [0.018, 0.142], [0, 0.144]], fit), metal);
+  add(g, turned(T, [[0.099, 0.011], [0.112, 0.008], [0.114, 0.012], [0.113, 0.032], [0.107, 0.036]], fit), edge);
+  for (let i = 0; i < 14; i++) {
+    const a = i * Math.PI / 7;
+    add(g, new T.SphereGeometry(0.0038, 10, 8), trim, 0.113 * Math.sin(a), 0.021 + 0.019 * Math.cos(a), 0.113 * Math.cos(a));
+  }
+  if (!hide) {
+    const nasal = new T.Shape();
+    nasal.moveTo(-0.016, 0.049); nasal.lineTo(-0.008, 0.015); nasal.lineTo(-0.01, -0.044);
+    nasal.quadraticCurveTo(0, -0.058, 0.01, -0.044); nasal.lineTo(0.008, 0.015); nasal.lineTo(0.016, 0.049);
+    add(g, extrude(T, nasal, 0.006), metal, 0, 0, 0.118).rotation.x = -0.11;
+  }
+  for (const side of [-1, 1]) {
+    const guard = new T.Shape();
+    guard.moveTo(-0.041, 0.02); guard.lineTo(0.041, 0.02); guard.lineTo(0.036, -0.034);
+    guard.quadraticCurveTo(0.025, -0.058, -0.019, -0.087); guard.lineTo(-0.04, -0.068);
+    const cheek = add(g, extrude(T, guard, 0.007), metal, side * 0.096, 0, 0.025);
+    cheek.rotation.set(0, side * 1.26, side * -0.12, 'YXZ');
+    cheek.scale.x = side;
+    add(g, new T.SphereGeometry(0.006, 12, 8), trim, side * 0.102, 0.003, 0.036);
+  }
+  if (style === 'spiked') add(g, new T.ConeGeometry(0.022, 0.09, 20), metal, 0, 0.18);
   if (style === 'crest') {
-    const crest = add(g, new T.CylinderGeometry(0.01, 0.02, 0.2, 10), kit.mat('cloth', 0xb03a2e), 0, 0.15, -0.02);
-    crest.rotation.x = -0.3;
+    const plume = kit.cloth(0x942322, true);
+    const crest = add(g, new T.TorusGeometry(0.131, 0.037, 16, 48, 2.38), plume, 0, 0.029);
+    crest.rotation.set(0, Math.PI / 2, 0.18);
+    crest.scale.set(1, 1.08, 0.42);
+    for (const a of [0, 2.38]) {
+      const cap = add(crest, new T.CircleGeometry(0.037, 16), plume, 0.131 * Math.cos(a), 0.131 * Math.sin(a));
+      cap.rotation.set(Math.PI / 2, 0, a, 'ZXY');
+    }
+    const ridge = add(g, new T.TorusGeometry(0.111, 0.012, 10, 36, 2.8), trim, 0, 0.029);
+    ridge.rotation.set(0, Math.PI / 2, 0.14);
   }
   return g;
 }

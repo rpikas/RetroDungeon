@@ -2,7 +2,10 @@ namespace Adnd.Core.Monsters;
 
 /// <summary>The unconverted EverQuest stat block of a monster plus the factors used for the conversion. The EQ JSON files are never modified by the conversion, so reverting means loading these (or the JSON) again.</summary>
 public record EqOriginalStats(int LevelMin, int LevelMax, int ArmorClass, int HitPointsMin, int HitPointsMax,
-    IReadOnlyList<(string Name, int DamageMin, int DamageMax)> Attacks, double LevelFactor, double ACFactor, double DamageFactor);
+    IReadOnlyList<(string Name, int DamageMin, int DamageMax)> Attacks, double LevelFactor, double ACFactor, double DamageFactor)
+{
+    public Uri? WikiUrl { get; init; }
+}
 
 /// <summary>Converts EverQuest monster statistics to AD&D using the EqLevelFactor, EqACFactor and EqDamageFactor settings.</summary>
 public static class EqConversion
