@@ -11477,3 +11477,9 @@ alias run run program
 create defining alias, try to create scripts so i dont have to use tokens when i use the alias
 
 alias cc create a commit comment
+
+alias commit commit then sync
+
+i mean alias commit commit with a nice comment then sync
+
+save to alias so they can be used even in other sessions

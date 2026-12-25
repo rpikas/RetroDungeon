@@ -37,5 +37,6 @@
 - When a Wizardry monster or monster rule changes (Adnd.Data\Monsters\Wizardry.json, monster abilities, art), also rebuild the monster manual docs\Wizardry-Monster-Manual.docx with python docs\build-wizardry-monster-manual.py.
 - Aliases: when the user types "alias <Alias name> <What it should do>" (e.g. "alias run <stop and then run>"), remember that alias; afterwards typing just the alias name must perform the defined action (e.g. "run" = stop the program, then run it). Persist aliases in this section.
 - Typing "alias" with no arguments must list all defined aliases (name and action).
-- Defined aliases: `run` = run program.
+- Defined aliases (auto-loaded in every session): script aliases `run`, `cc`, `sync` live in aliases.json (run via .\alias.ps1 <name>); AI-handled alias `commit` is described below. When the user types an alias name, run it (or follow its description) instead of asking.
 - Aliases are executed by the local script alias.ps1 (definitions in aliases.json, repo root) so no AI tokens are needed: when the user defines or changes an alias, update aliases.json (or run .\alias.ps1 alias <name> <command>) with a real PowerShell command, and run aliases via .\alias.ps1 <name>; `.\alias.ps1` lists them.
+- AI-handled alias `commit` (needs a written message, so not in aliases.json): review the changes, stage all, commit with a clear descriptive message (with the Copilot co-author trailer), then run `.\alias.ps1 sync`. `cc` is the token-free version with an auto-generated message.
