@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Adnd.Core.Characters;
 using Adnd.Core.Config;
@@ -1227,6 +1227,18 @@ public class PartyMenu
     {
         var bridge = new Adnd.Game.Viewer.TabletopViewerBridge();
         var session = new Adnd.Game.Viewer.TavernSession(_repo, _partyRepo, _partyRepo.Load());
+
+        if (!GameRulesProvider.Current.UIOldStyle && GameRulesProvider.Current.Rules == Ruleset.ADND)
+        {
+            // Modern UI: a clickable tavern (drag and drop, party sets, Leave button). The viewer, when
+            // it is running, keeps working through the same session.
+            void Publish() { if (bridge.Enabled) bridge.PublishTavern(session.Party(), session.Bench(), session.Prompt()); }
+            using var form = new TavernForm(session,
+                bridge.Enabled ? () => bridge.TryTakeCommandAsync() : null,
+                Publish);
+            form.ShowDialog();
+            return;
+        }
 
         Console.Clear();
         Console.WriteLine("=== TAVERN (tabletop) ===\n");

@@ -435,6 +435,8 @@ public sealed partial class MazeForm
         TermConsole.VisibleRows = rows;
 
         var lines = TermConsole.Snapshot();
+        if (TermConsole.CaretVisible)
+            lines[^1] += "_";
         var maxScroll = Math.Max(0, lines.Count - rows);
         TermConsole.Scrolled = Math.Min(TermConsole.Scrolled, maxScroll);
         var first = Math.Max(0, lines.Count - rows - TermConsole.Scrolled);

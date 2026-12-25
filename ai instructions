@@ -11483,3 +11483,10 @@ alias commit commit then sync
 i mean alias commit commit with a nice comment then sync
 
 save to alias so they can be used even in other sessions
+
+if using modern ui in adnd implement this [image: copilot-image-dc7c9b.png]
+
+Add a clickable Leave/Back button (modern button style) instead of only 'Press Esc'
+
+let it be possible to drag and drop charaters inbetween party and rosetr alls let it be possibe to
+save and load and delete a set of charaters in the party

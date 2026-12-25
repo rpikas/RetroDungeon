@@ -153,6 +153,10 @@ internal static class TermConsole
 
     private static long _lastPoll;
     private static bool _reading;
+    private static bool _caretShown;
+
+    /// <summary>True during the visible half of the blink while a typed line is being read; the window draws a caret then.</summary>
+    public static bool CaretVisible => Hosted && _lineDepth > 0 && Environment.TickCount64 / 500 % 2 == 0;
     private static int _lineDepth;
 
     /// <summary>True while the console is waiting for a single key (not a typed line), so a click may stand in for it.</summary>
@@ -187,6 +191,12 @@ internal static class TermConsole
                     throw new OperationCanceledException("The RetroDungeon window was closed.");
 
                 Application.DoEvents();
+                if (_lineDepth > 0 && CaretVisible != _caretShown)
+                {
+                    _caretShown = CaretVisible;
+                    _host?.Invalidate();
+                }
+
                 Thread.Sleep(5);
             }
         }

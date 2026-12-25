@@ -37,12 +37,14 @@ public sealed class TavernSession
     private readonly CharacterRepository _characters;
     private readonly PartyRepository _parties;
     private readonly Party _party;
+    private readonly PartySetRepository _sets;
 
-    public TavernSession(CharacterRepository characters, PartyRepository parties, Party party)
+    public TavernSession(CharacterRepository characters, PartyRepository parties, Party party, PartySetRepository? sets = null)
     {
         _characters = characters;
         _parties = parties;
         _party = party;
+        _sets = sets ?? new PartySetRepository();
     }
 
     /// <summary>Everyone who exists, party and bench alike, by name.</summary>
@@ -99,6 +101,49 @@ public sealed class TavernSession
             case "clearParty": return ClearParty();
             default: return false;
         }
+    }
+
+    /// <summary>Drag and drop: puts a character in the party (true) or on the bench (false). Returns true when something changed.</summary>
+    public bool Move(string name, bool toParty)
+    {
+        var inParty = _party.Members.Any(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
+        return inParty != toParty && Toggle(name);
+    }
+
+    public List<string> SetNames() => _sets.List();
+
+    public bool SaveSet(string name) => _sets.Save(name, Party().Select(c => c.Name));
+
+    public bool DeleteSet(string name) => _sets.Delete(name);
+
+    /// <summary>
+    /// Replaces the party with a saved set. Members who no longer exist, are out, or would break the
+    /// party rules are skipped; <paramref name="skipped"/> says how many. Returns false when there is no such set.
+    /// </summary>
+    public bool LoadSet(string name, out int skipped)
+    {
+        skipped = 0;
+        var saved = _sets.Load(name);
+        if (saved == null) return false;
+
+        var roster = Roster();
+        var picked = new List<Character>();
+        foreach (var member in saved)
+        {
+            if (picked.Count < PartySlots
+                && roster.TryGetValue(member, out var c)
+                && !c.HasStatus(CharacterStatus.Out)
+                && !picked.Contains(c)
+                && WizardryRules.CanJoinParty(c, picked))
+                picked.Add(c);
+            else
+                skipped++;
+        }
+
+        _party.Members.Clear();
+        _party.Members.AddRange(picked.Select(c => c.Name));
+        Save();
+        return true;
     }
 
     private bool Toggle(string name)
