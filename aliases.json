@@ -1,0 +1,4 @@
+{
+  "run": "Get-Process Adnd.Game -ErrorAction SilentlyContinue | Stop-Process -Force; dotnet run --project Adnd.Game\\Adnd.Game.csproj",
+  "cc": "$f = git status --porcelain | ForEach-Object { ($_.Substring(3) -split \"/\")[-1] }; if (-not $f) { \"Nothing to commit.\"; return }; git add -A; $m = \"Update \" + (($f | Select-Object -First 5) -join \", \") + $(if ($f.Count -gt 5) { \" (+\" + ($f.Count - 5) + \" more)\" }); git commit -m $m -m \"Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\""
+}

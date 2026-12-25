@@ -11465,3 +11465,15 @@ make the 3d model be more like the 2 d picure for berserker
 create 3d models for all monsters that currenlyt have a picture but only looks like a big ball
 
 this is the frost giant that should be used in adnd [image: copilot-image-e8dea9.png]
+
+general rule i want to be able to define alias by typing alias <Alias name> <What it should do> so
+for example if i type alias run <stop and then run> i want the alias run to be created. so when i
+justy type run after that the program should run
+
+i want the command alias to lista all alias
+
+alias run run program
+
+create defining alias, try to create scripts so i dont have to use tokens when i use the alias
+
+alias cc create a commit comment

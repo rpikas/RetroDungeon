@@ -35,3 +35,7 @@
 - When a 3D model used in docs\Adnd-Monster-Manual-Eldorian.docx is updated, also update that doc (regenerate the Eldoria 3D picture for the affected monster).
 - When a Wizardry rule changes, also update the player handbook docs\Wizardry-Player-Handbook.docx: edit docs\build-wizardry-player-handbook.py (and the Markdown handbooks it reads) and rerun it (python docs\build-wizardry-player-handbook.py).
 - When a Wizardry monster or monster rule changes (Adnd.Data\Monsters\Wizardry.json, monster abilities, art), also rebuild the monster manual docs\Wizardry-Monster-Manual.docx with python docs\build-wizardry-monster-manual.py.
+- Aliases: when the user types "alias <Alias name> <What it should do>" (e.g. "alias run <stop and then run>"), remember that alias; afterwards typing just the alias name must perform the defined action (e.g. "run" = stop the program, then run it). Persist aliases in this section.
+- Typing "alias" with no arguments must list all defined aliases (name and action).
+- Defined aliases: `run` = run program.
+- Aliases are executed by the local script alias.ps1 (definitions in aliases.json, repo root) so no AI tokens are needed: when the user defines or changes an alias, update aliases.json (or run .\alias.ps1 alias <name> <command>) with a real PowerShell command, and run aliases via .\alias.ps1 <name>; `.\alias.ps1` lists them.
