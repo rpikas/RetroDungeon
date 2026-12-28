@@ -11,6 +11,7 @@ using Adnd.Core.Monsters;
 using Adnd.Core.Spells;
 using Adnd.Core.Spells.Casting;
 using Adnd.Data.Spells;
+using Adnd.Game.Combat;
 using Adnd.Game.Viewer;
 using ImageSharpImage = SixLabors.ImageSharp.Image;
 using ImageSharpRgba32 = SixLabors.ImageSharp.PixelFormats.Rgba32;
@@ -2819,7 +2820,9 @@ public sealed class EncounterForm : Form
             ? _monsterName.ToUpperInvariant() + "S"
             : _monsterName.ToUpperInvariant();
 
-        _headerLabel.Text = $"1)  {_monsterCount}  {headerMonsterName}{asleepText}{entangledText}{panickedText}{fearedText}{turnedText}{blindText}{confusedText}{stunnedText}{slowedText}{paralyzedText}{unconsciousText}{mazedText}{charmedText}{surpriseText}";
+        var details = $"{asleepText}{entangledText}{panickedText}{fearedText}{turnedText}{blindText}{confusedText}{stunnedText}{slowedText}{paralyzedText}{unconsciousText}{mazedText}{charmedText}{surpriseText}";
+        _headerLabel.Text = EncounterHeader.Format(
+            _monsterCount, headerMonsterName, _multipleGroups && _monsterImages.Count == 1, details);
 
         if (_currentIndex >= 0 && _currentIndex < _party.Count)
         {

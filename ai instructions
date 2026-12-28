@@ -11565,3 +11565,9 @@ Populate Castle Ravenloft in regions
    • Implement Strahd defeat and data-defined victory conditions.
    • Add the optional reunification ending only after core castle behavior is stable.
    • Validate that completion and failure states survive save/load.
+
+I think it should be 1) 1 Vampire, not 1) 1 1 Vampire.
+
+Why is there only one char fighting the monster there should be 5
+
+when leaving ravenloft the canstel screen blinks a few times

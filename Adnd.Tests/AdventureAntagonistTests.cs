@@ -116,6 +116,7 @@ public sealed class AdventureAntagonistTests : IDisposable
     [Fact]
     public void A_lone_member_is_singled_out_and_the_party_holds_its_ground()
     {
+        _definition.Encounters.Single(e => e.Id == "STRAHD_AMBUSH").SinglePartyMember = true;
         _host.Party = [new Character { Name = "Ann" }, new Character { Name = "Bo" }];
         _host.Result = CombatOutcome.Defeat;
         var manager = At("OLD_ROAD");
@@ -125,6 +126,26 @@ public sealed class AdventureAntagonistTests : IDisposable
         Assert.Equal(AdventureMoveResult.Moved, manager.MoveTo("CROSSROADS"));
 
         Assert.Equal("Bo", Assert.Single(Assert.Single(_host.Fights).Fighters).Name);
+    }
+
+    [Theory]
+    [InlineData(CombatOutcome.Victory, AdventureMoveResult.Moved)]
+    [InlineData(CombatOutcome.Escaped, AdventureMoveResult.Repelled)]
+    [InlineData(CombatOutcome.Defeat, AdventureMoveResult.Repelled)]
+    public void Strahd_ambush_includes_the_whole_party(CombatOutcome outcome, AdventureMoveResult expected)
+    {
+        _host.Party = new[] { "Ann", "Bo", "Cai", "Dee", "Eli" }
+            .Select(name => new Character { Name = name }).ToList();
+        _host.Result = outcome;
+        var manager = At("OLD_ROAD");
+        manager.State.Antagonists["STRAHD"].PlannedAttackTurn = 1;
+        _dice.Script(1);
+
+        Assert.Equal(expected, manager.MoveTo("CROSSROADS"));
+
+        var fight = Assert.Single(_host.Fights);
+        Assert.Equal("STRAHD_AMBUSH", fight.Id);
+        Assert.Equal(_host.Party, fight.Fighters);
     }
 
     [Fact]

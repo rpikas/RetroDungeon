@@ -31,7 +31,6 @@
   {
     "Id": "STRAHD_AMBUSH",
     "AntagonistId": "STRAHD",
-    "SinglePartyMember": true,
     "MaxRounds": 5,
     "WithdrawAtHitPointPercent": 25,
     "Groups": [ { "MonsterId": "Vampire", "CountExpression": "1" } ]

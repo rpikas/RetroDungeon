@@ -37,15 +37,18 @@ internal static class TermConsole
     public static string? CityPicture
     {
         get => _cityPicture;
-        set
+        set => SetCityPicture(value, updateImmediately: true);
+    }
+
+    internal static void SetCityPicture(string? value, bool updateImmediately)
+    {
+        _cityPicture = value;
+        if (value == null) SideLines = null;
+        if (_host is { IsDisposed: false, IsHandleCreated: true } host)
         {
-            _cityPicture = value;
-            if (value == null) SideLines = null;
-            if (_host is { IsDisposed: false, IsHandleCreated: true } host)
-            {
-                host.Invalidate();
+            host.Invalidate();
+            if (updateImmediately)
                 host.Update();
-            }
         }
     }
 

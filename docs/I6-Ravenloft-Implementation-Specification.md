@@ -260,6 +260,7 @@ Adnd.Game/Assets/Adventures/
   described by one of `RetreatForms`. One beaten in combat lies at `TombLocationId` for `TombHours`;
   interacting there in time (with `DestroyConditions` met) destroys it and runs `DestroyActions`,
   otherwise it rises again. `AntagonistController` holds these rules and uses the adventure's dice.
+  Strahd's ambush involves the whole party and lasts at most five rounds.
   Not yet used: goals do not steer behavior, and no guards are summoned to cover a retreat.
 
 Not yet supported: special castle encounters and party-size or flag modifiers to the chance.

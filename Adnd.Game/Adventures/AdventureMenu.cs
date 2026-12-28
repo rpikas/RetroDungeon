@@ -25,7 +25,7 @@ public sealed class AdventureMenu
     public void Show()
     {
         var picture = TermConsole.CityPicture;
-        TermConsole.CityPicture = null;
+        TermConsole.SetCityPicture(null, updateImmediately: false);
         try
         {
             Play();
@@ -36,7 +36,7 @@ public sealed class AdventureMenu
         }
         finally
         {
-            TermConsole.CityPicture = picture;
+            TermConsole.SetCityPicture(picture, updateImmediately: false);
         }
     }
 

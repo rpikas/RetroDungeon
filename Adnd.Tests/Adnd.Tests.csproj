@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Adnd.Core\Adnd.Core.csproj" />
     <ProjectReference Include="..\Adnd.Data\Adnd.Data.csproj" />
+    <Compile Include="..\Adnd.Game\Combat\EncounterHeader.cs" Link="EncounterHeader.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The shipped adventure content, so tests play what the game plays. -->
