@@ -36,6 +36,7 @@ internal class Program
         Application.SetCompatibleTextRenderingDefault(false);
         using var ruleAndDiceInfoLogger = RuleAndDiceInfoFileLogger.Start();
         RuleApplicationInfoRuntime.StartIfEnabled();
+        DiscordPresence.Start();
 
         ItemInstaller.Install();   // ← Kopierar items automatiskt
         SpellInstaller.Install();
@@ -44,6 +45,8 @@ internal class Program
 
         var main = new Adnd.Game.MainMenu();
         var host = MazeForm.CreateCityHost();
+        host.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? host.Icon;
+        host.Text = "RetroDungeon";
         var finished = false;
 
         host.Shown += async (_, _) =>
@@ -77,6 +80,7 @@ internal class Program
 
         DialogDrag.InstallGlobal();
         Application.Run(host);
+        DiscordPresence.Stop();
     }
 }
 

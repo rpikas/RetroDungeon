@@ -414,6 +414,7 @@ public class MainMenu
         ApplyEarSeekerDungeonEntryDeaths();
         RecalculatePartyCombatStateOnDungeonEntry();
         _dungeonMenu.Show(thinWalls, restartAt);
+        DiscordPresence.SetTown();
 
         // A new day starts only after the party leaves the maze.
         var party = _partyRepo.Load();

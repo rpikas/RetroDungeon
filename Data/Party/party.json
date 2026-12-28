@@ -1,9 +1,13 @@
 {
   "Members": [
-    "Rob2",
-    "hel"
+    "BILBO",
+    "Rodlas",
+    "hel",
+    "Dru",
+    "Nerara",
+    "test1"
   ],
-  "CurrentShopperIndex": -1,
+  "CurrentShopperIndex": 0,
   "DungeonDaysElapsed": 3,
   "TreasureFindingActive": false,
   "TreasureFindingStepsRemaining": 0,
@@ -11,5 +15,8 @@
   "TreasureFindingTargetX": -1,
   "TreasureFindingTargetY": -1,
   "TreasureFindingCopperPieces": 0,
-  "TreasureFindingGemCount": 0
+  "TreasureFindingGemCount": 0,
+  "LightStepsRemaining": 0,
+  "ContinualLightActive": false,
+  "FlySecondsRemaining": 0
 }

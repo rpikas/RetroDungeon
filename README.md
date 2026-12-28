@@ -1,4 +1,26 @@
-After donwload, Extract and opening AdndGame.slnx in Visual studio, right click on AdndGame and select as start up project
+<p align="center"><img src="Adnd.Game/Assets/RetroDungeon-icon.png" width="128" alt="RetroDungeon icon" /></p>
+
+# RetroDungeon
+
+A retro, party-based dungeon crawler for Windows. Build a party of up to six adventurers, shop in
+town, descend into the maze and fight monsters turn by turn, in the spirit of classic first-person
+RPGs such as Wizardry and Might and Magic.
+
+**Highlights**
+
+- Two rule sets: AD&D 1st edition (races, classes, abilities, spells, magic items, Monster Manual
+  monsters) and Wizardry (monsters, items and rules).
+- Character creation with race and class restrictions, plus detailed character appearance.
+- First-person dungeon maze, random encounters, traps, treasure and surprise rounds.
+- Town with training grounds, tavern, temple and shops.
+- Classic Old Style UI or a Modern UI, plus an optional 3D "Eldoria" view.
+- Rule and dice info window that shows how each rule was applied.
+
+**Requirements:** Windows and the .NET 10 SDK (Visual Studio 2026 or later).
+
+## Getting started
+
+After downloading, extract and open AdndGame.slnx in Visual Studio, right click on Adnd.Game and select it as start up project
 
 <img width="416" height="596" alt="image" src="https://github.com/user-attachments/assets/f850b80c-e9f4-476e-a94e-dcee59838779" />
 

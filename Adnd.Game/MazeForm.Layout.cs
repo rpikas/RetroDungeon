@@ -29,6 +29,7 @@ public sealed partial class MazeForm
 {
     private void BuildMazeForLevel(int level)
     {
+        DiscordPresence.SetDungeon(level);
         if (!_thinWalls)
         {
             // AD&D floors 1-16 are generated with the DMG random dungeon tables (seed = level, so each floor is always the same map).
