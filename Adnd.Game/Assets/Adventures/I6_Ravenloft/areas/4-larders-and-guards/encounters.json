@@ -1,0 +1,6 @@
+[
+  { "Id": "MAID_HELGA", "Groups": [ { "MonsterId": "Vampire", "CountExpression": "1" } ] },
+  { "Id": "KITCHEN_POT", "Groups": [ { "MonsterId": "Zombie", "CountExpression": "3" } ] },
+  { "Id": "GUARD_BONES", "Groups": [ { "MonsterId": "Skeleton", "CountExpression": "10" } ] },
+  { "Id": "OFFICE_SHADOW", "Groups": [ { "MonsterId": "Wraith", "CountExpression": "1" } ] }
+]

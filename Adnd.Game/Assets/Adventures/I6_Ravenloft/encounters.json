@@ -22,6 +22,22 @@
       { "MonsterId": "Wolf", "CountExpression": "1d4" }
     ]
   },
+  {
+    "Id": "STRAHD_CONFRONTATION",
+    "AntagonistId": "STRAHD",
+    "WithdrawAtHitPointPercent": 25,
+    "Groups": [ { "MonsterId": "Vampire", "CountExpression": "1" } ]
+  },
+  {
+    "Id": "STRAHD_AMBUSH",
+    "AntagonistId": "STRAHD",
+    "SinglePartyMember": true,
+    "MaxRounds": 5,
+    "WithdrawAtHitPointPercent": 25,
+    "Groups": [ { "MonsterId": "Vampire", "CountExpression": "1" } ]
+  },
+  { "Id": "STRAHD_ZOMBIES", "Groups": [ { "MonsterId": "Zombie", "CountExpression": "1d6+9" } ] },
+  { "Id": "STRAHD_WOLVES", "Groups": [ { "MonsterId": "Wolf", "CountExpression": "3d4" } ] },
   { "Id": "CASTLE_BONES", "Groups": [ { "MonsterId": "Skeleton", "CountExpression": "2d4" } ] },
   { "Id": "CASTLE_RATS", "Groups": [ { "MonsterId": "Giant Rat", "CountExpression": "3d4" } ] },
   {

@@ -513,6 +513,14 @@ public sealed class CombatSession
     /// <summary>Wizardry party-wide AC improvement (Matu, Bamatu) that lasts for this battle only.</summary>
     public int WizardryPartyArmorClassBonus { get; set; }
 
+    /// <summary>The monsters break off after this many rounds; 0 for no limit.</summary>
+    public int MaxRounds { get; set; }
+
+    /// <summary>The monsters flee when all left are at or below this percentage of hit points; 0 for never.</summary>
+    public int WithdrawAtHitPointPercent { get; set; }
+
+    public EnemyWithdrawal Withdrawal { get; set; }
+
     /// <summary>Added to party to-hit rolls because of where the fight takes place.</summary>
     public int AreaToHitModifier { get; set; }
 

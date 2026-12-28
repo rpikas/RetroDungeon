@@ -1,0 +1,19 @@
+[
+  { "Id": "DRAGONS_WAKE", "Trigger": "OnExit", "LocationId": "K_ENTRY_HALL", "ToLocationId": "K1_FRONT_COURTYARD",
+    "Repeatable": true,
+    "Conditions": [ { "Type": "EncounterCompleted", "Target": "ENTRY_DRAGONS", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "DRAGONS_WAKE" },
+      { "Type": "StartEncounter", "Target": "ENTRY_DRAGONS" } ] },
+  { "Id": "GARGOYLES_STIR", "Trigger": "OnEnter", "LocationId": "K8_GREAT_ENTRY", "Repeatable": true,
+    "Conditions": [
+      { "Type": "EventCompleted", "Target": "GARGOYLES_WATCH" },
+      { "Type": "EncounterCompleted", "Target": "ENTRY_GARGOYLES", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "GARGOYLES_STIR" },
+      { "Type": "StartEncounter", "Target": "ENTRY_GARGOYLES" } ] },
+  { "Id": "GARGOYLES_WATCH", "Trigger": "OnEnter", "LocationId": "K8_GREAT_ENTRY",
+    "Actions": [ { "Type": "DisplayText", "TextId": "GARGOYLES_WATCH" } ] },
+  { "Id": "ORGAN_PLAYS", "Trigger": "OnEnter", "LocationId": "K10_DINING_HALL",
+    "Actions": [ { "Type": "DisplayText", "TextId": "ORGAN_PLAYS" } ] }
+]

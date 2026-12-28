@@ -1,0 +1,18 @@
+[
+  { "Id": "MAID_BITES", "Trigger": "OnNpcTalk", "NpcId": "MAID", "LocationId": "K32_MAIDS_HALL",
+    "Repeatable": true,
+    "Conditions": [ { "Type": "EncounterCompleted", "Target": "MAID_HELGA", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "MAID_BARES_FANGS" },
+      { "Type": "StartEncounter", "Target": "MAID_HELGA" } ] },
+  { "Id": "POT_STIRS", "Trigger": "OnSearch", "LocationId": "K65_KITCHEN", "Repeatable": true,
+    "Conditions": [ { "Type": "EncounterCompleted", "Target": "KITCHEN_POT", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "POT_ZOMBIES" },
+      { "Type": "StartEncounter", "Target": "KITCHEN_POT" } ] },
+  { "Id": "ELEVATOR_TRAP", "Trigger": "OnEnter", "LocationId": "K61_HALLWAY", "Repeatable": true,
+    "Conditions": [ { "Type": "Random", "Chance": 30 } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "ELEVATOR_SPRUNG" },
+      { "Type": "MoveParty", "Target": "K31A_SHAFT" } ] }
+]

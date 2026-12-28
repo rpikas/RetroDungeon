@@ -1,0 +1,17 @@
+[
+  { "Id": "HALL_TRAPDOOR", "Trigger": "OnEnter", "LocationId": "K73_DUNGEON_HALL", "Repeatable": true,
+    "Conditions": [ { "Type": "Random", "Chance": 25 } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "TRAPDOOR_TO_CELLS" },
+      { "Type": "MoveParty", "Target": "K75_SOUTH_CELLS" } ] },
+  { "Id": "TUNNEL_TRAPDOOR", "Trigger": "OnEnter", "LocationId": "K81_TUNNEL", "Repeatable": true,
+    "Conditions": [ { "Type": "Random", "Chance": 25 } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "TRAPDOOR_TO_CELLS" },
+      { "Type": "MoveParty", "Target": "K74_NORTH_CELLS" } ] },
+  { "Id": "GOLEMS_WAKE", "Trigger": "OnSearch", "LocationId": "K78_BRAZIER", "Repeatable": true,
+    "Conditions": [ { "Type": "EncounterCompleted", "Target": "BRAZIER_GOLEMS", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "GOLEMS_WAKE" },
+      { "Type": "StartEncounter", "Target": "BRAZIER_GOLEMS" } ] }
+]

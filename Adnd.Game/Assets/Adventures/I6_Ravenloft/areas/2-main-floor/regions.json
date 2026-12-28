@@ -1,0 +1,6 @@
+[
+  {
+    "Id": "CASTLE_MAIN_FLOOR", "Name": "The main floor of Castle Ravenloft", "MovementType": "NodeGraph",
+    "EncounterCheckEveryTurns": 3, "RandomEncounterTableId": "CASTLE"
+  }
+]

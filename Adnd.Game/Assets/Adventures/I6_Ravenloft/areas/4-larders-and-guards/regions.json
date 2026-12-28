@@ -1,0 +1,6 @@
+[
+  {
+    "Id": "CASTLE_SERVICE", "Name": "The larders and guard halls", "MovementType": "NodeGraph",
+    "EncounterCheckEveryTurns": 3, "RandomEncounterTableId": "SERVICE"
+  }
+]

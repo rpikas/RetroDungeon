@@ -62,6 +62,13 @@ public sealed class CombatCoordinator
     public int AreaToHitModifier { get; set; }
     public int AreaArmorClassModifier { get; set; }
 
+    /// <summary>When the enemy leaves a grouped encounter by itself; see <see cref="CombatSession"/>.</summary>
+    public int MaxRounds { get; set; }
+    public int WithdrawAtHitPointPercent { get; set; }
+
+    /// <summary>Whether, and why, the enemy left the last grouped encounter.</summary>
+    public EnemyWithdrawal Withdrawal { get; private set; }
+
     /// <summary>When set, the chest of the next Wizardry encounter holds exactly these items.</summary>
     public IReadOnlyList<string>? GuaranteedChestItems
     {
@@ -365,7 +372,9 @@ public sealed class CombatCoordinator
             DungeonLevel = Math.Max(1, dungeonLevel ?? 1),
             CannotRun = CannotRun,
             AreaToHitModifier = AreaToHitModifier,
-            AreaArmorClassModifier = AreaArmorClassModifier
+            AreaArmorClassModifier = AreaArmorClassModifier,
+            MaxRounds = MaxRounds,
+            WithdrawAtHitPointPercent = WithdrawAtHitPointPercent
         };
         ApplyEncounterSleepingMonsters(session);
         RestorePersistedRoundEffects(session);
@@ -433,6 +442,7 @@ public sealed class CombatCoordinator
             characterRepository.Save(character);
 
         MoveDeadPartyMembersToEnd(session.Party);
+        Withdrawal = session.Withdrawal;
         ShowFinalOutcome(owner, session.Outcome, session);
         return session.Outcome;
     }
@@ -3669,7 +3679,9 @@ public sealed class CombatCoordinator
         {
             CombatOutcome.Victory => "Victory!",
             CombatOutcome.Defeat => "Defeat...",
-            CombatOutcome.Escaped => "The party escaped.",
+            CombatOutcome.Escaped => session.Withdrawal == EnemyWithdrawal.None
+                ? "The party escaped."
+                : "The enemy has left.",
             _ => "Combat ended."
         };
 

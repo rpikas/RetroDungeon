@@ -1,0 +1,4 @@
+[
+  { "Id": "RICHES", "LocationId": "K39_HALL_OF_RICHES", "Gold": "10d100", "TextId": "RICHES_FOUND" },
+  { "Id": "TREASURY_COINS", "LocationId": "K41_TREASURE_ROOM", "Gold": "20d10", "TextId": "TREASURY_FOUND" }
+]

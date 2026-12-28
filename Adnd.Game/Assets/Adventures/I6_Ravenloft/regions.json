@@ -3,9 +3,5 @@
     "Id": "BAROVIA_LANDS", "Name": "Barovia", "MovementType": "NodeGraph",
     "TurnsPerMove": 3, "EncounterCheckEveryTurns": 6,
     "RandomEncounterTableId": "BAROVIA_DAY", "NightEncounterTableId": "BAROVIA_NIGHT"
-  },
-  {
-    "Id": "CASTLE_RAVENLOFT", "Name": "Castle Ravenloft", "MovementType": "NodeGraph",
-    "EncounterCheckEveryTurns": 3, "RandomEncounterTableId": "CASTLE"
   }
 ]

@@ -4,6 +4,24 @@
     "Name": "Strahd",
     "MonsterId": "Vampire",
     "StartingLocationId": "K86_STRAHD_CRYPT",
-    "GoalIds": [ "NEW_IDENTITY", "DARKNESS_SPHERE", "WIN_IREENA", "DESTROY_SUNSWORD" ]
+    "GoalIds": [ "NEW_IDENTITY", "DARKNESS_SPHERE", "WIN_IREENA", "DESTROY_SUNSWORD" ],
+    "EncounterId": "STRAHD_CONFRONTATION",
+    "KnowledgeCheckChancePercent": 60,
+    "CheckPhases": [ "Dawn", "Noon", "Dusk", "Midnight" ],
+    "AttackWithinTurns": 12,
+    "Attacks": [
+      { "Id": "LONE_PREY", "EncounterId": "STRAHD_AMBUSH", "TextId": "STRAHD_AMBUSH" },
+      { "Id": "ZOMBIES", "EncounterId": "STRAHD_ZOMBIES", "TextId": "STRAHD_ZOMBIES" },
+      { "Id": "WOLVES", "EncounterId": "STRAHD_WOLVES", "TextId": "STRAHD_WOLVES" }
+    ],
+    "RetreatForms": [ "STRAHD_RETREAT_MIST", "STRAHD_RETREAT_BAT", "STRAHD_RETREAT_WOLF" ],
+    "RetreatTurns": 12,
+    "TombLocationId": "K86_STRAHD_CRYPT",
+    "TombHours": 8,
+    "TombTextId": "STRAHD_IN_COFFIN",
+    "DestroyActions": [
+      { "Type": "SetFlag", "Flag": "StrahdDestroyed", "Value": true },
+      { "Type": "DisplayText", "TextId": "STRAHD_DESTROYED" }
+    ]
   }
 ]

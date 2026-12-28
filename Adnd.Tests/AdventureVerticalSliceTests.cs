@@ -29,6 +29,8 @@ public sealed class AdventureVerticalSliceTests : IDisposable
             region.TurnsPerMove = 1;
         }
 
+        _definition.Antagonists.ForEach(a => a.CheckPhases.Clear());
+
         _manager = new AdventureManager(_definition, AdventureState.CreateNew(_definition, 1), _host);
         _manager.Begin();
     }
@@ -94,7 +96,7 @@ public sealed class AdventureVerticalSliceTests : IDisposable
         _manager = new AdventureManager(_definition, _repository.LoadState(Id, _definition)!, _host);
 
         Assert.Equal("K1_FRONT_COURTYARD", _manager.State.CurrentLocationId);
-        Assert.Equal("CASTLE_RAVENLOFT", _manager.State.CurrentRegionId);
+        Assert.Equal("CASTLE_COURTYARD", _manager.State.CurrentRegionId);
         Assert.Equal(["GATE_KEY"], _manager.State.CollectedItems);
         Assert.Equal((FlagValue)true, _manager.State.Flags["CastleEntered"]);
         Walk("CASTLE_GATE", "K1_FRONT_COURTYARD");
@@ -123,8 +125,10 @@ public sealed class AdventureVerticalSliceTests : IDisposable
         {
         }
 
-        public CombatOutcome RunEncounter(
-            AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups)
+        public EncounterResult RunEncounter(
+            AdventureEncounter encounter,
+            IReadOnlyList<(string MonsterId, int Count)> groups,
+            IReadOnlyList<Character> fighters)
         {
             Fights.Add(groups);
             return Outcome;

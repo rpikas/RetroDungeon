@@ -57,6 +57,16 @@
     "Actions": [ { "Type": "DisplayText", "TextId": "INNKEEPER_WARNS" } ]
   },
   {
+    "Id": "IREENA_JOINS",
+    "Trigger": "OnNpcTalk",
+    "LocationId": "START_INN",
+    "NpcId": "IREENA",
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "IREENA_JOINS" },
+      { "Type": "SetNpcFollowing", "Target": "IREENA", "Value": true }
+    ]
+  },
+  {
     "Id": "FORTUNE_READING",
     "Trigger": "OnNpcTalk",
     "LocationId": "GYPSY_CAMP",
@@ -77,14 +87,5 @@
     "Repeatable": true,
     "Conditions": [ { "Type": "TimeOfDay", "Target": "Day" } ],
     "Actions": [ { "Type": "DisplayText", "TextId": "DAY_BREAKS" } ]
-  },
-  {
-    "Id": "CASTLE_ENTER_FIRST_TIME",
-    "Trigger": "OnEnter",
-    "LocationId": "K1_FRONT_COURTYARD",
-    "Actions": [
-      { "Type": "DisplayText", "TextId": "CASTLE_ARRIVAL" },
-      { "Type": "SetFlag", "Flag": "CastleEntered", "Value": true }
-    ]
   }
 ]

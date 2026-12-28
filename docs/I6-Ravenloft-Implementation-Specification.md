@@ -243,7 +243,24 @@ Adnd.Game/Assets/Adventures/
   state gets a silent reading; the `ReadFortune` action (the gypsy camp) replaces all five cards at
   once. `AdventureState.FortuneConfiguration` stores slot ID to card. Modifiers apply to weapon
   attacks and monster attacks in grouped encounters fought at that location.
-  The keyed rooms and stairs are placeholders until the castle content is built.
+- **Area folders:** each `areas/<name>/` folder of an adventure may hold its own `regions.json`,
+  `locations.json`, `events.json`, `encounters.json`, `doors.json`, `treasures.json`, `npcs.json`,
+  `encounter-tables.json`, and `dialogue.json`. They are merged in folder-name order; a repeated
+  text ID is an error. A later area connects to an earlier one with its own doors. An `OnExit`
+  event may set `ToLocationId` to fire only when leaving towards that location.
+- **Endings:** `VictoryCondition` and optional `FailureCondition` are evaluated after adventure
+  actions, with failure taking precedence. A transition caused by either a condition or an explicit
+  action runs the applicable `OnVictory` or `OnFailure` events once; their conditions and actions
+  are data-defined. A saved terminal state remains terminal after loading.
+- **Antagonists:** `antagonists.json` sets `CheckPhases` (`Dawn`, `Noon`, `Dusk`, `Midnight`),
+  `KnowledgeCheckChancePercent`, and `AttackWithinTurns`. A report that succeeds plans one of the
+  `Attacks` (each made once, in random order) wherever the party is. `EncounterId` is the fight at
+  the lair dealt by the fortune. An encounter may set `AntagonistId`, `SinglePartyMember`,
+  `MaxRounds`, and `WithdrawAtHitPointPercent`. A wounded antagonist retreats for `RetreatTurns`,
+  described by one of `RetreatForms`. One beaten in combat lies at `TombLocationId` for `TombHours`;
+  interacting there in time (with `DestroyConditions` met) destroys it and runs `DestroyActions`,
+  otherwise it rises again. `AntagonistController` holds these rules and uses the adventure's dice.
+  Not yet used: goals do not steer behavior, and no guards are summoned to cover a retreat.
 
 Not yet supported: special castle encounters and party-size or flag modifiers to the chance.
 
@@ -517,6 +534,13 @@ The castle implementation should be split into module regions that match the sou
 This does not require implementing all 89 keyed areas in the first milestone. It gives later work a
 stable location and region taxonomy.
 
+The castle is built as six area folders under `areas/`: courtyard (6 rooms), main floor (12), upper
+halls and towers (39), larders and guards (19), dungeon (12), and catacombs (8). Each region's room
+graph, fights, events, and saved progress are covered by `AdventureCastleTests`. Some keys are
+grouped differently from the list above, and not every keyed area or secondary stair is modelled.
+Simplifications: no drawn map, no damage traps (trap doors and the elevator only move the party),
+and some monsters use the nearest stat block in the game data.
+
 ## Integration Design
 
 ### Movement
@@ -691,7 +715,12 @@ Each milestone must include its map, locations, events, encounters, one-time sta
 
 ### Phase 9: Final Event and Ending
 
-Implement Strahd destruction and optional reunification ending.
+Defeating Strahd sends him to his coffin for eight hours. Interacting there while he is in the
+coffin destroys him, sets the flag named in the victory condition, and completes the adventure.
+Optionally, Ireena can join at the inn as a noncombat follower; talking to her at Sergei's crypt
+lets her wait there. If Strahd is then destroyed, a victory event records and describes their
+reunification. Reaching the crypt alone, or choosing not to speak to her there, leaves the ordinary
+ending unchanged.
 
 ## Vertical Slice
 

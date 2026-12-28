@@ -1,0 +1,12 @@
+[
+  { "Id": "GRAND_STAIRS", "From": "K8_GREAT_ENTRY", "To": "K19_GRAND_LANDING" },
+  { "Id": "GUEST_STAIRS", "From": "K9_GUESTS_HALL", "To": "K21_SOUTH_STAIR" },
+  { "Id": "NORTH_ALCOVE_WAY", "From": "K16_NORTH_ALCOVES", "To": "K29_CREAKING_LANDING",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "ALCOVE_WAY_FOUND" },
+  { "Id": "STAIR_CRACK", "From": "K17_SOUTH_ALCOVES", "To": "KEEP_STAIR",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "CRACK_FOUND" },
+  { "Id": "THRONE_PANEL", "From": "K25_AUDIENCE_HALL", "To": "K28_KINGS_BALCONY",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "PANEL_FOUND" },
+  { "Id": "GUARD_PANEL", "From": "K26_GUARD_POST", "To": "K33_KINGS_STAIR",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "PANEL_FOUND" }
+]

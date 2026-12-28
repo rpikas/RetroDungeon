@@ -106,17 +106,23 @@ public sealed class AdventureBridge : IAdventureHost
 
     public void AwardGold(int amount) => _gold += amount;
 
-    public CombatOutcome RunEncounter(AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups)
+    public EncounterResult RunEncounter(
+        AdventureEncounter encounter,
+        IReadOnlyList<(string MonsterId, int Count)> groups,
+        IReadOnlyList<Character> fighters)
     {
         Flush();
         _combat ??= new CombatCoordinator();
         _combat.CannotRun = encounter.CannotRun;
         (_combat.AreaToHitModifier, _combat.AreaArmorClassModifier) = Manager.FortuneModifiers;
+        _combat.MaxRounds = encounter.MaxRounds;
+        _combat.WithdrawAtHitPointPercent = encounter.WithdrawAtHitPointPercent;
+        var names = fighters.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         RefreshParty();
         var outcome = _combat.StartEncounterWithGroupCounts(
             TermConsole.Host!,
             groups.Select(g => (g.MonsterId, g.Count)).ToList(),
-            _party,
+            _party.Where(c => names.Contains(c.Name)).ToList(),
             _characterRepository,
             encounter.DungeonLevel,
             dungeonDay: _partyRepository.Load().DungeonDaysElapsed);
@@ -133,7 +139,7 @@ public sealed class AdventureBridge : IAdventureHost
         if (exit == EncounterExit.TeleportToTown)
             LeaveRequested = true;
 
-        return outcome;
+        return new EncounterResult(outcome, _combat.Withdrawal);
     }
 
     private void Run(Action command)

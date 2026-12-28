@@ -1,0 +1,7 @@
+[
+  { "Id": "BELFRY_GONG", "Trigger": "OnInteract", "LocationId": "K40_BELFRY", "Repeatable": true,
+    "Conditions": [ { "Type": "EncounterCompleted", "Target": "BELFRY_SPIDERS", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "GONG_SOUNDS" },
+      { "Type": "StartEncounter", "Target": "BELFRY_SPIDERS" } ] }
+]

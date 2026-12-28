@@ -1,0 +1,7 @@
+[
+  { "Id": "DUNGEON_STAIR", "From": "K61_HALLWAY", "To": "K73_DUNGEON_HALL" },
+  { "Id": "DEMON_PASSAGE", "From": "K72_OFFICE", "To": "K79_WESTERN_STAIR",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "PASSAGE_FOUND" },
+  { "Id": "SLIDE_PANEL", "From": "K83A_EXIT", "To": "K20A_TOWER_STAIR",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "PASSAGE_FOUND" }
+]

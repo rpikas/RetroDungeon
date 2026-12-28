@@ -1,0 +1,5 @@
+[
+  { "Id": "COURTYARD", "ChancePercent": 16, "Entries": [
+    { "EncounterId": "NIGHT_BATS", "Weight": 2 },
+    { "EncounterId": "ROAD_WOLVES", "Weight": 1 } ] }
+]

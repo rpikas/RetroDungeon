@@ -117,6 +117,27 @@ public class CombatResolverTests
         Assert.Equal(bruteHits, hero.CurrentHitPoints < hero.MaxHitPoints);
     }
 
+    [Theory]
+    [InlineData(5, 0, EnemyWithdrawal.None)]
+    [InlineData(1, 0, EnemyWithdrawal.RoundLimit)]
+    [InlineData(0, 99, EnemyWithdrawal.Wounded)]
+    public void ResolveRound_EnemyCanLeaveByItself(int maxRounds, int withdrawPercent, EnemyWithdrawal expected)
+    {
+        var hero = Fighter();
+        var brute = Brute(hitDice: 30);
+        var session = new CombatSession([hero], [brute])
+        {
+            MaxRounds = maxRounds,
+            WithdrawAtHitPointPercent = withdrawPercent
+        };
+
+        new CombatResolver(new FixedDice(max: true)).ResolveRound(session, Fight(hero));
+
+        Assert.Equal(expected, session.Withdrawal);
+        Assert.Equal(
+            expected == EnemyWithdrawal.None ? CombatOutcome.InProgress : CombatOutcome.Escaped, session.Outcome);
+    }
+
     private sealed class ConstantDice(int value) : IDice
     {
         public int Roll(int sides) => Math.Min(value, sides);

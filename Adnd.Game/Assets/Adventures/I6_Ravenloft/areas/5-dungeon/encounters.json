@@ -1,0 +1,5 @@
+[
+  { "Id": "CELL_WEREWOLF", "Groups": [ { "MonsterId": "Werewolf", "CountExpression": "1" } ] },
+  { "Id": "TORTURE_DEAD", "Groups": [ { "MonsterId": "Zombie", "CountExpression": "6" } ] },
+  { "Id": "BRAZIER_GOLEMS", "Groups": [ { "MonsterId": "Iron Golem", "CountExpression": "2" } ] }
+]

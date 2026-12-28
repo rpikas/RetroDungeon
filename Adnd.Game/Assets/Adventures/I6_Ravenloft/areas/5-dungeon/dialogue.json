@@ -1,0 +1,17 @@
+{
+  "K73_DESCRIPTION": "Black water covers the floor of a long hall flanked by low archways.",
+  "K74_DESCRIPTION": "Iron-barred cells stand knee deep in cold water.",
+  "K75_DESCRIPTION": "Rusted cell doors hang over deep, still water.",
+  "K76_DESCRIPTION": "Cruel machines stand in the flooded dark, and shapes slump over them.",
+  "K77_DESCRIPTION": "A balcony with cushioned chairs, looking down behind heavy curtains.",
+  "K78_DESCRIPTION": "A great stone brazier burns without smoke. Two iron figures stand guard.",
+  "K79_DESCRIPTION": "A long stair climbs steeply into the west.",
+  "K80_DESCRIPTION": "Worn steps rise through the heart of the rock.",
+  "K81_DESCRIPTION": "Water drips without end from the roof of a rough tunnel.",
+  "K82_DESCRIPTION": "A polished marble chute drops steeply into darkness, with narrow steps beside it.",
+  "K83_DESCRIPTION": "A landing where a tight spiral stair turns upward.",
+  "K83A_DESCRIPTION": "The stair ends at a blank wall with a faint draught.",
+  "TRAPDOOR_TO_CELLS": "The floor gives way! You are swallowed by darkness and wake somewhere else.",
+  "GOLEMS_WAKE": "As you pry about for treasure, the iron figures grind to life.",
+  "PASSAGE_FOUND": "A hidden door swings open."
+}

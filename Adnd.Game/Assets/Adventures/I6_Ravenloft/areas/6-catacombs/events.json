@@ -1,0 +1,31 @@
+[
+  { "Id": "IREENA_REMEMBERS", "Trigger": "OnNpcTalk", "LocationId": "K85_SERGEI_CRYPT",
+    "NpcId": "IREENA",
+    "Conditions": [ { "Type": "NpcFollowing", "Target": "IREENA" } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "IREENA_REMEMBERS" },
+      { "Type": "SetNpcFollowing", "Target": "IREENA", "Value": false },
+      { "Type": "SetFlag", "Flag": "ReunionAwaitingVictory", "Value": true } ] },
+  { "Id": "IREENA_WAITS", "Trigger": "OnNpcTalk", "LocationId": "K85_SERGEI_CRYPT",
+    "NpcId": "IREENA", "Repeatable": true,
+    "Conditions": [ { "Type": "Flag", "Flag": "ReunionAwaitingVictory", "Equals": true } ],
+    "Actions": [ { "Type": "DisplayText", "TextId": "IREENA_WAITS" } ] },
+  { "Id": "REUNION_ENDING", "Trigger": "OnVictory",
+    "Conditions": [ { "Type": "Flag", "Flag": "ReunionAwaitingVictory", "Equals": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "REUNION_ENDING" },
+      { "Type": "SetFlag", "Flag": "Reunited", "Value": true } ] },
+  { "Id": "WEST_ALCOVE", "Trigger": "OnInteract", "LocationId": "K85_SERGEI_CRYPT", "Repeatable": true,
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "ALCOVE_CARRIES" },
+      { "Type": "MoveParty", "Target": "CRYPT_32_EMPTY" } ] },
+  { "Id": "STRANGE_SLAB", "Trigger": "OnInteract", "LocationId": "CRYPT_32_EMPTY", "Repeatable": true,
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "SLAB_CARRIES" },
+      { "Type": "MoveParty", "Target": "K86_STRAHD_CRYPT" } ] },
+  { "Id": "LIGHT_CURTAIN", "Trigger": "OnEnter", "LocationId": "K87_GUARDIANS", "Repeatable": true,
+    "Conditions": [ { "Type": "PartyAlignment", "Target": "LawfulGood", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "CURTAIN_REJECTS" },
+      { "Type": "MoveParty", "Target": "K84_CATACOMBS" } ] }
+]

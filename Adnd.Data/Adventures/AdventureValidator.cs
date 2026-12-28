@@ -343,6 +343,8 @@ internal static class AdventureValidator
                 Reference(_locations, adventureEvent.LocationId, file, id, "LocationId");
             if (adventureEvent.RegionId != null)
                 Reference(_regions, adventureEvent.RegionId, file, id, "RegionId");
+            if (adventureEvent.ToLocationId != null)
+                Reference(_locations, adventureEvent.ToLocationId, file, id, "ToLocationId");
             if (adventureEvent.NpcId != null)
                 Reference(_npcs, adventureEvent.NpcId, file, id, "NpcId");
 
@@ -497,6 +499,12 @@ internal static class AdventureValidator
             var id = encounter.Id;
             if (encounter.Groups.Count == 0)
                 Error(file, id, "Groups cannot be empty.");
+            if (encounter.AntagonistId != null)
+                Reference(_antagonists, encounter.AntagonistId, file, id, "AntagonistId");
+            if (encounter.MaxRounds < 0)
+                Error(file, id, "MaxRounds cannot be negative.");
+            if (encounter.WithdrawAtHitPointPercent is < 0 or > 99)
+                Error(file, id, "WithdrawAtHitPointPercent must be 0-99.");
 
             foreach (var action in encounter.VictoryActions.Concat(encounter.EscapeActions).Concat(encounter.DefeatActions))
             {
@@ -529,12 +537,45 @@ internal static class AdventureValidator
             Reference(_locations, antagonist.StartingLocationId, file, id, "StartingLocationId");
             if (antagonist.TombLocationId != null)
                 Reference(_locations, antagonist.TombLocationId, file, id, "TombLocationId");
-            foreach (var encounterId in antagonist.ServantEncounterIds)
-                Reference(_encounters, encounterId, file, id, "ServantEncounterIds");
+            if (antagonist.EncounterId != null)
+                Reference(_encounters, antagonist.EncounterId, file, id, "EncounterId");
+            foreach (var attack in Index(antagonist.Attacks, a => a.Id, file).Values)
+            {
+                Reference(_encounters, attack.EncounterId, file, id, "Attacks.EncounterId");
+                if (attack.TextId != null)
+                    TextReference(attack.TextId, file, id, "Attacks.TextId");
+            }
+
+            foreach (var textId in antagonist.RetreatForms)
+                TextReference(textId, file, id, "RetreatForms");
+            if (antagonist.TombTextId != null)
+                TextReference(antagonist.TombTextId, file, id, "TombTextId");
+            if (antagonist.TombHours > 0 && antagonist.TombLocationId == null)
+                Error(file, id, "TombHours needs a TombLocationId.");
+            foreach (var condition in antagonist.DestroyConditions)
+            {
+                if (condition == null)
+                    Error(file, id, "DestroyConditions contains null.");
+                else
+                    CheckCondition(condition, file, id);
+            }
+
+            foreach (var action in antagonist.DestroyActions)
+            {
+                if (action == null)
+                    Error(file, id, "DestroyActions contains null.");
+                else
+                    CheckAction(action, file, id);
+            }
+
             if (antagonist.KnowledgeCheckChancePercent is < 0 or > 100)
                 Error(file, id, "KnowledgeCheckChancePercent must be 0-100.");
             if (antagonist.TombHours < 0)
                 Error(file, id, "TombHours cannot be negative.");
+            if (antagonist.RetreatTurns < 0)
+                Error(file, id, "RetreatTurns cannot be negative.");
+            if (antagonist.Attacks.Count > 0 && antagonist.AttackWithinTurns <= 0)
+                Error(file, id, "Attacks need a positive AttackWithinTurns.");
         }
 
         private void TextReference(string? textId, string file, string id, string field)

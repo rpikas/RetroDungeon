@@ -15,7 +15,9 @@ public enum AdventureTrigger
     OnItemUsed,
     OnItemCollected,
     OnNpcTalk,
-    OnAntagonistCheck
+    OnAntagonistCheck,
+    OnVictory,
+    OnFailure
 }
 
 public enum AdventureConditionType
@@ -68,6 +70,9 @@ public sealed class AdventureEvent
     [JsonRequired] public AdventureTrigger Trigger { get; set; }
     public string? LocationId { get; set; }
     public string? RegionId { get; set; }
+
+    /// <summary>For <see cref="AdventureTrigger.OnExit"/>: only when leaving towards this location.</summary>
+    public string? ToLocationId { get; set; }
 
     /// <summary>For <see cref="AdventureTrigger.OnNpcTalk"/>: only when talking to this NPC.</summary>
     public string? NpcId { get; set; }

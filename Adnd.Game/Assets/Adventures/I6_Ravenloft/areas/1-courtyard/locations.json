@@ -1,0 +1,15 @@
+[
+  { "Id": "K1_FRONT_COURTYARD", "RegionId": "CASTLE_COURTYARD", "Name": "The front courtyard",
+    "DescriptionId": "K1_DESCRIPTION", "Locked": true, "LockedTextId": "K1_LOCKED",
+    "Links": [ "CASTLE_GATE", "K2_CENTER_GATE" ] },
+  { "Id": "K2_CENTER_GATE", "RegionId": "CASTLE_COURTYARD", "Name": "The inner court gate",
+    "DescriptionId": "K2_DESCRIPTION", "Links": [ "K1_FRONT_COURTYARD", "K3_SERVANTS_COURT", "K5_CHAPEL_GARDEN" ] },
+  { "Id": "K3_SERVANTS_COURT", "RegionId": "CASTLE_COURTYARD", "Name": "The servants' court",
+    "DescriptionId": "K3_DESCRIPTION", "Links": [ "K2_CENTER_GATE", "K4_CARRIAGE_HOUSE" ] },
+  { "Id": "K4_CARRIAGE_HOUSE", "RegionId": "CASTLE_COURTYARD", "Name": "The carriage house",
+    "DescriptionId": "K4_DESCRIPTION", "Links": [ "K3_SERVANTS_COURT" ] },
+  { "Id": "K5_CHAPEL_GARDEN", "RegionId": "CASTLE_COURTYARD", "Name": "The chapel garden",
+    "DescriptionId": "K5_DESCRIPTION", "Links": [ "K2_CENTER_GATE", "K6_OVERLOOK" ] },
+  { "Id": "K6_OVERLOOK", "RegionId": "CASTLE_COURTYARD", "Name": "The overlook",
+    "DescriptionId": "K6_DESCRIPTION", "Links": [ "K5_CHAPEL_GARDEN" ] }
+]

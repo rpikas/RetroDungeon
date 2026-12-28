@@ -1,0 +1,6 @@
+[
+  { "Id": "CATACOMBS", "ChancePercent": 16, "Entries": [
+    { "EncounterId": "NIGHT_BATS", "Weight": 4 },
+    { "EncounterId": "CASTLE_GHOULS", "Weight": 2 },
+    { "EncounterId": "CASTLE_BONES", "Weight": 2 } ] }
+]

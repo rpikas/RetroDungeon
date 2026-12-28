@@ -1,0 +1,16 @@
+{
+  "CRYPT_STAIR_DESCRIPTION": "Worn steps lead down to cold passages lined with tombs.",
+  "K84_DESCRIPTION": "Vaulted catacombs stretch into the dark, thick with fog and the rustle of wings.",
+  "CRYPT_4_DESCRIPTION": "A cracked tomb. The air turns bitterly cold as you step in.",
+  "CRYPT_32_DESCRIPTION": "A bare crypt with a single slab that does not sit quite flat.",
+  "SERGEI_CRYPT_DESCRIPTION": "A marble slab holds the likeness of a young man at rest. An alcove waits to the west.",
+  "IREENA_REMEMBERS": "Ireena studies the effigy, and memories stir. She chooses to wait here until the darkness is defeated.",
+  "IREENA_WAITS": "Ireena stays beside the crypt. She asks you to end Strahd's curse.",
+  "REUNION_ENDING": "With Strahd gone, a gentle light fills Sergei's crypt. Ireena and Sergei are together again, beyond the reach of the curse.",
+  "STRAHD_CRYPT_DESCRIPTION": "A single black coffin rests on a bed of dark earth.",
+  "K87_DESCRIPTION": "A shimmering curtain of light guards the statues of old champions.",
+  "RAVENOVIA_CRYPT_DESCRIPTION": "A carved stone coffin bears the name of a mother long mourned.",
+  "ALCOVE_CARRIES": "You step into the alcove. The world lurches.",
+  "SLAB_CARRIES": "You touch the slab, and the world lurches again.",
+  "CURTAIN_REJECTS": "The curtain of light flares and hurls you back."
+}

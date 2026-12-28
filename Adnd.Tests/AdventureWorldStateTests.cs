@@ -22,6 +22,8 @@ public sealed class AdventureWorldStateTests : IDisposable
     {
         _repository = new AdventureRepository(Path.Combine(AppContext.BaseDirectory, "Assets", "Adventures"), _states);
         _definition = _repository.LoadDefinition(Id);
+        // Antagonists have their own tests; their reports would take scripted rolls.
+        _definition.Antagonists.ForEach(a => a.CheckPhases.Clear());
     }
 
     public void Dispose()
@@ -229,13 +231,16 @@ public sealed class AdventureWorldStateTests : IDisposable
     {
         var folder = Path.Combine(_states, Id);
         Directory.CreateDirectory(folder);
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Adventures", Id)))
+        var root = Path.Combine(AppContext.BaseDirectory, "Assets", "Adventures", Id);
+        foreach (var file in Directory.GetFiles(root, "*.json", SearchOption.AllDirectories))
         {
             var json = File.ReadAllText(file)
                 .Replace("\"To\": \"K_HIDDEN_CLOSET\"", "\"To\": \"NOWHERE\"")
                 .Replace("\"EncounterId\": \"ROAD_WOLVES\"", "\"EncounterId\": \"NOBODY\"")
                 .Replace("\"TextId\": \"GATE_GUARDS_FALL\"", "\"TextId\": \"NO_TEXT\"");
-            File.WriteAllText(Path.Combine(folder, Path.GetFileName(file)), json);
+            var copy = Path.Combine(folder, Path.GetRelativePath(root, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.WriteAllText(copy, json);
         }
 
         var error = Assert.ThrowsAny<Exception>(
@@ -352,8 +357,10 @@ public sealed class AdventureWorldStateTests : IDisposable
 
         public void AwardGold(int amount) => Gold += amount;
 
-        public CombatOutcome RunEncounter(
-            AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups)
+        public EncounterResult RunEncounter(
+            AdventureEncounter encounter,
+            IReadOnlyList<(string MonsterId, int Count)> groups,
+            IReadOnlyList<Character> fighters)
         {
             Fights.Add(groups);
             return Outcome;

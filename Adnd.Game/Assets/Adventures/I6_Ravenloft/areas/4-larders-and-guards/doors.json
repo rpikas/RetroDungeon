@@ -1,0 +1,12 @@
+[
+  { "Id": "SERVANTS_DOOR", "From": "K3_SERVANTS_COURT", "To": "K23_SERVANTS_ENTRANCE" },
+  { "Id": "ARCHERS_DOOR", "From": "K13_ACCESS_HALL", "To": "K22_ARCHERS_POST" },
+  { "Id": "GUARD_STAIR_DOOR", "From": "K13_ACCESS_HALL", "To": "K64_GUARDS_STAIR" },
+  { "Id": "DEEP_STAIR_DOOR", "From": "K21_SOUTH_STAIR", "To": "K61_HALLWAY" },
+  { "Id": "TRAP_ACCESS", "From": "K47_LANDING", "To": "K31A_SHAFT",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "TRAP_ACCESS_FOUND" },
+  { "Id": "MAIDS_LADDER", "From": "K32_MAIDS_HALL", "To": "KEEP_STAIR",
+    "Secret": true, "DetectOnD6": 2, "FoundTextId": "LADDER_FOUND" },
+  { "Id": "CELLAR_CRACK", "From": "K63_WINE_CELLAR", "To": "K17_SOUTH_ALCOVES",
+    "Secret": true, "DetectOnD6": 1, "FoundTextId": "CELLAR_CRACK_FOUND" }
+]

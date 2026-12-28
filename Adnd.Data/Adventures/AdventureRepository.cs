@@ -56,6 +56,7 @@ public sealed class AdventureRepository
         var texts = Path.Combine(folder, "dialogue.json");
         if (File.Exists(texts))
             definition.Texts = Read<Dictionary<string, string>>(texts);
+        AddAreas(definition, Path.Combine(folder, "areas"));
 
         ThrowIfAny(AdventureValidator.ValidateDefinition(definition, adventureId, folder));
         return definition;
@@ -85,6 +86,10 @@ public sealed class AdventureRepository
         });
         var state = Parse(path, () => json.Deserialize<AdventureState>(Options))!;
 
+        // The region follows from the location, so content may move places between regions without breaking saves.
+        if (definition?.Locations.FirstOrDefault(l => l.Id == state.CurrentLocationId) is { } here)
+            state.CurrentRegionId = here.RegionId;
+
         ThrowIfAny(AdventureValidator.ValidateState(state, adventureId, _migrator.CurrentVersion, definition, path));
         return state;
     }
@@ -100,6 +105,39 @@ public sealed class AdventureRepository
         var temporary = path + ".tmp";
         File.WriteAllText(temporary, json);
         File.Move(temporary, path, overwrite: true);
+    }
+
+    /// <summary>
+    /// Adds the content of every folder under <c>areas</c>, so that a large adventure can be built one part at a
+    /// time. An area's files have the same names and formats as the adventure's own.
+    /// </summary>
+    private static void AddAreas(AdventureDefinition definition, string areas)
+    {
+        if (!Directory.Exists(areas))
+            return;
+
+        foreach (var area in Directory.GetDirectories(areas).Order(StringComparer.Ordinal))
+        {
+            definition.Regions.AddRange(ReadOptional<AdventureRegion>(Path.Combine(area, "regions.json")));
+            definition.Locations.AddRange(ReadOptional<AdventureLocation>(Path.Combine(area, "locations.json")));
+            definition.Events.AddRange(ReadOptional<AdventureEvent>(Path.Combine(area, "events.json")));
+            definition.Encounters.AddRange(ReadOptional<AdventureEncounter>(Path.Combine(area, "encounters.json")));
+            definition.Doors.AddRange(ReadOptional<AdventureDoor>(Path.Combine(area, "doors.json")));
+            definition.Treasures.AddRange(ReadOptional<AdventureTreasure>(Path.Combine(area, "treasures.json")));
+            definition.Npcs.AddRange(ReadOptional<AdventureNpc>(Path.Combine(area, "npcs.json")));
+            definition.EncounterTables.AddRange(
+                ReadOptional<EncounterTable>(Path.Combine(area, "encounter-tables.json")));
+
+            var texts = Path.Combine(area, "dialogue.json");
+            if (!File.Exists(texts))
+                continue;
+
+            foreach (var (id, text) in Read<Dictionary<string, string>>(texts))
+            {
+                if (!definition.Texts.TryAdd(id, text))
+                    throw new AdventureValidationException([$"{texts}: {id}: duplicate Id."]);
+            }
+        }
     }
 
     private string StatePath(string adventureId)

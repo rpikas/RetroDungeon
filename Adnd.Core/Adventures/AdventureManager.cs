@@ -11,10 +11,20 @@ public interface IAdventureHost
 
     void ShowText(string text);
 
-    CombatOutcome RunEncounter(AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups);
+    /// <param name="fighters">The party members who take part.</param>
+    EncounterResult RunEncounter(
+        AdventureEncounter encounter,
+        IReadOnlyList<(string MonsterId, int Count)> groups,
+        IReadOnlyList<Character> fighters);
 
     /// <summary>Gold found by the party.</summary>
     void AwardGold(int amount);
+}
+
+/// <summary>How a fight ended. <see cref="Withdrawal"/> says that it was the enemy that left.</summary>
+public readonly record struct EncounterResult(CombatOutcome Outcome, EnemyWithdrawal Withdrawal = EnemyWithdrawal.None)
+{
+    public static implicit operator EncounterResult(CombatOutcome outcome) => new(outcome);
 }
 
 public enum AdventureMoveResult
@@ -80,6 +90,9 @@ public sealed partial class AdventureManager
     /// <summary>Runs the arrival events of the starting place. Call once, for a new adventure only.</summary>
     public void Begin()
     {
+        if (State.Status != AdventureStatus.InProgress)
+            return;
+
         Enter();
         CheckEnding();
     }
@@ -104,8 +117,13 @@ public sealed partial class AdventureManager
 
         _fought = false;
         var from = CurrentLocation;
-        if (!RunAll(EventsAt(from, AdventureTrigger.OnExit, from.ExitEventIds)))
+        var leaving = EventsAt(from, AdventureTrigger.OnExit, from.ExitEventIds)
+            .Where(e => e.ToLocationId == null || e.ToLocationId == target.Id);
+        if (!RunAll(leaving))
+        {
+            CheckEnding();
             return AdventureMoveResult.Repelled;
+        }
 
         // An exit event may itself have moved the party or ended the adventure.
         if (State.CurrentLocationId != from.Id || State.Status != AdventureStatus.InProgress)
@@ -168,6 +186,7 @@ public sealed partial class AdventureManager
         var happened = UnlockDoors();
         happened |= Act(AdventureTrigger.OnInteract);
         happened |= TakeTreasures(searching: false);
+        happened |= DestroyInTombs();
         CheckEnding();
         return happened;
     }
@@ -195,10 +214,13 @@ public sealed partial class AdventureManager
         if (!RunAll(EventsAt(location, AdventureTrigger.OnEnter, location.EntryEventIds)))
             return false;
 
-        return location.EncounterId == null
-               || State.CurrentLocationId != location.Id
-               || State.DefeatedEncounters.Contains(location.EncounterId)
-               || Fight(location.EncounterId);
+        if (State.CurrentLocationId != location.Id)
+            return true;
+
+        return (location.EncounterId == null
+                || State.DefeatedEncounters.Contains(location.EncounterId)
+                || Fight(location.EncounterId))
+               && (State.CurrentLocationId != location.Id || MeetAntagonists());
     }
 
     private IEnumerable<AdventureEvent> EventsAt(
@@ -207,7 +229,8 @@ public sealed partial class AdventureManager
         var listed = listedIds.ToHashSet();
 
         // Events about time passing may belong to the whole adventure rather than to a place.
-        var anywhere = trigger is AdventureTrigger.OnDayChanged or AdventureTrigger.OnTurnElapsed;
+        var anywhere = trigger is AdventureTrigger.OnDayChanged or AdventureTrigger.OnTurnElapsed
+            or AdventureTrigger.OnVictory or AdventureTrigger.OnFailure;
         return Definition.Events.Where(e => e.Trigger == trigger
             && (listed.Contains(e.Id)
                 || e.LocationId == location.Id
@@ -343,6 +366,7 @@ public sealed partial class AdventureManager
                 break;
             case AdventureActionType.MoveParty:
                 SetLocation(Location(action.Target!));
+                MoveFollowers();
                 return Enter();
             case AdventureActionType.GrantItem:
                 State.CollectedItems.Add(action.Target!);
@@ -366,7 +390,7 @@ public sealed partial class AdventureManager
                 LocationStateOf(action.Target!).Hidden = true;
                 break;
             case AdventureActionType.SetAntagonistState:
-                State.Antagonists[action.Target!].Status = Enum.Parse<AntagonistStatus>(action.Value!.Value.Text!);
+                ControllerOf(action.Target!).SetStatus(Enum.Parse<AntagonistStatus>(action.Value!.Value.Text!));
                 break;
             case AdventureActionType.ScheduleAction:
                 State.ScheduledActions.Add(new ScheduledAdventureAction
@@ -376,10 +400,10 @@ public sealed partial class AdventureManager
                 });
                 break;
             case AdventureActionType.CompleteAdventure:
-                State.Status = AdventureStatus.Completed;
+                EndAdventure(AdventureStatus.Completed);
                 break;
             case AdventureActionType.FailAdventure:
-                State.Status = AdventureStatus.Failed;
+                EndAdventure(AdventureStatus.Failed);
                 break;
         }
 
@@ -406,10 +430,19 @@ public sealed partial class AdventureManager
             var location = CurrentLocation;
             _fought = true;
             RunAll(EventsAt(location, AdventureTrigger.OnCombatStart, []));
-            var outcome = _host.RunEncounter(encounter, groups);
+            var result = _host.RunEncounter(encounter, groups, FightersFor(encounter));
+            var outcome = result.Outcome;
+            var withdrew = result.Withdrawal != EnemyWithdrawal.None;
             var record = RecordOf(encounterId);
             List<AdventureAction> aftermath;
-            if (outcome == CombatOutcome.Victory)
+            if (encounter.AntagonistId != null)
+                AfterAntagonistFight(encounter.AntagonistId, result);
+
+            if (withdrew)
+            {
+                aftermath = [];
+            }
+            else if (outcome == CombatOutcome.Victory)
             {
                 record.Victories++;
                 aftermath = encounter.VictoryActions;
@@ -436,7 +469,8 @@ public sealed partial class AdventureManager
                     break;
             }
 
-            return outcome == CombatOutcome.Victory;
+            // One member singled out does not drive the others back, however that fight went.
+            return outcome == CombatOutcome.Victory || withdrew || encounter.SinglePartyMember;
         }
         finally
         {
@@ -467,9 +501,19 @@ public sealed partial class AdventureManager
             return;
 
         if (Definition.FailureCondition != null && Holds(Definition.FailureCondition))
-            State.Status = AdventureStatus.Failed;
+            EndAdventure(AdventureStatus.Failed);
         else if (Definition.VictoryCondition != null && Holds(Definition.VictoryCondition))
-            State.Status = AdventureStatus.Completed;
+            EndAdventure(AdventureStatus.Completed);
+    }
+
+    private void EndAdventure(AdventureStatus status)
+    {
+        if (State.Status != AdventureStatus.InProgress)
+            return;
+
+        State.Status = status;
+        var trigger = status == AdventureStatus.Completed ? AdventureTrigger.OnVictory : AdventureTrigger.OnFailure;
+        RunAll(EventsAt(CurrentLocation, trigger, []));
     }
 
     private AdventureLocation Location(string id) => Definition.Locations.Single(l => l.Id == id);

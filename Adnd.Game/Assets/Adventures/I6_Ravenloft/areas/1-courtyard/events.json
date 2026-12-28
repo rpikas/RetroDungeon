@@ -1,0 +1,8 @@
+[
+  { "Id": "CASTLE_ENTER_FIRST_TIME", "Trigger": "OnEnter", "LocationId": "K1_FRONT_COURTYARD",
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "CASTLE_ARRIVAL" },
+      { "Type": "SetFlag", "Flag": "CastleEntered", "Value": true } ] },
+  { "Id": "COACH_SEARCH", "Trigger": "OnSearch", "LocationId": "K4_CARRIAGE_HOUSE",
+    "Actions": [ { "Type": "DisplayText", "TextId": "COACH_EMPTY" } ] }
+]

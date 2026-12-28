@@ -1,0 +1,6 @@
+[
+  {
+    "Id": "CASTLE_DUNGEON", "Name": "The dungeons", "MovementType": "NodeGraph",
+    "EncounterCheckEveryTurns": 3, "RandomEncounterTableId": "DUNGEON"
+  }
+]

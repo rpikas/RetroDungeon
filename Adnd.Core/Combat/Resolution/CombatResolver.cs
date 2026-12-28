@@ -583,6 +583,10 @@ public sealed partial class CombatResolver
             session.Outcome = CombatOutcome.Victory;
             events.Add(new CombatEvent("All monsters are defeated!"));
         }
+        else
+        {
+            ResolveEnemyWithdrawal(session, events);
+        }
 
         if (prayerActiveAtRoundStart)
         {
@@ -592,6 +596,28 @@ public sealed partial class CombatResolver
         }
 
         return FinalizeRound(session, events);
+    }
+
+    private static void ResolveEnemyWithdrawal(CombatSession session, List<CombatEvent> events)
+    {
+        if (session.WithdrawAtHitPointPercent > 0
+            && session.AliveMonsters.All(m =>
+                m.CurrentHitPoints * 100 <= m.MaxHitPoints * session.WithdrawAtHitPointPercent))
+        {
+            session.Withdrawal = EnemyWithdrawal.Wounded;
+            events.Add(new CombatEvent("The badly wounded enemy flees!"));
+        }
+        else if (session.MaxRounds > 0 && session.RoundNumber >= session.MaxRounds)
+        {
+            session.Withdrawal = EnemyWithdrawal.RoundLimit;
+            events.Add(new CombatEvent("The enemy breaks off the attack and leaves."));
+        }
+        else
+        {
+            return;
+        }
+
+        session.Outcome = CombatOutcome.Escaped;
     }
 
     private sealed record WizardryTurn(int Initiative, int Group, int Index, Character? Member, MonsterInstance? Monster);

@@ -1,0 +1,20 @@
+[
+  { "Id": "CRYPT_STAIR", "RegionId": "CASTLE_CATACOMBS", "Name": "The catacomb stair",
+    "DescriptionId": "CRYPT_STAIR_DESCRIPTION", "Links": [ "K84_CATACOMBS" ] },
+  { "Id": "K84_CATACOMBS", "RegionId": "CASTLE_CATACOMBS", "Name": "The catacombs",
+    "DescriptionId": "K84_DESCRIPTION",
+    "Links": [ "CRYPT_STAIR", "CRYPT_4_HAUNTED", "CRYPT_32_EMPTY", "K85_SERGEI_CRYPT",
+      "K86_STRAHD_CRYPT", "K87_GUARDIANS", "K88_RAVENOVIA_CRYPT" ] },
+  { "Id": "CRYPT_4_HAUNTED", "RegionId": "CASTLE_CATACOMBS", "Name": "A haunted crypt",
+    "DescriptionId": "CRYPT_4_DESCRIPTION", "EncounterId": "CRYPT_GHOST", "Links": [ "K84_CATACOMBS" ] },
+  { "Id": "CRYPT_32_EMPTY", "RegionId": "CASTLE_CATACOMBS", "Name": "An empty crypt",
+    "DescriptionId": "CRYPT_32_DESCRIPTION", "Links": [ "K84_CATACOMBS" ] },
+  { "Id": "K85_SERGEI_CRYPT", "RegionId": "CASTLE_CATACOMBS", "Name": "The crypt of Sergei",
+    "DescriptionId": "SERGEI_CRYPT_DESCRIPTION", "Links": [ "K84_CATACOMBS" ] },
+  { "Id": "K86_STRAHD_CRYPT", "RegionId": "CASTLE_CATACOMBS", "Name": "The crypt of Strahd",
+    "DescriptionId": "STRAHD_CRYPT_DESCRIPTION", "Links": [ "K84_CATACOMBS" ] },
+  { "Id": "K87_GUARDIANS", "RegionId": "CASTLE_CATACOMBS", "Name": "The guardians' crypt",
+    "DescriptionId": "K87_DESCRIPTION", "Links": [ "K84_CATACOMBS" ] },
+  { "Id": "K88_RAVENOVIA_CRYPT", "RegionId": "CASTLE_CATACOMBS", "Name": "The crypt of Ravenovia",
+    "DescriptionId": "RAVENOVIA_CRYPT_DESCRIPTION", "Links": [ "K84_CATACOMBS" ] }
+]

@@ -1,0 +1,6 @@
+[
+  { "Id": "DUNGEON", "ChancePercent": 16, "Entries": [
+    { "EncounterId": "CASTLE_RATS", "Weight": 3 },
+    { "EncounterId": "CASTLE_GHOULS", "Weight": 3 },
+    { "EncounterId": "CASTLE_BONES", "Weight": 2 } ] }
+]

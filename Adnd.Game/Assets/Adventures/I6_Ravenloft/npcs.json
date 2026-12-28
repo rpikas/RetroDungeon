@@ -11,5 +11,12 @@
     "Name": "the fortune teller (new card reading)",
     "LocationId": "GYPSY_CAMP",
     "Attitude": "Neutral"
+  },
+  {
+    "Id": "IREENA",
+    "Name": "Ireena",
+    "LocationId": "START_INN",
+    "Attitude": "Friendly",
+    "DialogueId": "IREENA_FOLLOWS"
   }
 ]

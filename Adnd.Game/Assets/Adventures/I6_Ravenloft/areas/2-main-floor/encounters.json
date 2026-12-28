@@ -1,0 +1,4 @@
+[
+  { "Id": "ENTRY_DRAGONS", "Groups": [ { "MonsterId": "Pseudo-Dragon", "CountExpression": "4" } ] },
+  { "Id": "ENTRY_GARGOYLES", "Groups": [ { "MonsterId": "Gargoyle", "CountExpression": "8" } ] }
+]

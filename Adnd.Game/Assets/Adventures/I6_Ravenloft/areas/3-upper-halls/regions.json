@@ -1,0 +1,6 @@
+[
+  {
+    "Id": "CASTLE_UPPER", "Name": "The upper halls and towers", "MovementType": "NodeGraph",
+    "EncounterCheckEveryTurns": 3, "RandomEncounterTableId": "UPPER"
+  }
+]

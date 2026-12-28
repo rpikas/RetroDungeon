@@ -1,0 +1,6 @@
+[
+  { "Id": "MAID", "Name": "the weeping maid", "LocationId": "K32_MAIDS_HALL", "Attitude": "Friendly",
+    "DialogueId": "MAID_PLEA" },
+  { "Id": "SERVANT", "Name": "the crooked servant", "LocationId": "K62_SERVANTS_HALL",
+    "Attitude": "Neutral", "DialogueId": "SERVANT_GREETING" }
+]

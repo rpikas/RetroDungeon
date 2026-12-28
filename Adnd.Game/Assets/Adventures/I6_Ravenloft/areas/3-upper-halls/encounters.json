@@ -1,0 +1,6 @@
+[
+  { "Id": "BALCONY_THRONES", "Groups": [ { "MonsterId": "Zombie", "CountExpression": "2" } ] },
+  { "Id": "FACING_GUARDIANS", "Groups": [ { "MonsterId": "Wraith", "CountExpression": "2" } ] },
+  { "Id": "BELFRY_SPIDERS", "Groups": [ { "MonsterId": "Giant Spider", "CountExpression": "5" } ] },
+  { "Id": "WITCH_COVEN", "Groups": [ { "MonsterId": "Lvl 2 Magic-User", "CountExpression": "7" } ] }
+]

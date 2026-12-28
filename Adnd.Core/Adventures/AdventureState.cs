@@ -43,6 +43,9 @@ public sealed class AdventureState
     public Dictionary<string, LocationState> LocationStates { get; set; } = new();
     public Dictionary<string, NpcState> NpcStates { get; set; } = new();
     public Dictionary<string, AntagonistState> Antagonists { get; set; } = new();
+
+    /// <summary>Last elapsed turn the antagonists have acted on.</summary>
+    public int? AntagonistTurn { get; set; }
     public List<ScheduledAdventureAction> ScheduledActions { get; set; } = new();
 
     public static AdventureState CreateNew(AdventureDefinition definition, int randomSeed)

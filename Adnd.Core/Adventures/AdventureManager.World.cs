@@ -177,7 +177,7 @@ public sealed partial class AdventureManager
             return false;
 
         RunScheduled();
-        return CheckWanderingMonsters(turnsBefore);
+        return RunAntagonists(turnsBefore) && CheckWanderingMonsters(turnsBefore);
     }
 
     private void ExpireFlags()

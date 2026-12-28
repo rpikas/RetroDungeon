@@ -11543,3 +11543,25 @@ do 4. Implement world-state and encounters
    • Store the result in AdventureState.FortuneConfiguration.
    • Apply JSON-defined location, item, modifier, Strahd goal, and Sunsword assignments.
    • Verify save/load and reroll behavior without duplicate cards.
+
+do 6. Implement Strahd behavior
+   • Add a generic ActiveAntagonist controller.
+   • Support party-location reports, dawn/noon/dusk/midnight checks, 60% knowledge rolls, summons,
+     retreats, and timed attacks.
+   • Implement the tomb state and eight-hour destruction rule from JSON.
+   • Add deterministic tests for all probability and state transitions.
+
+Populate Castle Ravenloft in regions
+   • Courtyard and outer gate.
+   • Main floor and chapel.
+   • Upper halls and towers.
+   • Larders and guard areas.
+   • Dungeon and teleport areas.
+   • Catacombs.
+   • Expand each region only after its map, locations, encounters, events, persistence, and tests
+     pass.
+
+8. Complete the adventure ending
+   • Implement Strahd defeat and data-defined victory conditions.
+   • Add the optional reunification ending only after core castle behavior is stable.
+   • Validate that completion and failure states survive save/load.
