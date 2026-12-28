@@ -3385,6 +3385,8 @@ ___
 When selling things in the shop make an option to sell all items not equipped. 73,6
 
 updated manually inventory to 0 for scrolls and many new weapons
+
+yes, do that, write a specification
 Crossbow of accuracy, +3, gives a +3 bonus to its missiles and oil ranges are considered short. 
 10% of these weapons will be heavy crossbows- 74,4
 ____
@@ -11500,3 +11502,17 @@ fixa en Användarvillkor-URL och en Sekretesspolicy-URL för retroDungeon
 ja
 
 gör en RetroDungeon avatar som jag kan använda i discord
+
+create a plann for continueing implementing Ravenloft
+
+start implementing 1. Establish the generic adventure foundation
+   • Add Adnd.Core/Adventures models: definition, state, region, location, event, encounter, and
+   active antagonist.
+   • Add Adnd.Data/Adventures JSON loading, schema validation, version migration, and state
+   save/load.
+   • Keep all classes independent of Ravenloft-specific names and behavior.
+   • Add focused loader, round-trip, validation, and deterministic seed tests.
+
+can you add the tsr09075 - I6 Ravenloft.pdf to .gitignore
+
+commit

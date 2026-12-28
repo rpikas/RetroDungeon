@@ -1,0 +1,47 @@
+Plan: Continue Ravenloft implementation
+
+1. Establish the generic adventure foundation
+   • Add Adnd.Core/Adventures models: definition, state, region, location, event, encounter, and active antagonist.
+   • Add Adnd.Data/Adventures JSON loading, schema validation, version migration, and state save/load.
+   • Keep all classes independent of Ravenloft-specific names and behavior.
+   • Add focused loader, round-trip, validation, and deterministic seed tests.
+2. Implement a vertical slice
+   • Start at START_INN in Barovia.
+   • Add a small node-based outdoor route and one castle courtyard.
+   • Support enter/exit events, visited locations, flags, item grants, locked locations, and one repeatable guard.
+   • Add one scripted encounter using CombatCoordinator.StartEncounterWithGroupCounts.
+   • Save and reload the party location, event state, and collected item.
+3. Integrate adventure movement with existing UI
+   • Add a generic adventure bridge in Adnd.Game/Adventures.
+   • Route location changes through AdventureManager, not Ravenloft switches in MazeForm.
+   • Reuse existing WinForms patterns for narrative text and choices.
+   • Preserve separate party saves and adventure-state saves.
+4. Implement world-state and encounters
+   • Add persistent doors, secret doors, defeated encounters, treasures, NPC state, and timed flags.
+   • Implement Barovia day/night and castle encounter tables from JSON.
+   • Support multiple monster groups and post-combat victory, escape, or defeat updates.
+   • Inject deterministic dice/random sources for every probability test.
+5. Implement the Fortune Reading
+   • Add atomic, five-card fortune generation and replay at the gypsy camp.
+   • Store the result in AdventureState.FortuneConfiguration.
+   • Apply JSON-defined location, item, modifier, Strahd goal, and Sunsword assignments.
+   • Verify save/load and reroll behavior without duplicate cards.
+6. Implement Strahd behavior
+   • Add a generic ActiveAntagonist controller.
+   • Support party-location reports, dawn/noon/dusk/midnight checks, 60% knowledge rolls, summons, retreats, and timed attacks.
+   • Implement the tomb state and eight-hour destruction rule from JSON.
+   • Add deterministic tests for all probability and state transitions.
+7. Populate Castle Ravenloft in regions
+   • Courtyard and outer gate.
+   • Main floor and chapel.
+   • Upper halls and towers.
+   • Larders and guard areas.
+   • Dungeon and teleport areas.
+   • Catacombs.
+   • Expand each region only after its map, locations, encounters, events, persistence, and tests pass.
+8. Complete the adventure ending
+   • Implement Strahd defeat and data-defined victory conditions.
+   • Add the optional reunification ending only after core castle behavior is stable.
+   • Validate that completion and failure states survive save/load.
+
+Immediate next milestone: Implement the core adventure models, repository, state round-trip, and the single-location vertical slice before adding Ravenloft JSON content or copyrighted source material.

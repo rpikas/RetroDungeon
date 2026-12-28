@@ -392,3 +392,6 @@ FodyWeavers.xsd
 # also hides Unity's manifest.json and packages-lock.json, which pin the package
 # versions this project needs (URP, TextMesh Pro). Those are source too.
 !/WizardryViewer/Packages/*
+
+# Copyrighted module source material; keep it local.
+/Adnd.Game/Assets/Rules/tsr09075 - I6 Ravenloft.pdf
