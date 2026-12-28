@@ -210,7 +210,15 @@ Adnd.Game/Assets/Adventures/
 ```
 
 `adventure.json`, `regions.json`, and `locations.json` are required. `events.json`,
-`encounters.json`, and `antagonists.json` are optional. The other files are not read yet.
+`encounters.json`, `antagonists.json`, and `dialogue.json` (the text pack: text ID to wording) are
+optional. The other files are not read yet.
+
+Locations may also set `Locked`, `LockedTextId`, and `Hidden` as their initial condition.
+`AdventureManager` lives in `Adnd.Core/Adventures/` and reaches the game through `IAdventureHost`;
+`Adnd.Game/Adventures/AdventureBridge.cs` is the host: it routes commands to the manager, runs
+combat, and writes only the adventure state (party and characters are saved by the game itself).
+`AdventureMenu.cs` draws the screen; story text uses the framed message box. A party that does not
+win an encounter on arrival is moved back to where it came from.
 
 Runtime state:
 

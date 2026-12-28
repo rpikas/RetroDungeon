@@ -1,0 +1,148 @@
+using Adnd.Core.Adventures;
+using Adnd.Core.Characters;
+using Adnd.Core.Combat.Sessions;
+using Adnd.Data.Adventures;
+using Adnd.Data.Characters;
+using Adnd.Data.Party;
+using Adnd.Game.Combat;
+
+namespace Adnd.Game.Adventures;
+
+/// <summary>
+/// Connects <see cref="AdventureManager"/> to the game: the party, combat, the adventure's own save file and
+/// whatever screen shows the story. Every location change goes through here to the manager.
+/// </summary>
+public sealed class AdventureBridge : IAdventureHost
+{
+    private readonly string _adventureId;
+    private readonly Action<string, string> _narrate;
+    private readonly AdventureRepository _repository = new();
+    private readonly PartyRepository _partyRepository = new("Data/Party");
+    private readonly CharacterRepository _characterRepository = new("Data/Characters");
+    private readonly List<string> _narrative = new();
+    private CombatCoordinator? _combat;
+    private AdventureManager? _manager;
+    private List<Character> _party = new();
+
+    /// <param name="narrate">Shows a titled piece of story text and returns once the player has read it.</param>
+    public AdventureBridge(string adventureId, Action<string, string> narrate)
+    {
+        _adventureId = adventureId;
+        _narrate = narrate;
+    }
+
+    public IReadOnlyList<Character> Party => _party;
+
+    public AdventureManager Manager
+        => _manager ?? throw new InvalidOperationException("The adventure has not been opened.");
+
+    /// <summary>True once a fight has sent the party back to town.</summary>
+    public bool LeaveRequested { get; private set; }
+
+    /// <summary>
+    /// Loads the adventure where it was left, or starts it. False when nobody in the party can travel.
+    /// </summary>
+    public bool Open()
+    {
+        var definition = _repository.LoadDefinition(_adventureId);
+        var saved = _repository.LoadState(_adventureId, definition);
+        var state = saved ?? AdventureState.CreateNew(definition, Random.Shared.Next());
+        _manager = new AdventureManager(definition, state, this);
+        LeaveRequested = false;
+
+        if (!RefreshParty())
+            return false;
+
+        if (saved == null)
+        {
+            _manager.Begin();
+            Save();
+            Flush();
+        }
+
+        return true;
+    }
+
+    /// <summary>Reads the party again; false when nobody can go on.</summary>
+    public bool RefreshParty()
+    {
+        var roster = _characterRepository.GetAll().ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
+        _party = _partyRepository.Load().Members
+            .Select(name => roster.GetValueOrDefault(name))
+            .OfType<Character>()
+            .Where(c => !c.HasStatus(CharacterStatus.Out))
+            .ToList();
+        return _party.Any(CanAct);
+    }
+
+    public void MoveTo(string locationId) => Run(() => Manager.MoveTo(locationId));
+
+    public void Search() => Run(() =>
+    {
+        if (!Manager.Search())
+            ShowText("You find nothing.");
+    });
+
+    public void Interact() => Run(() =>
+    {
+        if (!Manager.Interact())
+            ShowText("Nothing happens.");
+    });
+
+    public void ShowText(string text) => _narrative.Add(text);
+
+    public CombatOutcome RunEncounter(AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups)
+    {
+        Flush();
+        _combat ??= new CombatCoordinator();
+        _combat.CannotRun = encounter.CannotRun;
+        RefreshParty();
+        var outcome = _combat.StartEncounterWithGroupCounts(
+            TermConsole.Host!,
+            groups.Select(g => (g.MonsterId, g.Count)).ToList(),
+            _party,
+            _characterRepository,
+            encounter.DungeonLevel,
+            dungeonDay: _partyRepository.Load().DungeonDaysElapsed);
+
+        var exit = _combat.RequestedExit;
+        _combat.RequestedExit = EncounterExit.None;
+        _combat.MalorDestination = null;
+        if (exit == EncounterExit.QuitGame)
+        {
+            RuleApplicationInfoRuntime.Stop();
+            Environment.Exit(0);
+        }
+
+        if (exit == EncounterExit.TeleportToTown)
+            LeaveRequested = true;
+
+        return outcome;
+    }
+
+    private void Run(Action command)
+    {
+        command();
+        // Saved before the story is read, so that closing the window on it loses nothing. Only the
+        // adventure's own file is written here; the party and characters are saved by the game itself.
+        Save();
+        Flush();
+    }
+
+    private void Save() => _repository.SaveState(_adventureId, Manager.State, Manager.Definition);
+
+    private void Flush()
+    {
+        if (_narrative.Count == 0)
+            return;
+
+        var text = string.Join("\n\n", _narrative);
+        _narrative.Clear();
+        _narrate(Manager.CurrentLocation.Name, text);
+    }
+
+    private static bool CanAct(Character character)
+        => !character.HasStatus(CharacterStatus.Dead)
+           && !character.HasStatus(CharacterStatus.Ashes)
+           && !character.HasStatus(CharacterStatus.Lost);
+}

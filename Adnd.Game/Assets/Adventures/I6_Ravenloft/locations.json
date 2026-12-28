@@ -1,0 +1,39 @@
+[
+  {
+    "Id": "START_INN",
+    "RegionId": "BAROVIA_LANDS",
+    "Name": "The roadside inn",
+    "DescriptionId": "START_INN_DESCRIPTION",
+    "Links": [ "OLD_ROAD" ]
+  },
+  {
+    "Id": "OLD_ROAD",
+    "RegionId": "BAROVIA_LANDS",
+    "Name": "The old road",
+    "DescriptionId": "OLD_ROAD_DESCRIPTION",
+    "Links": [ "START_INN", "CROSSROADS" ]
+  },
+  {
+    "Id": "CROSSROADS",
+    "RegionId": "BAROVIA_LANDS",
+    "Name": "The crossroads",
+    "DescriptionId": "CROSSROADS_DESCRIPTION",
+    "Links": [ "OLD_ROAD", "CASTLE_GATE" ]
+  },
+  {
+    "Id": "CASTLE_GATE",
+    "RegionId": "BAROVIA_LANDS",
+    "Name": "The castle gate",
+    "DescriptionId": "CASTLE_GATE_DESCRIPTION",
+    "Links": [ "CROSSROADS", "K1_FRONT_COURTYARD" ]
+  },
+  {
+    "Id": "K1_FRONT_COURTYARD",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The front courtyard",
+    "DescriptionId": "K1_DESCRIPTION",
+    "Locked": true,
+    "LockedTextId": "K1_LOCKED",
+    "Links": [ "CASTLE_GATE" ]
+  }
+]

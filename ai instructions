@@ -11516,3 +11516,18 @@ start implementing 1. Establish the generic adventure foundation
 can you add the tsr09075 - I6 Ravenloft.pdf to .gitignore
 
 commit
+
+continue to implement
+2. Implement a vertical slice
+   • Start at START_INN in Barovia.
+   • Add a small node-based outdoor route and one castle courtyard.
+   • Support enter/exit events, visited locations, flags, item grants, locked locations, and one
+   repeatable guard.
+   • Add one scripted encounter using CombatCoordinator.StartEncounterWithGroupCounts.
+   • Save and reload the party location, event state, and collected item.
+
+ok do 3. Integrate adventure movement with existing UI
+   • Add a generic adventure bridge in Adnd.Game/Adventures.
+   • Route location changes through AdventureManager, not Ravenloft switches in MazeForm.
+   • Reuse existing WinForms patterns for narrative text and choices.
+   • Preserve separate party saves and adventure-state saves.

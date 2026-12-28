@@ -162,6 +162,10 @@ internal static class AdventureValidator
                 Error(file, id, "X and Y must be given together.");
             if (location.EncounterId != null)
                 Reference(_encounters, location.EncounterId, file, id, "EncounterId");
+            if (location.DescriptionId != null)
+                TextReference(location.DescriptionId, file, id, "DescriptionId");
+            if (location.LockedTextId != null)
+                TextReference(location.LockedTextId, file, id, "LockedTextId");
             foreach (var link in location.Links)
                 Reference(_locations, link, file, id, "Links");
             foreach (var eventId in location.EntryEventIds)
@@ -254,7 +258,7 @@ internal static class AdventureValidator
             switch (action.Type)
             {
                 case AdventureActionType.DisplayText:
-                    Required(action.TextId, file, id, $"{field} TextId");
+                    TextReference(action.TextId, file, id, $"{field} TextId");
                     break;
                 case AdventureActionType.SetFlag:
                     Required(action.Flag, file, id, $"{field} Flag");
@@ -332,6 +336,12 @@ internal static class AdventureValidator
                 Error(file, id, "KnowledgeCheckChancePercent must be 0-100.");
             if (antagonist.TombHours < 0)
                 Error(file, id, "TombHours cannot be negative.");
+        }
+
+        private void TextReference(string? textId, string file, string id, string field)
+        {
+            if (textId == null || !_definition.Texts.ContainsKey(textId))
+                Error(file, id, $"{field} refers to unknown text '{textId}'.");
         }
 
         private void Required(string? value, string file, string id, string field)

@@ -1,0 +1,6 @@
+[
+  {
+    "Id": "GATE_GUARDS",
+    "Groups": [ { "MonsterId": "Zombie", "CountExpression": "1d4+2" } ]
+  }
+]

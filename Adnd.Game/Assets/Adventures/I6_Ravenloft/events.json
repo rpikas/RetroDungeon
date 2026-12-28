@@ -1,0 +1,61 @@
+[
+  {
+    "Id": "INN_ENTER_FIRST_TIME",
+    "Trigger": "OnEnter",
+    "LocationId": "START_INN",
+    "Actions": [ { "Type": "DisplayText", "TextId": "INN_ARRIVAL" } ]
+  },
+  {
+    "Id": "INN_EXIT_FIRST_TIME",
+    "Trigger": "OnExit",
+    "LocationId": "START_INN",
+    "Actions": [ { "Type": "DisplayText", "TextId": "INN_DEPARTURE" } ]
+  },
+  {
+    "Id": "CROSSROADS_FIND_KEY",
+    "Trigger": "OnSearch",
+    "LocationId": "CROSSROADS",
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "KEY_FOUND" },
+      { "Type": "GrantItem", "Target": "GATE_KEY" }
+    ]
+  },
+  {
+    "Id": "GATE_GUARD",
+    "Trigger": "OnEnter",
+    "LocationId": "CASTLE_GATE",
+    "Repeatable": true,
+    "Conditions": [ { "Type": "EncounterCompleted", "Target": "GATE_GUARDS", "Negate": true } ],
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "GATE_GUARD_RISES" },
+      { "Type": "StartEncounter", "Target": "GATE_GUARDS" }
+    ]
+  },
+  {
+    "Id": "GATE_UNLOCK",
+    "Trigger": "OnInteract",
+    "LocationId": "CASTLE_GATE",
+    "Conditions": [ { "Type": "HasItem", "Target": "GATE_KEY" } ],
+    "Actions": [
+      { "Type": "SetLocked", "Target": "K1_FRONT_COURTYARD", "Value": false },
+      { "Type": "DisplayText", "TextId": "GATE_UNLOCKED" }
+    ]
+  },
+  {
+    "Id": "GATE_NO_KEY",
+    "Trigger": "OnInteract",
+    "LocationId": "CASTLE_GATE",
+    "Repeatable": true,
+    "Conditions": [ { "Type": "HasItem", "Target": "GATE_KEY", "Negate": true } ],
+    "Actions": [ { "Type": "DisplayText", "TextId": "GATE_NEEDS_KEY" } ]
+  },
+  {
+    "Id": "CASTLE_ENTER_FIRST_TIME",
+    "Trigger": "OnEnter",
+    "LocationId": "K1_FRONT_COURTYARD",
+    "Actions": [
+      { "Type": "DisplayText", "TextId": "CASTLE_ARRIVAL" },
+      { "Type": "SetFlag", "Flag": "CastleEntered", "Value": true }
+    ]
+  }
+]

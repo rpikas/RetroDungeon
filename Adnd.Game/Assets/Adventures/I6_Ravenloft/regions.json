@@ -1,0 +1,4 @@
+[
+  { "Id": "BAROVIA_LANDS", "Name": "Barovia", "MovementType": "NodeGraph" },
+  { "Id": "CASTLE_RAVENLOFT", "Name": "Castle Ravenloft", "MovementType": "NodeGraph" }
+]

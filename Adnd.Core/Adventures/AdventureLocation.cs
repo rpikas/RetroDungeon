@@ -12,6 +12,13 @@ public sealed class AdventureLocation
     public int? X { get; set; }
     public int? Y { get; set; }
     public string? DescriptionId { get; set; }
+
+    /// <summary>Whether the way in is barred at the start of the adventure.</summary>
+    public bool Locked { get; set; }
+    public string? LockedTextId { get; set; }
+
+    /// <summary>Whether the party does not know of the place at the start of the adventure.</summary>
+    public bool Hidden { get; set; }
     public List<string> EntryEventIds { get; set; } = new();
     public List<string> ExitEventIds { get; set; } = new();
     public List<LocationInteraction> Interactions { get; set; } = new();

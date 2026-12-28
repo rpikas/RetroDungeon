@@ -46,6 +46,9 @@ public sealed class AdventureRepository
         definition.Events = ReadOptional<AdventureEvent>(Path.Combine(folder, "events.json"));
         definition.Encounters = ReadOptional<AdventureEncounter>(Path.Combine(folder, "encounters.json"));
         definition.Antagonists = ReadOptional<ActiveAntagonist>(Path.Combine(folder, "antagonists.json"));
+        var texts = Path.Combine(folder, "dialogue.json");
+        if (File.Exists(texts))
+            definition.Texts = Read<Dictionary<string, string>>(texts);
 
         ThrowIfAny(AdventureValidator.ValidateDefinition(definition, adventureId, folder));
         return definition;

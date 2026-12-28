@@ -61,6 +61,12 @@ public class MainMenu
 
     private bool _eldoriaOpenedAtStart;
 
+    private const string RavenloftId = "I6_Ravenloft";
+
+    private static bool RavenloftAvailable
+        => GameRulesProvider.Current.Rules == Ruleset.ADND
+           && File.Exists(Path.Combine("Assets", "Adventures", RavenloftId, "adventure.json"));
+
     public async Task ShowAsync()
     {
         // With AD&D selected the game opens straight into Eldoria (once, when there is a party to send out).
@@ -92,6 +98,7 @@ public class MainMenu
             if (GameRulesProvider.Current.MazeAvailable) Console.WriteLine("M)aze");
             if (GameRulesProvider.Current.ProvingGroundsAvailable) Console.WriteLine("P)roving Grounds");
             if (GameRulesProvider.Current.EldoriaAvailable) Console.WriteLine("E)ldoria");
+            if (RavenloftAvailable) Console.WriteLine("J)ourney to Ravenloft");
             Console.WriteLine("U)tilities");
             Console.WriteLine("S)ettings");
             Console.WriteLine("Q)uit");
@@ -175,6 +182,16 @@ public class MainMenu
                     }
 
                     EnterEldoria();
+                    break;
+
+                case ConsoleKey.J when RavenloftAvailable:
+                    if (!HasPartyMembers())
+                    {
+                        ShowPartyRequiredMessage();
+                        break;
+                    }
+
+                    new Adventures.AdventureMenu(RavenloftId).Show();
                     break;
 
                 case ConsoleKey.P when GameRulesProvider.Current.ProvingGroundsAvailable:

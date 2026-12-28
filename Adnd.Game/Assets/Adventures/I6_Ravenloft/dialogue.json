@@ -1,0 +1,16 @@
+{
+  "START_INN_DESCRIPTION": "A low-beamed common room. The fire is small and nobody sits near the window.",
+  "INN_ARRIVAL": "The party shelters from the rain at a roadside inn. The talk stops when you ask about the castle.",
+  "INN_DEPARTURE": "Behind you the innkeeper bars the door, although it is not yet dark.",
+  "OLD_ROAD_DESCRIPTION": "A rutted road runs between black pines. Mist lies in the hollows.",
+  "CROSSROADS_DESCRIPTION": "Two roads meet beside a leaning signpost. The ground at its foot has been disturbed.",
+  "KEY_FOUND": "Under a flat stone by the signpost lies something wrapped in oilcloth.",
+  "GATE_KEY": "a heavy iron gate key",
+  "CASTLE_GATE_DESCRIPTION": "An iron-bound gate closes the way through the castle wall.",
+  "GATE_GUARD_RISES": "Shapes in rotting livery drag themselves up from the ditch to bar the gate.",
+  "GATE_NEEDS_KEY": "The gate has a large keyhole and will not move without its key.",
+  "GATE_UNLOCKED": "The key turns with a shriek of rust. The way into the courtyard is open.",
+  "K1_LOCKED": "The gate to the courtyard is locked.",
+  "K1_DESCRIPTION": "Wet cobbles, dead weeds and high walls. The keep doors stand closed ahead.",
+  "CASTLE_ARRIVAL": "As you step into the courtyard, a single high window goes dark."
+}

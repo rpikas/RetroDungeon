@@ -23,6 +23,9 @@ public sealed class AdventureDefinition
     [JsonIgnore] public List<AdventureEvent> Events { get; set; } = new();
     [JsonIgnore] public List<AdventureEncounter> Encounters { get; set; } = new();
     [JsonIgnore] public List<ActiveAntagonist> Antagonists { get; set; } = new();
+
+    /// <summary>The text pack (dialogue.json): text id to wording. Also names the adventure's items.</summary>
+    [JsonIgnore] public Dictionary<string, string> Texts { get; set; } = new();
 }
 
 public sealed class LevelRange
