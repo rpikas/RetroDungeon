@@ -4,6 +4,7 @@
     "RegionId": "BAROVIA_LANDS",
     "Name": "The roadside inn",
     "DescriptionId": "START_INN_DESCRIPTION",
+    "Safe": true,
     "Links": [ "OLD_ROAD" ]
   },
   {
@@ -35,5 +36,20 @@
     "Locked": true,
     "LockedTextId": "K1_LOCKED",
     "Links": [ "CASTLE_GATE" ]
+  },
+  {
+    "Id": "K_ENTRY_HALL",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The entry hall",
+    "DescriptionId": "ENTRY_HALL_DESCRIPTION",
+    "Links": []
+  },
+  {
+    "Id": "K_HIDDEN_CLOSET",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "A hidden closet",
+    "DescriptionId": "CLOSET_DESCRIPTION",
+    "Safe": true,
+    "Links": []
   }
 ]

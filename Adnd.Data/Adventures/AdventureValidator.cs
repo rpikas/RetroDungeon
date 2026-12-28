@@ -29,6 +29,10 @@ internal static class AdventureValidator
 
         foreach (var (id, value) in state.LocationStates)
             if (value == null) Error($"LocationStates '{id}' is null.");
+        foreach (var (id, value) in state.DoorStates)
+            if (value == null) Error($"DoorStates '{id}' is null.");
+        foreach (var (id, value) in state.EncounterRecords)
+            if (value == null) Error($"EncounterRecords '{id}' is null.");
         foreach (var (id, value) in state.NpcStates)
             if (value == null) Error($"NpcStates '{id}' is null.");
         foreach (var (id, value) in state.Antagonists)
@@ -53,6 +57,10 @@ internal static class AdventureValidator
                 Error($"Antagonist '{id}' is at unknown location '{antagonist.LocationId}'.");
         }
 
+        foreach (var id in state.NpcStates.Keys)
+            if (definition.Npcs.All(n => n.Id != id))
+                Error($"NPC '{id}' does not exist.");
+
         foreach (var scheduled in state.ScheduledActions)
             if (definition.Events.All(e => e.Id != scheduled.EventId))
                 Error($"Scheduled event '{scheduled.EventId}' does not exist.");
@@ -71,6 +79,10 @@ internal static class AdventureValidator
         private Dictionary<string, AdventureEvent> _events = new();
         private Dictionary<string, AdventureEncounter> _encounters = new();
         private Dictionary<string, ActiveAntagonist> _antagonists = new();
+        private Dictionary<string, AdventureDoor> _doors = new();
+        private Dictionary<string, AdventureTreasure> _treasures = new();
+        private Dictionary<string, AdventureNpc> _npcs = new();
+        private Dictionary<string, EncounterTable> _tables = new();
 
         public DefinitionCheck(AdventureDefinition definition, string folder)
         {
@@ -85,8 +97,16 @@ internal static class AdventureValidator
             _events = Index(_definition.Events, e => e.Id, "events.json");
             _encounters = Index(_definition.Encounters, e => e.Id, "encounters.json");
             _antagonists = Index(_definition.Antagonists, a => a.Id, "antagonists.json");
+            _doors = Index(_definition.Doors, d => d.Id, "doors.json");
+            _treasures = Index(_definition.Treasures, t => t.Id, "treasures.json");
+            _npcs = Index(_definition.Npcs, n => n.Id, "npcs.json");
+            _tables = Index(_definition.EncounterTables, t => t.Id, "encounter-tables.json");
 
             CheckHeader(adventureId);
+            foreach (var door in _doors.Values) CheckDoor(door);
+            foreach (var treasure in _treasures.Values) CheckTreasure(treasure);
+            foreach (var npc in _npcs.Values) CheckNpc(npc);
+            foreach (var table in _tables.Values) CheckTable(table);
             foreach (var region in _regions.Values) CheckRegion(region);
             foreach (var location in _locations.Values) CheckLocation(location);
             foreach (var adventureEvent in _events.Values) CheckEvent(adventureEvent);
@@ -142,6 +162,74 @@ internal static class AdventureValidator
                 CheckCondition(_definition.VictoryCondition, file, id);
             if (_definition.FailureCondition != null)
                 CheckCondition(_definition.FailureCondition, file, id);
+
+            var time = _definition.Time;
+            if (time.StartingHour is < 0 or > 23 || time.SunriseHour is < 0 or > 23 || time.SunsetHour is < 0 or > 23
+                || time.SunriseHour >= time.SunsetHour)
+            {
+                Error(file, id, "Time needs hours 0-23 with SunriseHour before SunsetHour.");
+            }
+        }
+
+        private void CheckDoor(AdventureDoor door)
+        {
+            const string file = "doors.json";
+            Reference(_locations, door.From, file, door.Id, "From");
+            Reference(_locations, door.To, file, door.Id, "To");
+            if (door.From == door.To)
+                Error(file, door.Id, "From and To must differ.");
+            if (door.DetectOnD6 is < 1 or > 6)
+                Error(file, door.Id, "DetectOnD6 must be 1-6.");
+            foreach (var textId in new[] { door.LockedTextId, door.FoundTextId, door.UnlockedTextId })
+                if (textId != null)
+                    TextReference(textId, file, door.Id, "Text id");
+        }
+
+        private void CheckTreasure(AdventureTreasure treasure)
+        {
+            const string file = "treasures.json";
+            var id = treasure.Id;
+            Reference(_locations, treasure.LocationId, file, id, "LocationId");
+            if (treasure.GuardEncounterId != null)
+                Reference(_encounters, treasure.GuardEncounterId, file, id, "GuardEncounterId");
+            if (treasure.TextId != null)
+                TextReference(treasure.TextId, file, id, "TextId");
+            if (treasure.Gold != null && !DiceExpression.TryParse(treasure.Gold, out _))
+                Error(file, id, $"Gold '{treasure.Gold}' is not valid.");
+            if (treasure.Gold == null && treasure.Items.Count == 0)
+                Error(file, id, "A treasure needs Items or Gold.");
+            foreach (var item in treasure.Items)
+                Required(item, file, id, "Items entry");
+        }
+
+        private void CheckNpc(AdventureNpc npc)
+        {
+            const string file = "npcs.json";
+            Required(npc.Name, file, npc.Id, "Name");
+            Reference(_locations, npc.LocationId, file, npc.Id, "LocationId");
+            if (npc.DialogueId != null)
+                TextReference(npc.DialogueId, file, npc.Id, "DialogueId");
+        }
+
+        private void CheckTable(EncounterTable table)
+        {
+            const string file = "encounter-tables.json";
+            if (table.ChancePercent is < 1 or > 100)
+                Error(file, table.Id, "ChancePercent must be 1-100.");
+            if (table.Entries.Count == 0)
+                Error(file, table.Id, "Entries cannot be empty.");
+            foreach (var entry in table.Entries)
+            {
+                if (entry == null)
+                {
+                    Error(file, table.Id, "Entries contains null.");
+                    continue;
+                }
+
+                Reference(_encounters, entry.EncounterId, file, table.Id, "EncounterId");
+                if (entry.Weight < 1)
+                    Error(file, table.Id, "Weight must be at least 1.");
+            }
         }
 
         private void CheckRegion(AdventureRegion region)
@@ -150,6 +238,12 @@ internal static class AdventureValidator
             Required(region.Name, file, region.Id, "Name");
             if (region.EncounterCheckEveryTurns < 0)
                 Error(file, region.Id, "EncounterCheckEveryTurns cannot be negative.");
+            if (region.TurnsPerMove < 1)
+                Error(file, region.Id, "TurnsPerMove must be at least 1.");
+            if (region.RandomEncounterTableId != null)
+                Reference(_tables, region.RandomEncounterTableId, file, region.Id, "RandomEncounterTableId");
+            if (region.NightEncounterTableId != null)
+                Reference(_tables, region.NightEncounterTableId, file, region.Id, "NightEncounterTableId");
         }
 
         private void CheckLocation(AdventureLocation location)
@@ -196,6 +290,8 @@ internal static class AdventureValidator
                 Reference(_locations, adventureEvent.LocationId, file, id, "LocationId");
             if (adventureEvent.RegionId != null)
                 Reference(_regions, adventureEvent.RegionId, file, id, "RegionId");
+            if (adventureEvent.NpcId != null)
+                Reference(_npcs, adventureEvent.NpcId, file, id, "NpcId");
 
             foreach (var condition in adventureEvent.Conditions)
             {
@@ -210,7 +306,7 @@ internal static class AdventureValidator
                 if (action == null)
                     Error(file, id, "Actions contains null.");
                 else
-                    CheckAction(action, id);
+                    CheckAction(action, "events.json", id);
             }
         }
 
@@ -245,18 +341,54 @@ internal static class AdventureValidator
                 case AdventureConditionType.EventCompleted:
                     Reference(_events, condition.Target, file, id, field);
                     break;
+                case AdventureConditionType.TimeOfDay:
+                    if (condition.Target is not ("Day" or "Night"))
+                        Error(file, id, $"{field} Target must be Day or Night.");
+                    break;
+                case AdventureConditionType.NpcAttitude:
+                    Reference(_npcs, condition.Target, file, id, field);
+                    if (string.IsNullOrWhiteSpace(condition.ExpectedValue?.Text))
+                        Error(file, id, $"{field} needs Equals with the attitude.");
+                    break;
+                case AdventureConditionType.NpcFollowing:
+                    Reference(_npcs, condition.Target, file, id, field);
+                    break;
+                case AdventureConditionType.TreasureLooted:
+                    Reference(_treasures, condition.Target, file, id, field);
+                    break;
                 default:
                     Required(condition.Target, file, id, $"{field} Target");
                     break;
             }
         }
 
-        private void CheckAction(AdventureAction action, string id)
+        private void CheckAction(AdventureAction action, string file, string id)
         {
-            const string file = "events.json";
             var field = $"{action.Type} action";
             switch (action.Type)
             {
+                case AdventureActionType.SetDoorLocked:
+                    Reference(_doors, action.Target, file, id, field);
+                    if (action.Value?.Boolean == null)
+                        Error(file, id, $"{field} Value must be true or false.");
+                    break;
+                case AdventureActionType.RevealDoor:
+                    Reference(_doors, action.Target, file, id, field);
+                    break;
+                case AdventureActionType.SetNpcAttitude:
+                    Reference(_npcs, action.Target, file, id, field);
+                    if (string.IsNullOrWhiteSpace(action.Value?.Text))
+                        Error(file, id, $"{field} Value must be the attitude.");
+                    break;
+                case AdventureActionType.MoveNpc:
+                    Reference(_npcs, action.Target, file, id, field);
+                    Reference(_locations, action.LocationId, file, id, $"{field} LocationId");
+                    break;
+                case AdventureActionType.SetNpcFollowing:
+                    Reference(_npcs, action.Target, file, id, field);
+                    if (action.Value?.Boolean == null)
+                        Error(file, id, $"{field} Value must be true or false.");
+                    break;
                 case AdventureActionType.DisplayText:
                     TextReference(action.TextId, file, id, $"{field} TextId");
                     break;
@@ -264,6 +396,8 @@ internal static class AdventureValidator
                     Required(action.Flag, file, id, $"{field} Flag");
                     if (action.Value == null)
                         Error(file, id, $"{field} Value is required.");
+                    if (action.Amount is <= 0)
+                        Error(file, id, $"{field} Amount must be a positive number of turns.");
                     break;
                 case AdventureActionType.IncrementFlag:
                 case AdventureActionType.ClearFlag:
@@ -306,6 +440,14 @@ internal static class AdventureValidator
             var id = encounter.Id;
             if (encounter.Groups.Count == 0)
                 Error(file, id, "Groups cannot be empty.");
+
+            foreach (var action in encounter.VictoryActions.Concat(encounter.EscapeActions).Concat(encounter.DefeatActions))
+            {
+                if (action == null)
+                    Error(file, id, "Outcome actions contain null.");
+                else
+                    CheckAction(action, file, id);
+            }
 
             foreach (var group in encounter.Groups)
             {

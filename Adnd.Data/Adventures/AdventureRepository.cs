@@ -46,6 +46,10 @@ public sealed class AdventureRepository
         definition.Events = ReadOptional<AdventureEvent>(Path.Combine(folder, "events.json"));
         definition.Encounters = ReadOptional<AdventureEncounter>(Path.Combine(folder, "encounters.json"));
         definition.Antagonists = ReadOptional<ActiveAntagonist>(Path.Combine(folder, "antagonists.json"));
+        definition.Doors = ReadOptional<AdventureDoor>(Path.Combine(folder, "doors.json"));
+        definition.Treasures = ReadOptional<AdventureTreasure>(Path.Combine(folder, "treasures.json"));
+        definition.Npcs = ReadOptional<AdventureNpc>(Path.Combine(folder, "npcs.json"));
+        definition.EncounterTables = ReadOptional<EncounterTable>(Path.Combine(folder, "encounter-tables.json"));
         var texts = Path.Combine(folder, "dialogue.json");
         if (File.Exists(texts))
             definition.Texts = Read<Dictionary<string, string>>(texts);

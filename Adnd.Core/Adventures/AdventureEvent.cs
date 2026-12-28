@@ -29,7 +29,11 @@ public enum AdventureConditionType
     PartyClass,
     EncounterCompleted,
     Random,
-    EventCompleted
+    EventCompleted,
+    TimeOfDay,
+    NpcAttitude,
+    NpcFollowing,
+    TreasureLooted
 }
 
 public enum AdventureActionType
@@ -49,7 +53,12 @@ public enum AdventureActionType
     SetAntagonistState,
     ScheduleAction,
     CompleteAdventure,
-    FailAdventure
+    FailAdventure,
+    SetDoorLocked,
+    RevealDoor,
+    SetNpcAttitude,
+    MoveNpc,
+    SetNpcFollowing
 }
 
 public sealed class AdventureEvent
@@ -58,6 +67,9 @@ public sealed class AdventureEvent
     [JsonRequired] public AdventureTrigger Trigger { get; set; }
     public string? LocationId { get; set; }
     public string? RegionId { get; set; }
+
+    /// <summary>For <see cref="AdventureTrigger.OnNpcTalk"/>: only when talking to this NPC.</summary>
+    public string? NpcId { get; set; }
     public bool Repeatable { get; set; }
     public List<AdventureCondition> Conditions { get; set; } = new();
     public List<AdventureAction> Actions { get; set; } = new();
@@ -92,9 +104,14 @@ public sealed class AdventureAction
     public string? Flag { get; set; }
     public FlagValue? Value { get; set; }
 
-    /// <summary>Item, location, encounter, dialogue, antagonist or event id.</summary>
+    /// <summary>Item, location, encounter, dialogue, antagonist, door, NPC or event id.</summary>
     public string? Target { get; set; }
 
-    /// <summary>Increment size, or the delay in turns for a scheduled event.</summary>
+    /// <summary>Destination for <see cref="AdventureActionType.MoveNpc"/>.</summary>
+    public string? LocationId { get; set; }
+
+    /// <summary>
+    /// Increment size, the delay in turns for a scheduled event, or how many turns a set flag lasts.
+    /// </summary>
     public int? Amount { get; set; }
 }

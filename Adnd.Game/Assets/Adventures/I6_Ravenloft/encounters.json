@@ -1,6 +1,34 @@
 [
   {
     "Id": "GATE_GUARDS",
-    "Groups": [ { "MonsterId": "Zombie", "CountExpression": "1d4+2" } ]
+    "Groups": [ { "MonsterId": "Zombie", "CountExpression": "1d4+2" } ],
+    "VictoryActions": [ { "Type": "DisplayText", "TextId": "GATE_GUARDS_FALL" } ],
+    "EscapeActions": [ { "Type": "DisplayText", "TextId": "GATE_GUARDS_WAIT" } ]
+  },
+  { "Id": "ROAD_WOLVES", "Groups": [ { "MonsterId": "Wolf", "CountExpression": "1d4" } ] },
+  {
+    "Id": "DITCH_DEAD",
+    "Groups": [
+      { "MonsterId": "Zombie", "CountExpression": "1d4" },
+      { "MonsterId": "Skeleton", "CountExpression": "1d4" }
+    ]
+  },
+  { "Id": "NIGHT_PACK", "Groups": [ { "MonsterId": "Wolf", "CountExpression": "2d4" } ] },
+  { "Id": "NIGHT_BATS", "Groups": [ { "MonsterId": "Giant Bat", "CountExpression": "1d6" } ] },
+  {
+    "Id": "MOON_HUNTER",
+    "Groups": [
+      { "MonsterId": "Werewolf", "CountExpression": "1" },
+      { "MonsterId": "Wolf", "CountExpression": "1d4" }
+    ]
+  },
+  { "Id": "CASTLE_BONES", "Groups": [ { "MonsterId": "Skeleton", "CountExpression": "2d4" } ] },
+  { "Id": "CASTLE_RATS", "Groups": [ { "MonsterId": "Giant Rat", "CountExpression": "3d4" } ] },
+  {
+    "Id": "CASTLE_GHOULS",
+    "Groups": [
+      { "MonsterId": "Ghoul", "CountExpression": "1d2" },
+      { "MonsterId": "Zombie", "CountExpression": "1d4" }
+    ]
   }
 ]

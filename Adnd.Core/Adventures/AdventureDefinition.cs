@@ -16,6 +16,7 @@ public sealed class AdventureDefinition
     public AdventureCondition? VictoryCondition { get; set; }
     public AdventureCondition? FailureCondition { get; set; }
     public Dictionary<string, FlagValue> InitialFlags { get; set; } = new();
+    public AdventureTime Time { get; set; } = new();
 
     // Each of these has its own file next to adventure.json.
     [JsonIgnore] public List<AdventureRegion> Regions { get; set; } = new();
@@ -23,6 +24,10 @@ public sealed class AdventureDefinition
     [JsonIgnore] public List<AdventureEvent> Events { get; set; } = new();
     [JsonIgnore] public List<AdventureEncounter> Encounters { get; set; } = new();
     [JsonIgnore] public List<ActiveAntagonist> Antagonists { get; set; } = new();
+    [JsonIgnore] public List<AdventureDoor> Doors { get; set; } = new();
+    [JsonIgnore] public List<AdventureTreasure> Treasures { get; set; } = new();
+    [JsonIgnore] public List<AdventureNpc> Npcs { get; set; } = new();
+    [JsonIgnore] public List<EncounterTable> EncounterTables { get; set; } = new();
 
     /// <summary>The text pack (dialogue.json): text id to wording. Also names the adventure's items.</summary>
     [JsonIgnore] public Dictionary<string, string> Texts { get; set; } = new();

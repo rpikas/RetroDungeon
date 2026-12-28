@@ -17,6 +17,11 @@ public sealed class AdventureRegion
     public string? MapId { get; set; }
     public string? RandomEncounterTableId { get; set; }
 
+    /// <summary>Used after sunset; null means the same table as by day.</summary>
+    public string? NightEncounterTableId { get; set; }
+
     /// <summary>Zero means the region has no timed encounter checks.</summary>
     public int EncounterCheckEveryTurns { get; set; }
+
+    public int TurnsPerMove { get; set; } = 1;
 }

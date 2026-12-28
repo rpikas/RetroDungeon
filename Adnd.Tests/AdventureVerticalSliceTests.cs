@@ -21,6 +21,14 @@ public sealed class AdventureVerticalSliceTests : IDisposable
     {
         _repository = new AdventureRepository(Path.Combine(AppContext.BaseDirectory, "Assets", "Adventures"), _states);
         _definition = _repository.LoadDefinition(Id);
+
+        // The story alone: time and wandering monsters have their own tests.
+        foreach (var region in _definition.Regions)
+        {
+            region.EncounterCheckEveryTurns = 0;
+            region.TurnsPerMove = 1;
+        }
+
         _manager = new AdventureManager(_definition, AdventureState.CreateNew(_definition, 1), _host);
         _manager.Begin();
     }
@@ -110,6 +118,10 @@ public sealed class AdventureVerticalSliceTests : IDisposable
         public IReadOnlyList<Character> Party { get; } = [];
 
         public void ShowText(string text) => _texts.Add(text);
+
+        public void AwardGold(int amount)
+        {
+        }
 
         public CombatOutcome RunEncounter(
             AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups)

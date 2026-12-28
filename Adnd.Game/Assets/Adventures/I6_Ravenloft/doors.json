@@ -1,0 +1,11 @@
+[
+  { "Id": "KEEP_DOORS", "From": "K1_FRONT_COURTYARD", "To": "K_ENTRY_HALL" },
+  {
+    "Id": "PANEL_DOOR",
+    "From": "K_ENTRY_HALL",
+    "To": "K_HIDDEN_CLOSET",
+    "Secret": true,
+    "DetectOnD6": 2,
+    "FoundTextId": "PANEL_FOUND"
+  }
+]

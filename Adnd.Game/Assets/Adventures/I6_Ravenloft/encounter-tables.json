@@ -1,0 +1,30 @@
+[
+  {
+    "Id": "BAROVIA_DAY",
+    "ChancePercent": 10,
+    "Entries": [
+      { "EncounterId": "ROAD_WOLVES", "Weight": 3 },
+      { "EncounterId": "DITCH_DEAD", "Weight": 1 }
+    ]
+  },
+  {
+    "Id": "BAROVIA_NIGHT",
+    "ChancePercent": 25,
+    "Entries": [
+      { "EncounterId": "NIGHT_PACK", "Weight": 3 },
+      { "EncounterId": "DITCH_DEAD", "Weight": 2 },
+      { "EncounterId": "NIGHT_BATS", "Weight": 2 },
+      { "EncounterId": "MOON_HUNTER", "Weight": 1 }
+    ]
+  },
+  {
+    "Id": "CASTLE",
+    "ChancePercent": 16,
+    "Entries": [
+      { "EncounterId": "CASTLE_BONES", "Weight": 3 },
+      { "EncounterId": "CASTLE_RATS", "Weight": 3 },
+      { "EncounterId": "NIGHT_BATS", "Weight": 2 },
+      { "EncounterId": "CASTLE_GHOULS", "Weight": 1 }
+    ]
+  }
+]

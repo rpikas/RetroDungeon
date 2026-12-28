@@ -1,5 +1,6 @@
 using Adnd.Core.Characters;
 using Adnd.Core.Combat.Sessions;
+using Adnd.Core.Dices;
 
 namespace Adnd.Core.Adventures;
 
@@ -11,6 +12,9 @@ public interface IAdventureHost
     void ShowText(string text);
 
     CombatOutcome RunEncounter(AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups);
+
+    /// <summary>Gold found by the party.</summary>
+    void AwardGold(int amount);
 }
 
 public enum AdventureMoveResult
@@ -26,31 +30,47 @@ public enum AdventureMoveResult
 /// Plays one adventure: moves the party and runs the events of its definition against its state. It knows
 /// nothing about any particular adventure, the screen or the disk; the caller saves the state.
 /// </summary>
-public sealed class AdventureManager
+public sealed partial class AdventureManager
 {
     private readonly IAdventureHost _host;
-    private readonly AdventureDice _dice;
+    private readonly IDice _dice;
     private readonly HashSet<string> _running = new();
+    private bool _fought;
 
     public AdventureDefinition Definition { get; }
     public AdventureState State { get; }
 
-    public AdventureManager(AdventureDefinition definition, AdventureState state, IAdventureHost host)
+    /// <param name="dice">Only for tests; by default the rolls follow the state's seed.</param>
+    public AdventureManager(
+        AdventureDefinition definition, AdventureState state, IAdventureHost host, IDice? dice = null)
     {
         Definition = definition;
         State = state;
         _host = host;
-        _dice = new AdventureDice(state);
+        _dice = dice ?? new AdventureDice(state);
     }
 
     public AdventureLocation CurrentLocation => Location(State.CurrentLocationId);
 
-    /// <summary>Places linked from here that the party knows about, locked ones included.</summary>
+    /// <summary>Places reachable from here that the party knows about, locked ones included.</summary>
     public IReadOnlyList<AdventureLocation> Exits
-        => CurrentLocation.Links.Select(Location).Where(l => !IsHidden(l)).ToList();
+    {
+        get
+        {
+            var here = State.CurrentLocationId;
+            var behindDoors = Definition.Doors.Where(d => d.Touches(here)).Select(d => d.OtherSide(here));
+            return CurrentLocation.Links.Union(behindDoors)
+                .Where(id => DoorBetween(here, id) is not { } door || IsKnown(door))
+                .Select(Location)
+                .Where(l => !IsHidden(l))
+                .ToList();
+        }
+    }
 
+    /// <summary>Whether the way from here to the place is barred.</summary>
     public bool IsLocked(AdventureLocation location)
-        => State.LocationStates.GetValueOrDefault(location.Id)?.Locked ?? location.Locked;
+        => (State.LocationStates.GetValueOrDefault(location.Id)?.Locked ?? location.Locked)
+           || (DoorBetween(State.CurrentLocationId, location.Id) is { } door && IsLocked(door));
 
     public bool IsHidden(AdventureLocation location)
         => State.LocationStates.GetValueOrDefault(location.Id)?.Hidden ?? location.Hidden;
@@ -75,11 +95,14 @@ public sealed class AdventureManager
 
         if (IsLocked(target))
         {
-            if (target.LockedTextId != null)
-                _host.ShowText(Text(target.LockedTextId));
+            var door = DoorBetween(State.CurrentLocationId, target.Id);
+            var textId = door != null && IsLocked(door) ? door.LockedTextId : target.LockedTextId;
+            if (textId != null)
+                _host.ShowText(Text(textId));
             return AdventureMoveResult.Locked;
         }
 
+        _fought = false;
         var from = CurrentLocation;
         if (!RunAll(EventsAt(from, AdventureTrigger.OnExit, from.ExitEventIds)))
             return AdventureMoveResult.Repelled;
@@ -91,31 +114,65 @@ public sealed class AdventureManager
             return AdventureMoveResult.Moved;
         }
 
+        if (DoorBetween(from.Id, target.Id) is { } passed)
+            DoorStateOf(passed.Id).Open = true;
+
+        var turnsBefore = State.ElapsedTurns;
+        var wasNight = IsNight;
         SetLocation(target);
-        State.ElapsedTurns++;
-        if (!Enter())
+        State.ElapsedTurns += Definition.Regions.Single(r => r.Id == target.RegionId).TurnsPerMove;
+        ExpireFlags();
+
+        if (!Enter() || !PassTime(turnsBefore, wasNight))
         {
-            // Whoever did not win the fight is back where they came from, so it cannot be walked past.
-            SetLocation(from);
+            // Whoever did not win the fight is back where they came from, so it cannot be walked past. What
+            // happens after an escape or defeat may already have sent them elsewhere.
+            if (State.CurrentLocationId == target.Id)
+                SetLocation(from);
+            MoveFollowers();
+            CheckEnding();
             return AdventureMoveResult.Repelled;
         }
 
-        RunScheduled();
+        MoveFollowers();
         CheckEnding();
         return AdventureMoveResult.Moved;
     }
 
-    /// <summary>Returns false when nothing happened.</summary>
-    public bool Search() => Act(AdventureTrigger.OnSearch);
-
-    /// <summary>Returns false when nothing happened.</summary>
-    public bool Interact() => Act(AdventureTrigger.OnInteract);
-
-    private bool Act(AdventureTrigger trigger)
+    /// <summary>Takes a turn. Returns false when nothing was found.</summary>
+    public bool Search()
     {
         if (State.Status != AdventureStatus.InProgress)
             return false;
 
+        _fought = false;
+        var found = FindSecretDoors();
+        found |= Act(AdventureTrigger.OnSearch);
+        found |= TakeTreasures(searching: true);
+
+        var before = State.ElapsedTurns;
+        var wasNight = IsNight;
+        State.ElapsedTurns++;
+        PassTime(before, wasNight);
+        CheckEnding();
+        return found;
+    }
+
+    /// <summary>Returns false when nothing happened.</summary>
+    public bool Interact()
+    {
+        if (State.Status != AdventureStatus.InProgress)
+            return false;
+
+        var happened = UnlockDoors();
+        happened |= Act(AdventureTrigger.OnInteract);
+        happened |= TakeTreasures(searching: false);
+        CheckEnding();
+        return happened;
+    }
+
+    private bool Act(AdventureTrigger trigger)
+    {
         var location = CurrentLocation;
         var listed = location.Interactions.Where(i => i.Trigger == trigger).Select(i => i.ActionId);
 
@@ -127,7 +184,6 @@ public sealed class AdventureManager
                 break;
         }
 
-        CheckEnding();
         return events.Count > 0;
     }
 
@@ -148,10 +204,13 @@ public sealed class AdventureManager
         AdventureLocation location, AdventureTrigger trigger, IEnumerable<string> listedIds)
     {
         var listed = listedIds.ToHashSet();
+
+        // Events about time passing may belong to the whole adventure rather than to a place.
+        var anywhere = trigger is AdventureTrigger.OnDayChanged or AdventureTrigger.OnTurnElapsed;
         return Definition.Events.Where(e => e.Trigger == trigger
             && (listed.Contains(e.Id)
                 || e.LocationId == location.Id
-                || (e.LocationId == null && e.RegionId == location.RegionId)));
+                || (e.LocationId == null && (e.RegionId == location.RegionId || (anywhere && e.RegionId == null)))));
     }
 
     /// <summary>False when a fight stopped the events.</summary>
@@ -207,6 +266,12 @@ public sealed class AdventureManager
             AdventureConditionType.EncounterCompleted => State.DefeatedEncounters.Contains(condition.Target!),
             AdventureConditionType.Random => _dice.Roll(100) <= condition.Chance,
             AdventureConditionType.EventCompleted => State.CompletedEvents.Contains(condition.Target!),
+            AdventureConditionType.TimeOfDay =>
+                string.Equals(condition.Target, IsNight ? "Night" : "Day", StringComparison.OrdinalIgnoreCase),
+            AdventureConditionType.NpcAttitude => string.Equals(
+                NpcStateOf(condition.Target!).Attitude, condition.ExpectedValue?.Text, StringComparison.OrdinalIgnoreCase),
+            AdventureConditionType.NpcFollowing => NpcStateOf(condition.Target!).Following,
+            AdventureConditionType.TreasureLooted => State.LootedTreasures.Contains(condition.Target!),
             _ => throw new InvalidOperationException($"Unknown condition type {condition.Type}.")
         };
 
@@ -241,6 +306,10 @@ public sealed class AdventureManager
                 break;
             case AdventureActionType.SetFlag:
                 State.Flags[action.Flag!] = action.Value!.Value;
+                if (action.Amount is { } duration)
+                    State.FlagExpiries[action.Flag!] = State.ElapsedTurns + duration;
+                else
+                    State.FlagExpiries.Remove(action.Flag!);
                 break;
             case AdventureActionType.IncrementFlag:
                 State.Flags[action.Flag!] =
@@ -248,6 +317,25 @@ public sealed class AdventureManager
                 break;
             case AdventureActionType.ClearFlag:
                 State.Flags.Remove(action.Flag!);
+                State.FlagExpiries.Remove(action.Flag!);
+                break;
+            case AdventureActionType.SetDoorLocked:
+                DoorStateOf(action.Target!).Locked = action.Value!.Value.Boolean;
+                break;
+            case AdventureActionType.RevealDoor:
+                State.RevealedSecretDoors.Add(action.Target!);
+                break;
+            case AdventureActionType.SetNpcAttitude:
+                NpcStateOf(action.Target!).Attitude = action.Value!.Value.Text;
+                break;
+            case AdventureActionType.MoveNpc:
+                NpcStateOf(action.Target!).LocationId = action.LocationId;
+                break;
+            case AdventureActionType.SetNpcFollowing:
+                var npc = NpcStateOf(action.Target!);
+                npc.Following = action.Value!.Value.Boolean == true;
+                if (npc.Following)
+                    npc.LocationId = State.CurrentLocationId;
                 break;
             case AdventureActionType.MoveParty:
                 SetLocation(Location(action.Target!));
@@ -294,23 +382,69 @@ public sealed class AdventureManager
         return true;
     }
 
-    private bool Fight(string encounterId)
+    private bool Fight(string encounterId, bool wandering = false)
     {
-        var encounter = Definition.Encounters.Single(e => e.Id == encounterId);
-        var groups = new List<(string MonsterId, int Count)>();
-        foreach (var group in encounter.Groups)
-        {
-            DiceExpression.TryParse(group.CountExpression, out var count);
-            groups.Add((group.MonsterId, Math.Max(1, count!.Roll(_dice))));
-        }
+        // An outcome action cannot restart the fight it came from.
+        var guard = "encounter:" + encounterId;
+        if (!_running.Add(guard))
+            return false;
 
-        var location = CurrentLocation;
-        RunAll(EventsAt(location, AdventureTrigger.OnCombatStart, []));
-        var won = _host.RunEncounter(encounter, groups) == CombatOutcome.Victory;
-        if (won)
-            State.DefeatedEncounters.Add(encounterId);
-        RunAll(EventsAt(location, AdventureTrigger.OnCombatEnd, []));
-        return won;
+        try
+        {
+            var encounter = Definition.Encounters.Single(e => e.Id == encounterId);
+            var groups = new List<(string MonsterId, int Count)>();
+            foreach (var group in encounter.Groups)
+            {
+                DiceExpression.TryParse(group.CountExpression, out var count);
+                groups.Add((group.MonsterId, Math.Max(1, count!.Roll(_dice))));
+            }
+
+            var location = CurrentLocation;
+            _fought = true;
+            RunAll(EventsAt(location, AdventureTrigger.OnCombatStart, []));
+            var outcome = _host.RunEncounter(encounter, groups);
+            var record = RecordOf(encounterId);
+            List<AdventureAction> aftermath;
+            if (outcome == CombatOutcome.Victory)
+            {
+                record.Victories++;
+                aftermath = encounter.VictoryActions;
+
+                // Wandering monsters can be met again, so beating them does not clear a scripted guard.
+                if (!wandering)
+                    State.DefeatedEncounters.Add(encounterId);
+            }
+            else if (outcome == CombatOutcome.Defeat)
+            {
+                record.Defeats++;
+                aftermath = encounter.DefeatActions;
+            }
+            else
+            {
+                record.Escapes++;
+                aftermath = encounter.EscapeActions;
+            }
+
+            RunAll(EventsAt(location, AdventureTrigger.OnCombatEnd, []));
+            foreach (var action in aftermath)
+            {
+                if (!Apply(action))
+                    break;
+            }
+
+            return outcome == CombatOutcome.Victory;
+        }
+        finally
+        {
+            _running.Remove(guard);
+        }
+    }
+
+    private EncounterRecord RecordOf(string encounterId)
+    {
+        if (!State.EncounterRecords.TryGetValue(encounterId, out var record))
+            State.EncounterRecords[encounterId] = record = new EncounterRecord();
+        return record;
     }
 
     private void RunScheduled()

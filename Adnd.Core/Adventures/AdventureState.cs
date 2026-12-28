@@ -29,11 +29,17 @@ public sealed class AdventureState
     public Dictionary<string, string>? FortuneConfiguration { get; set; }
 
     public Dictionary<string, FlagValue> Flags { get; set; } = new();
+
+    /// <summary>Flag name to the elapsed turn at which a temporary flag is cleared.</summary>
+    public Dictionary<string, int> FlagExpiries { get; set; } = new();
     public HashSet<string> VisitedLocations { get; set; } = new();
     public HashSet<string> CompletedEvents { get; set; } = new();
     public HashSet<string> DefeatedEncounters { get; set; } = new();
+    public Dictionary<string, EncounterRecord> EncounterRecords { get; set; } = new();
     public List<string> CollectedItems { get; set; } = new();
+    public HashSet<string> LootedTreasures { get; set; } = new();
     public HashSet<string> RevealedSecretDoors { get; set; } = new();
+    public Dictionary<string, DoorState> DoorStates { get; set; } = new();
     public Dictionary<string, LocationState> LocationStates { get; set; } = new();
     public Dictionary<string, NpcState> NpcStates { get; set; } = new();
     public Dictionary<string, AntagonistState> Antagonists { get; set; } = new();
@@ -48,6 +54,9 @@ public sealed class AdventureState
             RandomSeed = randomSeed,
             Flags = new Dictionary<string, FlagValue>(definition.InitialFlags),
             VisitedLocations = new HashSet<string> { definition.StartingLocationId },
+            NpcStates = definition.Npcs.ToDictionary(
+                n => n.Id,
+                n => new NpcState { LocationId = n.LocationId, Attitude = n.Attitude }),
             Antagonists = definition.Antagonists.ToDictionary(
                 a => a.Id,
                 a => new AntagonistState { LocationId = a.StartingLocationId })

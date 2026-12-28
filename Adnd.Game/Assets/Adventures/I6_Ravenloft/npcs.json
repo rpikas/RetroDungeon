@@ -1,0 +1,9 @@
+[
+  {
+    "Id": "INNKEEPER",
+    "Name": "the innkeeper",
+    "LocationId": "START_INN",
+    "Attitude": "Wary",
+    "DialogueId": "INNKEEPER_AGAIN"
+  }
+]

@@ -19,6 +19,9 @@ public sealed class AdventureLocation
 
     /// <summary>Whether the party does not know of the place at the start of the adventure.</summary>
     public bool Hidden { get; set; }
+
+    /// <summary>No wandering monsters here.</summary>
+    public bool Safe { get; set; }
     public List<string> EntryEventIds { get; set; } = new();
     public List<string> ExitEventIds { get; set; } = new();
     public List<LocationInteraction> Interactions { get; set; } = new();

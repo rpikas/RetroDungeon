@@ -23,6 +23,7 @@ public sealed class AdventureBridge : IAdventureHost
     private CombatCoordinator? _combat;
     private AdventureManager? _manager;
     private List<Character> _party = new();
+    private int _gold;
 
     /// <param name="narrate">Shows a titled piece of story text and returns once the player has read it.</param>
     public AdventureBridge(string adventureId, Action<string, string> narrate)
@@ -89,7 +90,17 @@ public sealed class AdventureBridge : IAdventureHost
             ShowText("Nothing happens.");
     });
 
+    public void Talk(string npcId) => Run(() =>
+    {
+        if (!Manager.Talk(npcId))
+            ShowText("There is no answer.");
+    });
+
+    public void Wait() => Run(Manager.Wait);
+
     public void ShowText(string text) => _narrative.Add(text);
+
+    public void AwardGold(int amount) => _gold += amount;
 
     public CombatOutcome RunEncounter(AdventureEncounter encounter, IReadOnlyList<(string MonsterId, int Count)> groups)
     {
@@ -123,10 +134,28 @@ public sealed class AdventureBridge : IAdventureHost
     private void Run(Action command)
     {
         command();
-        // Saved before the story is read, so that closing the window on it loses nothing. Only the
-        // adventure's own file is written here; the party and characters are saved by the game itself.
+        // Saved before the story is read, so that closing the window on it loses nothing. Apart from gold
+        // found, only the adventure's own file is written here; the game saves party and characters itself.
         Save();
+        ShareGold();
         Flush();
+    }
+
+    // Paid after the state that records the treasure as taken is saved, so it cannot be taken twice.
+    private void ShareGold()
+    {
+        if (_gold == 0)
+            return;
+
+        RefreshParty();
+        var takers = _party.Where(CanAct).ToList();
+        for (var i = 0; i < takers.Count; i++)
+        {
+            takers[i].GoldPieces += (_gold / takers.Count) + (i < _gold % takers.Count ? 1 : 0);
+            _characterRepository.Save(takers[i]);
+        }
+
+        _gold = 0;
     }
 
     private void Save() => _repository.SaveState(_adventureId, Manager.State, Manager.Definition);

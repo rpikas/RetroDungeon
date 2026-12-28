@@ -59,7 +59,8 @@ public sealed class AdventureMenu
 
             var manager = _bridge.Manager;
             var exits = manager.Exits;
-            Draw(manager, exits);
+            var npcs = manager.NpcsHere;
+            Draw(manager, exits, npcs);
 
             var key = Console.ReadKey(true);
             if (key.Key is ConsoleKey.L or ConsoleKey.Escape or ConsoleKey.Enter)
@@ -70,19 +71,26 @@ public sealed class AdventureMenu
             var choice = key.KeyChar - '1';
             if (choice >= 0 && choice < exits.Count)
                 _bridge.MoveTo(exits[choice].Id);
+            else if (choice >= exits.Count && choice < exits.Count + npcs.Count)
+                _bridge.Talk(npcs[choice - exits.Count].Id);
             else if (key.Key == ConsoleKey.S)
                 _bridge.Search();
             else if (key.Key == ConsoleKey.I)
                 _bridge.Interact();
+            else if (key.Key == ConsoleKey.W)
+                _bridge.Wait();
         }
     }
 
-    private static void Draw(AdventureManager manager, IReadOnlyList<AdventureLocation> exits)
+    private static void Draw(
+        AdventureManager manager, IReadOnlyList<AdventureLocation> exits, IReadOnlyList<AdventureNpc> npcs)
     {
         var location = manager.CurrentLocation;
         Console.Clear();
         Console.WriteLine($"=== {manager.Definition.Name.ToUpperInvariant()} ===\n");
         Console.WriteLine(location.Name.ToUpperInvariant());
+        Console.WriteLine(
+            $"Day {manager.Day}, {manager.Hour:00}:{manager.Minute:00} ({(manager.IsNight ? "night" : "day")})");
         if (location.DescriptionId != null)
             Console.WriteLine(Wrap(manager.Text(location.DescriptionId), ScreenWidth));
 
@@ -101,8 +109,12 @@ public sealed class AdventureMenu
             Console.WriteLine($"{i + 1}) Go to {exits[i].Name}{locked}");
         }
 
+        for (var i = 0; i < npcs.Count; i++)
+            Console.WriteLine($"{exits.Count + i + 1}) Talk to {npcs[i].Name}");
+
         Console.WriteLine("S)earch");
         Console.WriteLine("I)nteract");
+        Console.WriteLine("W)ait an hour");
         Console.WriteLine("L↵eave");
     }
 

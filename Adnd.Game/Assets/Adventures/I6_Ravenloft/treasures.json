@@ -1,0 +1,9 @@
+[
+  {
+    "Id": "CLOSET_CACHE",
+    "LocationId": "K_HIDDEN_CLOSET",
+    "Items": [ "SILVER_SYMBOL" ],
+    "Gold": "10d10",
+    "TextId": "CACHE_FOUND"
+  }
+]

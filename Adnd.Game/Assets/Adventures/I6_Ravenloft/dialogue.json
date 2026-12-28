@@ -12,5 +12,16 @@
   "GATE_UNLOCKED": "The key turns with a shriek of rust. The way into the courtyard is open.",
   "K1_LOCKED": "The gate to the courtyard is locked.",
   "K1_DESCRIPTION": "Wet cobbles, dead weeds and high walls. The keep doors stand closed ahead.",
-  "CASTLE_ARRIVAL": "As you step into the courtyard, a single high window goes dark."
+  "CASTLE_ARRIVAL": "As you step into the courtyard, a single high window goes dark.",
+  "GATE_GUARDS_FALL": "The last of the gate watch sinks back into the mud and lies still.",
+  "GATE_GUARDS_WAIT": "The dead watch do not follow you. They turn and wait beside the gate.",
+  "INNKEEPER_WARNS": "The innkeeper lowers his voice. \"Be indoors by sunset. The wolves here do not wait to be hungry.\"",
+  "INNKEEPER_AGAIN": "The innkeeper only shakes his head and polishes the same cup.",
+  "NIGHT_FALLS": "The last light drains out of the valley. Somewhere close, a wolf calls and others answer.",
+  "DAY_BREAKS": "A colourless dawn creeps over the mountains.",
+  "ENTRY_HALL_DESCRIPTION": "A tall, cold hall. Faded banners hang above walls panelled in black oak.",
+  "PANEL_FOUND": "One oak panel gives under your hand and swings inward.",
+  "CLOSET_DESCRIPTION": "A narrow closet smelling of dust and old wax.",
+  "CACHE_FOUND": "On a shelf lies a leather bundle someone meant to come back for.",
+  "SILVER_SYMBOL": "a tarnished silver holy symbol"
 }

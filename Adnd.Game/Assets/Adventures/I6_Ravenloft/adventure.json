@@ -5,6 +5,7 @@
   "StartingRegionId": "BAROVIA_LANDS",
   "StartingLocationId": "START_INN",
   "VictoryCondition": { "Flag": "StrahdDestroyed", "Equals": true },
+  "Time": { "StartingHour": 16, "SunriseHour": 6, "SunsetHour": 18 },
   "InitialFlags": {
     "CastleEntered": false,
     "FortuneReadingCompleted": false,

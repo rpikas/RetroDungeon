@@ -207,11 +207,37 @@ Adnd.Game/Assets/Adventures/
     treasures.json
     dialogue.json
     antagonists.json
+    doors.json
+    encounter-tables.json
 ```
 
 `adventure.json`, `regions.json`, and `locations.json` are required. `events.json`,
-`encounters.json`, `antagonists.json`, and `dialogue.json` (the text pack: text ID to wording) are
-optional. The other files are not read yet.
+`encounters.json`, `antagonists.json`, `doors.json`, `treasures.json`, `npcs.json`,
+`encounter-tables.json`, and `dialogue.json` (the text pack: text ID to wording) are optional.
+`maps/` is not read yet.
+
+### World state
+
+- **Time:** a turn is 10 minutes. `adventure.json` sets `Time` (`StartingHour`, `SunriseHour`,
+  `SunsetHour`); a region sets `TurnsPerMove`. Searching takes 1 turn and waiting takes 1 hour.
+  `OnDayChanged` and `OnTurnElapsed` events fire as time passes, and the `TimeOfDay` condition
+  takes `Day` or `Night`.
+- **Temporary flags:** `SetFlag` with `Amount` clears the flag after that many turns.
+- **Doors:** `doors.json` connects `From` and `To` in both directions, optionally `Secret`
+  (`DetectOnD6`, +1 with an elf or half-elf in the party) or `Locked` (`KeyItem`, used by
+  interacting). Events can use `SetDoorLocked` and `RevealDoor`.
+- **Treasures:** `treasures.json` gives items and dice gold once, found by searching
+  (`RequiresSearch`) or interacting, optionally only after `GuardEncounterId` is beaten.
+- **NPCs:** `npcs.json` sets place, attitude, and default dialogue. `OnNpcTalk` events may set
+  `NpcId`; `SetNpcAttitude`, `MoveNpc`, and `SetNpcFollowing` change the state.
+- **Wandering monsters:** each table in `encounter-tables.json` has `ChancePercent` and weighted
+  `Entries`. A region names `RandomEncounterTableId`, optionally `NightEncounterTableId`, and the
+  check cadence `EncounterCheckEveryTurns`. Locations marked `Safe` are not checked. Winning a
+  wandering fight does not count as defeating a scripted encounter.
+- **Fight results:** an encounter may list `VictoryActions`, `EscapeActions`, and `DefeatActions`;
+  the state counts each result per encounter.
+
+Not yet supported: special castle encounters and party-size or flag modifiers to the chance.
 
 Locations may also set `Locked`, `LockedTextId`, and `Hidden` as their initial condition.
 `AdventureManager` lives in `Adnd.Core/Adventures/` and reaches the game through `IAdventureHost`;

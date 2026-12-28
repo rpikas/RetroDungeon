@@ -11531,3 +11531,9 @@ ok do 3. Integrate adventure movement with existing UI
    • Route location changes through AdventureManager, not Ravenloft switches in MazeForm.
    • Reuse existing WinForms patterns for narrative text and choices.
    • Preserve separate party saves and adventure-state saves.
+
+do 4. Implement world-state and encounters
+   • Add persistent doors, secret doors, defeated encounters, treasures, NPC state, and timed flags.
+   • Implement Barovia day/night and castle encounter tables from JSON.
+   • Support multiple monster groups and post-combat victory, escape, or defeat updates.
+   • Inject deterministic dice/random sources for every probability test.
