@@ -1,0 +1,32 @@
+{
+  "IntroTextId": "FORTUNE_INTRO",
+  "Ranks": [
+    { "Rank": "3", "LocationId": "K37_STUDY", "PlaceTextId": "PLACE_STUDY", "GoalId": "NEW_IDENTITY" },
+    { "Rank": "5", "LocationId": "K41_TREASURE_ROOM", "PlaceTextId": "PLACE_TREASURE", "GoalId": "NEW_IDENTITY" },
+    { "Rank": "7", "LocationId": "K15_CHAPEL", "PlaceTextId": "PLACE_CHAPEL", "GoalId": "DARKNESS_SPHERE" },
+    { "Rank": "10", "LocationId": "K60_HIGH_TOWER", "PlaceTextId": "PLACE_TOWER", "GoalId": "DARKNESS_SPHERE" },
+    { "Rank": "Jack", "LocationId": "K85_SERGEI_CRYPT", "PlaceTextId": "PLACE_PRINCE", "GoalId": "WIN_IREENA" },
+    { "Rank": "Queen", "LocationId": "K88_RAVENOVIA_CRYPT", "PlaceTextId": "PLACE_MOTHER", "GoalId": "WIN_IREENA" },
+    { "Rank": "King", "LocationId": "K25_AUDIENCE_HALL", "PlaceTextId": "PLACE_THRONE", "GoalId": "DESTROY_SUNSWORD" },
+    { "Rank": "Ace", "LocationId": "K86_STRAHD_CRYPT", "PlaceTextId": "PLACE_LAIR", "GoalId": "DESTROY_SUNSWORD" }
+  ],
+  "Suits": [
+    { "Suit": "Hearts", "ToHit": 1, "ArmorClass": -1, "TextId": "SUIT_HEARTS" },
+    { "Suit": "Diamonds", "ToHit": 1, "ArmorClass": 1, "TextId": "SUIT_DIAMONDS" },
+    { "Suit": "Clubs", "ToHit": -1, "ArmorClass": -1, "TextId": "SUIT_CLUBS" },
+    { "Suit": "Spades", "ToHit": -1, "ArmorClass": 1, "TextId": "SUIT_SPADES" }
+  ],
+  "Goals": [
+    { "Id": "NEW_IDENTITY", "TextId": "GOAL_NEW_IDENTITY" },
+    { "Id": "DARKNESS_SPHERE", "TextId": "GOAL_DARKNESS_SPHERE" },
+    { "Id": "WIN_IREENA", "TextId": "GOAL_WIN_IREENA" },
+    { "Id": "DESTROY_SUNSWORD", "TextId": "GOAL_DESTROY_SUNSWORD" }
+  ],
+  "Slots": [
+    { "Id": "HolySymbol", "ItemId": "HOLY_SYMBOL", "TextId": "CARD_SYMBOL" },
+    { "Id": "Tome", "ItemId": "TOME_OF_STRAHD", "TextId": "CARD_TOME" },
+    { "Id": "Strahd", "AntagonistId": "STRAHD", "TextId": "CARD_STRAHD" },
+    { "Id": "Sunsword", "ItemId": "SUNSWORD_HILT", "TextId": "CARD_SWORD" },
+    { "Id": "Goal", "GoalForAntagonistId": "STRAHD", "TextId": "CARD_GOAL" }
+  ]
+}

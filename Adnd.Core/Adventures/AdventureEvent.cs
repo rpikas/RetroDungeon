@@ -58,7 +58,8 @@ public enum AdventureActionType
     RevealDoor,
     SetNpcAttitude,
     MoveNpc,
-    SetNpcFollowing
+    SetNpcFollowing,
+    ReadFortune
 }
 
 public sealed class AdventureEvent

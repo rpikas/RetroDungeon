@@ -246,6 +246,77 @@ public sealed class AdventureWorldStateTests : IDisposable
         Assert.Contains("NO_TEXT", error);
     }
 
+    [Fact]
+    public void Fortune_deals_five_different_cards_even_when_every_roll_is_the_same()
+    {
+        _dice.Fallback = 1;
+
+        var cards = _definition.Fortune!.Deal(_dice);
+
+        Assert.Equal(["HolySymbol", "Tome", "Strahd", "Sunsword", "Goal"], cards.Keys);
+        Assert.Equal(5, cards.Values.Distinct().Count());
+    }
+
+    [Fact]
+    public void Reading_at_the_camp_assigns_everything_and_survives_a_reload()
+    {
+        var manager = At("GYPSY_CAMP");
+        // Picks from the cards that are left, in rank then suit order.
+        _dice.Script(17, 9, 30, 9, 1);
+
+        Assert.True(manager.Talk("FORTUNE_TELLER"));
+        manager = Reload(manager);
+
+        Assert.Equal(
+            Cards("Jack-Hearts", "7-Hearts", "Ace-Spades", "7-Diamonds", "3-Hearts"),
+            manager.State.FortuneConfiguration);
+        Assert.Equal("K86_STRAHD_CRYPT", manager.State.Antagonists["STRAHD"].LocationId);
+        Assert.Equal("NEW_IDENTITY", manager.State.Antagonists["STRAHD"].GoalId);
+    }
+
+    [Fact]
+    public void Card_places_hold_the_items_and_modifiers_and_a_new_reading_moves_only_what_is_left()
+    {
+        var state = AdventureState.CreateNew(_definition, 1);
+        state.FortuneConfiguration = Cards("Jack-Hearts", "7-Spades", "Ace-Clubs", "King-Diamonds", "3-Hearts");
+        var manager = At("K85_SERGEI_CRYPT", state);
+        Assert.Equal((1, -1), manager.FortuneModifiers);
+        Assert.True(manager.Search());
+        Assert.Equal(["HOLY_SYMBOL"], manager.State.CollectedItems);
+
+        state.FortuneConfiguration = Cards("King-Hearts", "Jack-Spades", "Ace-Clubs", "7-Diamonds", "3-Hearts");
+        manager = At("K25_AUDIENCE_HALL", Reload(manager).State);
+        Assert.False(manager.Search());
+        manager = At("K85_SERGEI_CRYPT", manager.State);
+        Assert.Equal((-1, 1), manager.FortuneModifiers);
+        Assert.True(manager.Search());
+
+        Assert.Equal(["HOLY_SYMBOL", "TOME_OF_STRAHD"], manager.State.CollectedItems);
+    }
+
+    [Fact]
+    public void New_and_older_adventures_have_a_reading_and_a_repeated_card_is_refused()
+    {
+        var state = AdventureState.CreateNew(_definition, 7);
+        Assert.Equal(5, state.FortuneConfiguration!.Values.Distinct().Count());
+
+        state.FortuneConfiguration = null;
+        var manager = At("START_INN", state);
+        Assert.True(manager.EnsureFortune());
+        Assert.False(manager.EnsureFortune());
+
+        state.FortuneConfiguration!["Tome"] = state.FortuneConfiguration["HolySymbol"];
+        var error = Assert.ThrowsAny<Exception>(() => Reload(manager));
+        Assert.Contains("same card twice", error.Message);
+    }
+
+    private static Dictionary<string, string> Cards(
+        string symbol, string tome, string lair, string sword, string goal)
+        => new()
+        {
+            ["HolySymbol"] = symbol, ["Tome"] = tome, ["Strahd"] = lair, ["Sunsword"] = sword, ["Goal"] = goal
+        };
+
     private static AdventureAction Set(string flag, string value, int? turns = null)
         => new() { Type = AdventureActionType.SetFlag, Flag = flag, Value = (FlagValue)value, Amount = turns };
 

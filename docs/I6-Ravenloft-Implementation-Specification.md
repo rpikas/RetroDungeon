@@ -213,7 +213,7 @@ Adnd.Game/Assets/Adventures/
 
 `adventure.json`, `regions.json`, and `locations.json` are required. `events.json`,
 `encounters.json`, `antagonists.json`, `doors.json`, `treasures.json`, `npcs.json`,
-`encounter-tables.json`, and `dialogue.json` (the text pack: text ID to wording) are optional.
+`encounter-tables.json`, `fortune.json`, and `dialogue.json` (the text pack: text ID to wording) are optional.
 `maps/` is not read yet.
 
 ### World state
@@ -236,6 +236,14 @@ Adnd.Game/Assets/Adventures/
   wandering fight does not count as defeating a scripted encounter.
 - **Fight results:** an encounter may list `VictoryActions`, `EscapeActions`, and `DefeatActions`;
   the state counts each result per encounter.
+- **Fortune reading:** `fortune.json` defines `Ranks` (location and goal), `Suits` (`ToHit` and
+  `ArmorClass`), `Goals`, and `Slots` in dealing order. A slot sets an `ItemId` (found by searching
+  the card's location), an `AntagonistId` (lair), or a `GoalForAntagonistId`. No card is dealt
+  twice; two cards of one rank may share a location, and their modifiers add up. A new or older
+  state gets a silent reading; the `ReadFortune` action (the gypsy camp) replaces all five cards at
+  once. `AdventureState.FortuneConfiguration` stores slot ID to card. Modifiers apply to weapon
+  attacks and monster attacks in grouped encounters fought at that location.
+  The keyed rooms and stairs are placeholders until the castle content is built.
 
 Not yet supported: special castle encounters and party-size or flag modifiers to the chance.
 

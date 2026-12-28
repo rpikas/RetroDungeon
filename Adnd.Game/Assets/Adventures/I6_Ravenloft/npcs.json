@@ -5,5 +5,11 @@
     "LocationId": "START_INN",
     "Attitude": "Wary",
     "DialogueId": "INNKEEPER_AGAIN"
+  },
+  {
+    "Id": "FORTUNE_TELLER",
+    "Name": "the fortune teller (new card reading)",
+    "LocationId": "GYPSY_CAMP",
+    "Attitude": "Neutral"
   }
 ]

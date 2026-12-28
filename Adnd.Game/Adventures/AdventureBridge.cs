@@ -60,6 +60,10 @@ public sealed class AdventureBridge : IAdventureHost
             Save();
             Flush();
         }
+        else if (_manager.EnsureFortune())
+        {
+            Save();
+        }
 
         return true;
     }
@@ -107,6 +111,7 @@ public sealed class AdventureBridge : IAdventureHost
         Flush();
         _combat ??= new CombatCoordinator();
         _combat.CannotRun = encounter.CannotRun;
+        (_combat.AreaToHitModifier, _combat.AreaArmorClassModifier) = Manager.FortuneModifiers;
         RefreshParty();
         var outcome = _combat.StartEncounterWithGroupCounts(
             TermConsole.Host!,

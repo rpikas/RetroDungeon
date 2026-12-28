@@ -46,7 +46,8 @@ public sealed class AdventureState
     public List<ScheduledAdventureAction> ScheduledActions { get; set; } = new();
 
     public static AdventureState CreateNew(AdventureDefinition definition, int randomSeed)
-        => new()
+    {
+        var state = new AdventureState
         {
             AdventureId = definition.Id,
             CurrentRegionId = definition.StartingRegionId,
@@ -61,6 +62,12 @@ public sealed class AdventureState
                 a => a.Id,
                 a => new AntagonistState { LocationId = a.StartingLocationId })
         };
+
+        // The cards are dealt before play begins.
+        if (definition.Fortune != null)
+            AdventureManager.Assign(definition, state, definition.Fortune.Deal(new AdventureDice(state)));
+        return state;
+    }
 }
 
 /// <summary>Overrides for a location; null means unchanged from the definition.</summary>

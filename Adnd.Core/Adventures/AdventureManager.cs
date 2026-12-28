@@ -149,6 +149,7 @@ public sealed partial class AdventureManager
         var found = FindSecretDoors();
         found |= Act(AdventureTrigger.OnSearch);
         found |= TakeTreasures(searching: true);
+        found |= TakeFortuneItems();
 
         var before = State.ElapsedTurns;
         var wasNight = IsNight;
@@ -318,6 +319,9 @@ public sealed partial class AdventureManager
             case AdventureActionType.ClearFlag:
                 State.Flags.Remove(action.Flag!);
                 State.FlagExpiries.Remove(action.Flag!);
+                break;
+            case AdventureActionType.ReadFortune:
+                ReadFortune();
                 break;
             case AdventureActionType.SetDoorLocked:
                 DoorStateOf(action.Target!).Locked = action.Value!.Value.Boolean;

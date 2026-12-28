@@ -66,7 +66,8 @@ public sealed partial class CombatResolver
             return true;
         }
 
-        var thac0Modifier = (session.IsBlessed(member.Name) ? 1 : 0) + ((session.IsChantActive || session.IsPrayerActive) ? 1 : 0);
+        var thac0Modifier = (session.IsBlessed(member.Name) ? 1 : 0) + ((session.IsChantActive || session.IsPrayerActive) ? 1 : 0)
+            + session.AreaToHitModifier;
         var attacks = 3;
 
         for (var attackIndex = 0; attackIndex < attacks; attackIndex++)
@@ -312,7 +313,7 @@ public sealed partial class CombatResolver
             }
 
             var thac0Modifier = session.IsBlessed(member.Name) ? 1 : 0;
-            thac0Modifier += chantOrPrayerBonus;
+            thac0Modifier += chantOrPrayerBonus + session.AreaToHitModifier;
             if (isBackstab)
                 thac0Modifier += 4;
 

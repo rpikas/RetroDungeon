@@ -513,6 +513,12 @@ public sealed class CombatSession
     /// <summary>Wizardry party-wide AC improvement (Matu, Bamatu) that lasts for this battle only.</summary>
     public int WizardryPartyArmorClassBonus { get; set; }
 
+    /// <summary>Added to party to-hit rolls because of where the fight takes place.</summary>
+    public int AreaToHitModifier { get; set; }
+
+    /// <summary>Added to party armor class because of where the fight takes place; negative is better.</summary>
+    public int AreaArmorClassModifier { get; set; }
+
     /// <summary>Malor cast in combat: the party leaves the battle for random coordinates, possibly some floors higher.</summary>
     public (int X, int Y, int LevelsUp)? WizardryMalorDestination { get; set; }
 

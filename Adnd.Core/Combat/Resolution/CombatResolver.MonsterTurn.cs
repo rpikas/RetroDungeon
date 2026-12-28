@@ -919,6 +919,7 @@ public sealed partial class CombatResolver
         var parryAcChange = !parrying.Contains(target.Name) ? 0 : target.Ruleset == Ruleset.Wizardry ? -Adnd.Core.Wizardry.WizardryRules.ParryArmorClassBonus : 2;
         var targetAc = (target.ArmorClass - invulnerabilityAcBonus) + parryAcChange;
         targetAc -= session.WizardryPartyArmorClassBonus;
+        targetAc += session.AreaArmorClassModifier;
         if (session.WizardryCasterArmorClassBonus.TryGetValue(target.Name, out var wizardryCasterBonus))
             targetAc -= wizardryCasterBonus;
         var defenderAcBonus = GetDefenderArmorClassBonus(target, attack);

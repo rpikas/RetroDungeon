@@ -58,6 +58,10 @@ public sealed class CombatCoordinator
     /// <summary>When set, encounters started from now on cannot be run away from.</summary>
     public bool CannotRun { get; set; }
 
+    /// <summary>Party to-hit and armor class changes from where the fight takes place (grouped encounters).</summary>
+    public int AreaToHitModifier { get; set; }
+    public int AreaArmorClassModifier { get; set; }
+
     /// <summary>When set, the chest of the next Wizardry encounter holds exactly these items.</summary>
     public IReadOnlyList<string>? GuaranteedChestItems
     {
@@ -359,7 +363,9 @@ public sealed class CombatCoordinator
         {
             DungeonDay = Math.Max(0, dungeonDay ?? 0),
             DungeonLevel = Math.Max(1, dungeonLevel ?? 1),
-            CannotRun = CannotRun
+            CannotRun = CannotRun,
+            AreaToHitModifier = AreaToHitModifier,
+            AreaArmorClassModifier = AreaArmorClassModifier
         };
         ApplyEncounterSleepingMonsters(session);
         RestorePersistedRoundEffects(session);

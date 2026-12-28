@@ -98,6 +98,25 @@ public class CombatResolverTests
         Assert.False(hero.HasStatus(CharacterStatus.Dead));
     }
 
+    [Theory]
+    [InlineData(0, 0, true, true)]
+    [InlineData(-20, -20, false, false)]
+    public void ResolveRound_AreaModifiersChangeWhoHits(int toHit, int armorClass, bool heroHits, bool bruteHits)
+    {
+        var hero = Fighter();
+        var brute = Brute(hitDice: 30);
+        var session = new CombatSession([hero], [brute])
+        {
+            AreaToHitModifier = toHit,
+            AreaArmorClassModifier = armorClass
+        };
+
+        new CombatResolver(new ConstantDice(10)).ResolveRound(session, Fight(hero));
+
+        Assert.Equal(heroHits, brute.CurrentHitPoints < brute.MaxHitPoints);
+        Assert.Equal(bruteHits, hero.CurrentHitPoints < hero.MaxHitPoints);
+    }
+
     private sealed class ConstantDice(int value) : IDice
     {
         public int Roll(int sides) => Math.Min(value, sides);

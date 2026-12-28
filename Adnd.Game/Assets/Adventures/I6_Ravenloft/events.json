@@ -57,6 +57,14 @@
     "Actions": [ { "Type": "DisplayText", "TextId": "INNKEEPER_WARNS" } ]
   },
   {
+    "Id": "FORTUNE_READING",
+    "Trigger": "OnNpcTalk",
+    "LocationId": "GYPSY_CAMP",
+    "NpcId": "FORTUNE_TELLER",
+    "Repeatable": true,
+    "Actions": [ { "Type": "ReadFortune" } ]
+  },
+  {
     "Id": "NIGHT_FALLS",
     "Trigger": "OnDayChanged",
     "Repeatable": true,

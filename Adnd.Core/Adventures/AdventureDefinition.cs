@@ -28,6 +28,7 @@ public sealed class AdventureDefinition
     [JsonIgnore] public List<AdventureTreasure> Treasures { get; set; } = new();
     [JsonIgnore] public List<AdventureNpc> Npcs { get; set; } = new();
     [JsonIgnore] public List<EncounterTable> EncounterTables { get; set; } = new();
+    [JsonIgnore] public FortuneDeck? Fortune { get; set; }
 
     /// <summary>The text pack (dialogue.json): text id to wording. Also names the adventure's items.</summary>
     [JsonIgnore] public Dictionary<string, string> Texts { get; set; } = new();

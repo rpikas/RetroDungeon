@@ -11537,3 +11537,9 @@ do 4. Implement world-state and encounters
    • Implement Barovia day/night and castle encounter tables from JSON.
    • Support multiple monster groups and post-combat victory, escape, or defeat updates.
    • Inject deterministic dice/random sources for every probability test.
+
+5. Implement the Fortune Reading
+   • Add atomic, five-card fortune generation and replay at the gypsy camp.
+   • Store the result in AdventureState.FortuneConfiguration.
+   • Apply JSON-defined location, item, modifier, Strahd goal, and Sunsword assignments.
+   • Verify save/load and reroll behavior without duplicate cards.

@@ -102,6 +102,10 @@ public sealed class AdventureMenu
             return;
         }
 
+        var (toHit, armorClass) = manager.FortuneModifiers;
+        if (toHit != 0 || armorClass != 0)
+            Console.WriteLine($"Fortune here: to hit {toHit:+0;-0;0}, armor class {armorClass:+0;-0;0}");
+
         Console.WriteLine();
         for (var i = 0; i < exits.Count; i++)
         {

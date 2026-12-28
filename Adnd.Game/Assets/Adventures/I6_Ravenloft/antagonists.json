@@ -1,0 +1,9 @@
+[
+  {
+    "Id": "STRAHD",
+    "Name": "Strahd",
+    "MonsterId": "Vampire",
+    "StartingLocationId": "K86_STRAHD_CRYPT",
+    "GoalIds": [ "NEW_IDENTITY", "DARKNESS_SPHERE", "WIN_IREENA", "DESTROY_SUNSWORD" ]
+  }
+]

@@ -19,7 +19,15 @@
     "RegionId": "BAROVIA_LANDS",
     "Name": "The crossroads",
     "DescriptionId": "CROSSROADS_DESCRIPTION",
-    "Links": [ "OLD_ROAD", "CASTLE_GATE" ]
+    "Links": [ "OLD_ROAD", "CASTLE_GATE", "GYPSY_CAMP" ]
+  },
+  {
+    "Id": "GYPSY_CAMP",
+    "RegionId": "BAROVIA_LANDS",
+    "Name": "The gypsy camp",
+    "DescriptionId": "GYPSY_CAMP_DESCRIPTION",
+    "Safe": true,
+    "Links": [ "CROSSROADS" ]
   },
   {
     "Id": "CASTLE_GATE",
@@ -42,7 +50,77 @@
     "RegionId": "CASTLE_RAVENLOFT",
     "Name": "The entry hall",
     "DescriptionId": "ENTRY_HALL_DESCRIPTION",
-    "Links": []
+    "Links": [ "K15_CHAPEL", "K25_AUDIENCE_HALL", "KEEP_STAIR", "CRYPT_STAIR" ]
+  },
+  {
+    "Id": "K15_CHAPEL",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The chapel",
+    "DescriptionId": "CHAPEL_DESCRIPTION",
+    "Links": [ "K_ENTRY_HALL" ]
+  },
+  {
+    "Id": "K25_AUDIENCE_HALL",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The audience hall",
+    "DescriptionId": "AUDIENCE_HALL_DESCRIPTION",
+    "Links": [ "K_ENTRY_HALL" ]
+  },
+  {
+    "Id": "KEEP_STAIR",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The keep stair",
+    "DescriptionId": "KEEP_STAIR_DESCRIPTION",
+    "Links": [ "K_ENTRY_HALL", "K37_STUDY", "K41_TREASURE_ROOM", "K60_HIGH_TOWER" ]
+  },
+  {
+    "Id": "K37_STUDY",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The study",
+    "DescriptionId": "STUDY_DESCRIPTION",
+    "Links": [ "KEEP_STAIR" ]
+  },
+  {
+    "Id": "K41_TREASURE_ROOM",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The treasure room",
+    "DescriptionId": "TREASURE_ROOM_DESCRIPTION",
+    "Links": [ "KEEP_STAIR" ]
+  },
+  {
+    "Id": "K60_HIGH_TOWER",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The high tower room",
+    "DescriptionId": "HIGH_TOWER_DESCRIPTION",
+    "Links": [ "KEEP_STAIR" ]
+  },
+  {
+    "Id": "CRYPT_STAIR",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The catacomb stair",
+    "DescriptionId": "CRYPT_STAIR_DESCRIPTION",
+    "Links": [ "K_ENTRY_HALL", "K85_SERGEI_CRYPT", "K86_STRAHD_CRYPT", "K88_RAVENOVIA_CRYPT" ]
+  },
+  {
+    "Id": "K85_SERGEI_CRYPT",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The crypt of Sergei",
+    "DescriptionId": "SERGEI_CRYPT_DESCRIPTION",
+    "Links": [ "CRYPT_STAIR" ]
+  },
+  {
+    "Id": "K86_STRAHD_CRYPT",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The crypt of Strahd",
+    "DescriptionId": "STRAHD_CRYPT_DESCRIPTION",
+    "Links": [ "CRYPT_STAIR" ]
+  },
+  {
+    "Id": "K88_RAVENOVIA_CRYPT",
+    "RegionId": "CASTLE_RAVENLOFT",
+    "Name": "The crypt of Ravenovia",
+    "DescriptionId": "RAVENOVIA_CRYPT_DESCRIPTION",
+    "Links": [ "CRYPT_STAIR" ]
   },
   {
     "Id": "K_HIDDEN_CLOSET",

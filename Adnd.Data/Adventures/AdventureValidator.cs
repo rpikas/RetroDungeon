@@ -65,6 +65,16 @@ internal static class AdventureValidator
             if (definition.Events.All(e => e.Id != scheduled.EventId))
                 Error($"Scheduled event '{scheduled.EventId}' does not exist.");
 
+        if (definition.Fortune is { } deck && state.FortuneConfiguration is { } cards)
+        {
+            if (cards.Count != deck.Slots.Count || deck.Slots.Any(s => !cards.ContainsKey(s.Id)))
+                Error("FortuneConfiguration must have one card for every slot.");
+            if (cards.Values.Any(card => card == null || deck.Find(card) == null))
+                Error("FortuneConfiguration has a card that is not in the deck.");
+            if (cards.Values.Distinct().Count() != cards.Count)
+                Error("FortuneConfiguration has the same card twice.");
+        }
+
         return errors;
     }
 
@@ -112,7 +122,50 @@ internal static class AdventureValidator
             foreach (var adventureEvent in _events.Values) CheckEvent(adventureEvent);
             foreach (var encounter in _encounters.Values) CheckEncounter(encounter);
             foreach (var antagonist in _antagonists.Values) CheckAntagonist(antagonist);
+            if (_definition.Fortune != null) CheckFortune(_definition.Fortune);
             return _errors;
+        }
+
+        private void CheckFortune(FortuneDeck deck)
+        {
+            const string file = "fortune.json";
+            var ranks = Index(deck.Ranks, r => r.Rank, file);
+            var suits = Index(deck.Suits, s => s.Suit, file);
+            var goals = Index(deck.Goals, g => g.Id, file);
+            var slots = Index(deck.Slots, s => s.Id, file);
+            if (slots.Count == 0 || ranks.Count * suits.Count < slots.Count)
+                Error(file, "Slots", "needs at least one slot and no more slots than cards.");
+
+            void Optional(string? textId, string id, string field)
+            {
+                if (textId != null)
+                    TextReference(textId, file, id, field);
+            }
+
+            Optional(deck.IntroTextId, "deck", "IntroTextId");
+            foreach (var rank in ranks.Values)
+            {
+                Reference(_locations, rank.LocationId, file, rank.Rank, "LocationId");
+                Reference(goals, rank.GoalId, file, rank.Rank, "GoalId");
+                Optional(rank.PlaceTextId, rank.Rank, "PlaceTextId");
+            }
+
+            foreach (var suit in suits.Values)
+                Optional(suit.TextId, suit.Suit, "TextId");
+            foreach (var goal in goals.Values)
+                Optional(goal.TextId, goal.Id, "TextId");
+            foreach (var slot in slots.Values)
+            {
+                Optional(slot.TextId, slot.Id, "TextId");
+                if (new[] { slot.ItemId, slot.AntagonistId, slot.GoalForAntagonistId }.Count(t => t != null) != 1)
+                    Error(file, slot.Id, "Exactly one of ItemId, AntagonistId, or GoalForAntagonistId is required.");
+                if (slot.ItemId != null)
+                    TextReference(slot.ItemId, file, slot.Id, "ItemId");
+                if (slot.AntagonistId != null)
+                    Reference(_antagonists, slot.AntagonistId, file, slot.Id, "AntagonistId");
+                if (slot.GoalForAntagonistId != null)
+                    Reference(_antagonists, slot.GoalForAntagonistId, file, slot.Id, "GoalForAntagonistId");
+            }
         }
 
         private Dictionary<string, T> Index<T>(List<T> items, Func<T, string> id, string file) where T : class
@@ -367,6 +420,10 @@ internal static class AdventureValidator
             var field = $"{action.Type} action";
             switch (action.Type)
             {
+                case AdventureActionType.ReadFortune:
+                    if (_definition.Fortune == null)
+                        Error(file, id, $"{field} needs fortune.json.");
+                    break;
                 case AdventureActionType.SetDoorLocked:
                     Reference(_doors, action.Target, file, id, field);
                     if (action.Value?.Boolean == null)
