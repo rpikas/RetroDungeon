@@ -36,6 +36,9 @@ public class Party
     // Fly spell: seconds of flight left in Eldoria.
     public double FlySecondsRemaining { get; set; } = 0;
 
+    public bool EastwatchKeyFound { get; set; }
+    public bool EastwatchGateOpen { get; set; }
+
     /// <summary>Stores what a Light, Continual Light or Dispel Magic cast outside combat did to the party's light.</summary>
     public void ApplyLightSpellResult(Adnd.Core.Spells.Casting.SpellCastResult result)
     {

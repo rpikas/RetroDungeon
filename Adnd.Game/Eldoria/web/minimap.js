@@ -5,6 +5,7 @@ import { mountainRise, everfrostSnow } from './landmarks.js';
 import { everfrostPaths, everfrostMasks, everfrostLabel } from './everfrost.js';
 import { zoneMap } from './zones.js';
 import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
+import { EASTWATCH } from './castlelayout.js';
 import { QEYNOS, QEYNOS_BLACKBURROW, QEYNOS_SPOTS, SUREFALL, NORTH_QEYNOS, KARANA, KARANA_SITES, qeynosLand, qeynosRoadDist, qeynosMountainRise } from './qeynos.js';
 
 const SIZE = 320;          // on-screen pixels
@@ -91,6 +92,12 @@ function drawCity(g, sx, sz, k, labelSize, dots) {
 function drawStations(g, sx, sz, k, labelSize) {
   g.font = `bold ${labelSize}px Georgia, serif`;
   g.textAlign = 'center';
+  const cx = sx + EASTWATCH.x * k, cz = sz + EASTWATCH.z * k, w = EASTWATCH.wall * k;
+  g.fillStyle = 'rgba(190, 170, 130, 0.65)';
+  g.fillRect(cx - w, cz - w, 2 * w, 2 * w);
+  g.strokeStyle = '#3a2a10'; g.lineWidth = 2; g.strokeRect(cx - w, cz - w, 2 * w, 2 * w);
+  g.lineWidth = 3; g.strokeStyle = '#201400'; g.strokeText(EASTWATCH.name, cx, cz - w - 5);
+  g.fillStyle = '#ffe9a8'; g.fillText(EASTWATCH.name, cx, cz - w - 5);
   for (const s of STATIONS) {
     const x = sx + s.x * k, y = sz + s.z * k;
     g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath();

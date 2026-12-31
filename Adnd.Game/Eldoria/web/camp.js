@@ -20,6 +20,7 @@ export function createCampUi({ post, hour, onLeave }) {
   let hours = 8;
   let order = [];
   let open = false;
+  let notice = '';
 
   const clockText = h => {
     const x = ((h % 24) + 24) % 24;
@@ -42,7 +43,7 @@ export function createCampUi({ post, hour, onLeave }) {
 
   function actionsHtml() {
     const b = (k, key, label, cls = '') => `<button class="${cls}" data-act="${k}"><kbd>${key}</kbd>${label}</button>`;
-    return `<div class="actions">${b('equipAll', 'A', 'Equip all')}${b('reorder', 'O', 'Reorder')}${b('rest', 'R', 'Rest', 'primary')}${b('leave', 'Esc', 'Break camp', 'ghost')}</div>`;
+    return `<div class="actions">${b('equipAll', 'A', 'Equip all')}${b('reorder', 'O', 'Reorder')}${b('search', 'S', 'Search area')}${b('useKey', 'U', 'Use castle key')}${b('rest', 'R', 'Rest', 'primary')}${b('leave', 'Esc', 'Break camp', 'ghost')}</div>`;
   }
 
   function restInfo() {
@@ -76,11 +77,13 @@ export function createCampUi({ post, hour, onLeave }) {
     root.style.display = 'flex';
     root.innerHTML = `<div class="card"><div class="head">${D20}<div><div class="title">Camp</div><div class="sub">${clockText(hour())} &middot; the party takes a moment</div></div></div>
       <div class="members">${rows.map(memberCard).join('')}</div>
+      ${notice ? `<p class="hint" role="status">${esc(notice)}</p>` : ''}
       ${mode === 'rest' ? restHtml() : mode === 'reorder' ? reorderHtml() : actionsHtml()}</div>`;
   }
 
-  function show(newRows) {
+  function show(newRows, message = '') {
     rows = newRows ?? rows;
+    notice = message;
     selected = Math.min(selected, Math.max(0, rows.length - 1));
     open = true;
     if (mode === 'reorder') mode = 'menu';
@@ -90,6 +93,7 @@ export function createCampUi({ post, hour, onLeave }) {
 
   function doAction(a) {
     if (a === 'inspect' || a === 'equip') act(a, { who: selected });
+    else if (a === 'search' || a === 'useKey') act(a);
     else if (a === 'equipAll') act('equipAll');
     else if (a === 'reorder') { if (rows.length < 2) return; mode = 'reorder'; order = []; render(); }
     else if (a === 'rest') { mode = 'rest'; render(); }
@@ -148,6 +152,8 @@ export function createCampUi({ post, hour, onLeave }) {
       else if (k === 'e') doAction('equip');
       else if (k === 'a') doAction('equipAll');
       else if (k === 'o') doAction('reorder');
+      else if (k === 's') doAction('search');
+      else if (k === 'u') doAction('useKey');
       else if (k === 'r') doAction('rest');
       else if (e.key === 'Escape' || k === 'l') doAction('leave');
     }

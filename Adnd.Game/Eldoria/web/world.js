@@ -1,8 +1,9 @@
 // Procedural Eldoria: seeded fBm terrain, rivers/lakes at a water level, biomes by height and moisture.
-import { CITY, STATIONS, HALAS, halasDist, onCityRoad } from './citylayout.js';
+import { CITY, STATIONS, HALAS, halasDist, onCityRoad, eastwatchRoadDistance } from './citylayout.js';
 import { applyLandmarks, surfaceAt, walkHeight, isBlocked, everfrostSnow, LAKE, CANAL_SEG, WATER_Y, mountainRise, LAKE_COLOR_AT, inPortalCut, inExitClearing, inBlackburrowClearing } from './landmarks.js';
 import { everfrostMasks } from './everfrost.js';
 import { qeynosLand, qeynosRoadDist, qeynosMountainRise, inQeynosClearing } from './qeynos.js';
+import { inEastwatchClearing } from './castlelayout.js';
 // Trees, bushes and grass never grow on a road (city roads, the Qeynos road and its spurs, the Karana pass).
 const onAnyRoad = (x, z) => onCityRoad(x, z) || qeynosRoadDist(x, z) < 7;
 function mulberry(seed) {
@@ -119,6 +120,11 @@ export function createWorld(THREE, scene, seed, renderer = null) {
   function heightAt(x, z) {
     if (flat !== null) return flat;
     let h = baseHeight(x, z);
+    const roadDistance = eastwatchRoadDistance(x, z);
+    if (roadDistance < 14) {
+      const t = Math.max(0, Math.min(1, (roadDistance - 6) / 8));
+      h += (CITY.height - h) * (1 - t * t * (3 - 2 * t));
+    }
     for (const s of STATIONS) {
       const d = Math.hypot(x - s.x, z - s.z);
       if (d >= STATION_BLEND) continue;
@@ -692,7 +698,7 @@ float wxPuddle = 0.0;`)
       const m = moistureAt(x, z);
       if (h < WATER_LEVEL + 1.5 || h > 45) continue;
       if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 10) continue;
-      if (onAnyRoad(x, z)) continue;
+      if (onAnyRoad(x, z) || inEastwatchClearing(x, z)) continue;
       if (halasDist(x, z) < 60 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z) || inQeynosClearing(x, z) || qeynosMountainRise(x, z) > 3) continue;
       const ef = everfrostMasks(x, z);
       if (ef.region > 0.5 && (ef.road > 0.15 || ef.river > 0.15 || ef.ridge > 10)) continue;
@@ -736,7 +742,7 @@ float wxPuddle = 0.0;`)
       const m = moistureAt(x, z);
       if (h < WATER_LEVEL + 1.2 || h > 38 || m < 0.3) continue;
       if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 4) continue;
-      if (onAnyRoad(x, z)) continue;
+      if (onAnyRoad(x, z) || inEastwatchClearing(x, z)) continue;
       if (halasDist(x, z) < 40 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z) || qeynosMountainRise(x, z) > 3) continue;
       const ef = everfrostMasks(x, z);
       if (ef.region > 0.5) continue;
@@ -778,7 +784,7 @@ float wxPuddle = 0.0;`)
       const m = moistureAt(x, z);
       if (m < 0.28 || rr() > 0.4 + m * 0.7) continue;
       if (Math.hypot(x - CITY.x, z - CITY.z) < CITY.flatInner + 2) continue;
-      if (onAnyRoad(x, z)) continue;
+      if (onAnyRoad(x, z) || inEastwatchClearing(x, z)) continue;
       if (halasDist(x, z) < 40 || mountainRise(x, z) > 3 || LAKE_COLOR_AT(x, z) || inExitClearing(x, z) || inBlackburrowClearing(x, z) || qeynosMountainRise(x, z) > 3) continue;
       if (everfrostMasks(x, z).region > 0.5) continue;
       if (Math.abs(heightAt(x + 1.5, z) - h) > 1.3 || Math.abs(heightAt(x, z + 1.5) - h) > 1.3) continue;

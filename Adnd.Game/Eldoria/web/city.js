@@ -42,7 +42,11 @@ export function createCity(T, scene, world, { books = true } = {}) {
 
   const rects = [];
   const circles = [];
-  const rect = (cx, cz, w, d) => rects.push({ minx: cx - w / 2, maxx: cx + w / 2, minz: cz - d / 2, maxz: cz + d / 2 });
+  const rect = (cx, cz, w, d) => {
+    const r = { minx: cx - w / 2, maxx: cx + w / 2, minz: cz - d / 2, maxz: cz + d / 2 };
+    rects.push(r);
+    return r;
+  };
   const circle = (x, z, r) => circles.push({ x, z, r });
   const box = (parent, w, h, d, material, x = 0, y = 0, z = 0) => add(parent, new T.BoxGeometry(w, h, d), material, x, y, z);
   const stoneM = (tint = 0xb8b0a0, repeat = 3) => mat('stone', tint, { repeat, roughness: 0.95, bump: 0.8 });
@@ -608,6 +612,7 @@ export function createCity(T, scene, world, { books = true } = {}) {
   function resolve(x, z, pad = 0.7) {
     for (let it = 0; it < 3; it++) {
       for (const c of rects) {
+        if (c.enabled === false) continue;
         const x0 = c.minx - pad, x1 = c.maxx + pad, z0 = c.minz - pad, z1 = c.maxz + pad;
         if (x <= x0 || x >= x1 || z <= z0 || z >= z1) continue;
         const l = x - x0, r = x1 - x, t = z - z0, b = z1 - z, m = Math.min(l, r, t, b);

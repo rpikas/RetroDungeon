@@ -12,6 +12,7 @@ using Adnd.Core.Dices;
 using Adnd.Core.Items;
 using Adnd.Core.Monsters;
 using Adnd.Data.Characters;
+using Adnd.Data.Eldoria;
 using Adnd.Data.Monsters;
 using Adnd.Game.Combat;
 using Microsoft.Web.WebView2.Core;
@@ -172,7 +173,17 @@ public sealed class EldoriaForm : Form
                 var campHours = root.TryGetProperty("hours", out var ch) && ch.ValueKind == JsonValueKind.Number ? ch.GetInt32() : 1;
                 var campOrder = root.TryGetProperty("order", out var co) && co.ValueKind == JsonValueKind.Array
                     ? co.EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
-                BeginInvoke(() => HandleCampAction(campAct, campWho, campHours, campOrder));
+                var campX = root.TryGetProperty("x", out var cx) && cx.ValueKind == JsonValueKind.Number ? cx.GetDouble() : double.NaN;
+                var campZ = root.TryGetProperty("z", out var cz) && cz.ValueKind == JsonValueKind.Number ? cz.GetDouble() : double.NaN;
+                var campOutdoors = root.TryGetProperty("outdoors", out var cout) && cout.ValueKind == JsonValueKind.True;
+                BeginInvoke(() => HandleCampAction(campAct, campWho, campHours, campOrder, campX, campZ, campOutdoors));
+                break;
+            case "searchArea":
+                if (_encounterOpen) break;
+                var searchX = root.TryGetProperty("x", out var sx) && sx.ValueKind == JsonValueKind.Number ? sx.GetDouble() : double.NaN;
+                var searchZ = root.TryGetProperty("z", out var sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetDouble() : double.NaN;
+                var searchOutdoors = root.TryGetProperty("outdoors", out var sout) && sout.ValueKind == JsonValueKind.True;
+                BeginInvoke(() => Post(new { type = "log", text = SearchArea(searchX, searchZ, searchOutdoors) }));
                 break;
             case "fly":
                 if (_encounterOpen) break;
@@ -416,12 +427,13 @@ public sealed class EldoriaForm : Form
     }
 
     // The camp screen's buttons: inspect or equip one member (or all), reorder the line-up, rest, leave.
-    private void HandleCampAction(string action, int who, int hours, List<int> order)
+    private void HandleCampAction(string action, int who, int hours, List<int> order, double x, double z, bool outdoors)
     {
         if (!_inCamp)
             return;
 
         var names = _members.Select(m => m.Name).ToList();
+        string? notice = null;
         switch (action)
         {
             case "leave":
@@ -453,10 +465,35 @@ public sealed class EldoriaForm : Form
             case "rest":
                 Rest(Math.Clamp(hours, 1, 72));
                 return;
+            case "search":
+                notice = SearchArea(x, z, outdoors);
+                break;
+            case "useKey":
+                var party = _partyRepository.Load();
+                var wasOpen = party.EastwatchGateOpen;
+                notice = EastwatchActions.UseKey(party, _members, x, z, outdoors);
+                if (!wasOpen && party.EastwatchGateOpen)
+                {
+                    _partyRepository.Save(party);
+                    Post(new { type = "eastwatchGate", open = true });
+                }
+                break;
         }
 
-        Post(new { type = "campmenu", rows = PartyRows() });
+        Post(new { type = "campmenu", rows = PartyRows(), notice });
         _web.Focus();
+    }
+
+    private string SearchArea(double x, double z, bool outdoors)
+    {
+        var party = _partyRepository.Load();
+        var text = EastwatchActions.Search(party, _members, x, z, outdoors, out var finder);
+        if (finder != null)
+        {
+            _characterRepository.Save(finder);
+            _partyRepository.Save(party);
+        }
+        return text;
     }
 
     // The camp's inspect dialog works on its own copies of the characters and saves them; take those back so a
@@ -1536,6 +1573,7 @@ public sealed class EldoriaForm : Form
     private void SendParty()
     {
         var members = _members.Select(MemberInfo).ToList();
+        var party = _partyRepository.Load();
         _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
         {
             type = "party",
@@ -1548,7 +1586,8 @@ public sealed class EldoriaForm : Form
             oldStyleUi = GameRulesProvider.Current.UIOldStyle,
             start = _startAt is { } s ? new { x = s.X, z = s.Y, heading = _startHeading } : null,
             ignore = _ignorePlace,
-            flySeconds = _partyRepository.Load().FlySecondsRemaining,
+            flySeconds = party.FlySecondsRemaining,
+            eastwatchGateOpen = party.EastwatchGateOpen,
             rows = PartyRows(),
             members
         }));

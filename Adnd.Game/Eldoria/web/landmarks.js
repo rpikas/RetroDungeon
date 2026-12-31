@@ -5,6 +5,7 @@
 import { everfrostHeight, everfrostMasks, everfrostRegion } from './everfrost.js';
 import { BLACKBURROW_ENTRANCE } from './blackburrow.js';
 import { qeynosHeight, qeynosMountainBlocked, inQeynosLake, inQeynosLakeArea } from './qeynos.js';
+import { EASTWATCH } from './castlelayout.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const segDist = (x, z, x0, z0, x1, z1) => {
@@ -50,6 +51,8 @@ const moundWeight = (x, z) => {
 export function applyLandmarks(h, x, z) {
   h = everfrostHeight(h, x, z);
   h = qeynosHeight(h, x, z);
+  const castleDistance = Math.hypot(x - EASTWATCH.x, z - EASTWATCH.z);
+  if (castleDistance < 90) h += (EASTWATCH.height - h) * (1 - smooth(72, 90, castleDistance));
   const entranceDistance = Math.hypot(x - BLACKBURROW_ENTRANCE.x, z - (BLACKBURROW_ENTRANCE.z - 10));
   if (entranceDistance < 38) h += (10 - h) * (1 - smooth(18, 38, entranceDistance));
   if (x < -300 || x > 20 || z < -150 || z > 190) return h;

@@ -10,6 +10,7 @@ import { createCreature, encounterClass } from './creatures.js';
 import { createCombatFx } from './combatfx.js';
 import { createMinimap } from './minimap.js';
 import { createCity } from './city.js';
+import { createEastwatch } from './eastwatch.js';
 import { createHalas } from './halas.js';
 import { createMountain } from './mountain.js';
 import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
@@ -145,7 +146,10 @@ function tickBuffs() {
   if (box.innerHTML !== html) box.innerHTML = html;
 }
 let restCamp = null;
-const campUi = createCampUi({ post: m => bridge.post(m), hour: () => gameHour, onLeave: () => { paused = false; keys.clear(); } });
+const campUi = createCampUi({ post: m => {
+  const p = party?.leader.position;
+  bridge.post({ ...m, x: p?.x, z: p?.z, outdoors: !!p && !dungeon && !flight && alt < 1 });
+}, hour: () => gameHour, onLeave: () => { paused = false; keys.clear(); } });
 const withBuffs = m => (m.type === 'charOpen' || m.type === 'charAction')
   ? { ...m, buffs: campBuffs.map(b => ({ name: b.name, kind: b.kind, label: b.label, left: Math.max(0, b.end - gameAbs()), restoreAc: b.restoreAc })) }
   : m;
@@ -752,6 +756,8 @@ function start(info) {
   world.onLightning = () => { if (Date.now() - lastThunderLog > 60000) { lastThunderLog = Date.now(); addLog('Lightning flashes across the sky.'); } };
   showClock();
   city = createCity(THREE, scene, world, { books: info.teleportBooks !== false });
+  eastwatch = createEastwatch(THREE, city);
+  eastwatch.setGateOpen(!!info.eastwatchGateOpen);
   createHalas(THREE, scene, world, city);
   createMountain(THREE, scene);
   npcs = createNpcs(THREE, scene, city);
@@ -885,7 +891,8 @@ bridge.onMessage(msg => {
   else if (msg.type === 'chest') { if (msg.show) showChest(); else { endChestWork(); endChestLoot(); hideChest(); } }
   else if (msg.type === 'chestwork') startChestWork(msg);
   else if (msg.type === 'chestloot') startChestLoot(msg);
-  else if (msg.type === 'campmenu') { paused = true; keys.clear(); autoWalk = false; campUi.show(msg.rows); }
+  else if (msg.type === 'campmenu') { paused = true; keys.clear(); autoWalk = false; campUi.show(msg.rows, msg.notice); }
+  else if (msg.type === 'eastwatchGate') eastwatch?.setGateOpen(!!msg.open);
   else if (msg.type === 'charsheet') { paused = true; charUi.show(msg); }
   else if (msg.type === 'rest') beginRest(msg);
   else if (msg.type === 'resume') { endChestWork(); endChestLoot(); hideChest(); fx?.reset(); fx?.clearLingering(); clearMonsters(); paused = false; keys.clear(); }
@@ -939,6 +946,7 @@ const isHeld = k => keys.has(k) && performance.now() - keys.get(k) < HELD_MS;
 
 // Asking whether to enter a house when the party walks up to its door.
 let city = null;
+let eastwatch = null;
 let ignorePlace = null;
 let prompted = null;
 const promptBox = document.getElementById('enterPrompt');
@@ -1448,9 +1456,15 @@ window.addEventListener('keydown', e => {
     if (!e.repeat) { if (dungeon) dmap?.toggleBig(); else minimap.toggleWorld(); }
     return;
   }
-  if (e.code === 'KeyF' && dungeon && !paused && !prompted) {
+  if (e.code === 'KeyF' && party && !paused && !prompted) {
     e.preventDefault();
-    if (!e.repeat) searchDungeon();
+    if (!e.repeat) {
+      if (dungeon) searchDungeon();
+      else {
+        const p = party.leader.position;
+        bridge.post({ type: 'searchArea', x: p.x, z: p.z, outdoors: !flight && alt < 1 });
+      }
+    }
     return;
   }
   if ((dmap || minimap) && !prompted && !(paused && fx?.busy) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {

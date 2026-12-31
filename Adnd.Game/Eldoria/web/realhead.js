@@ -208,6 +208,41 @@ function shapeWeights(ctx) {
   return w;
 }
 
+// Hair assets have no morph targets, so bind their vertices to the unmorphed scalp.
+const hairBindings = new WeakMap();
+function fitHairToHead(T, hair, skull, base, top) {
+  const hp = hair.attributes.position, bp = base.attributes.position;
+  let bindings = hairBindings.get(hair);
+  if (!bindings) { bindings = new WeakMap(); hairBindings.set(hair, bindings); }
+  let nearest = bindings.get(base);
+  if (!nearest) {
+    const scalp = [];
+    for (let i = 0; i < bp.count; i++) if (bp.getY(i) >= top - 0.2) scalp.push(i);
+    nearest = new Uint32Array(hp.count);
+    for (let i = 0; i < hp.count; i++) {
+      const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
+      let distance = Infinity;
+      for (const j of scalp) {
+        const dx = x - bp.getX(j), dy = y - bp.getY(j), dz = z - bp.getZ(j);
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < distance) { distance = d; nearest[i] = j; }
+      }
+    }
+    bindings.set(base, nearest);
+  }
+  const geometry = hair.clone(), pos = geometry.attributes.position, v = new T.Vector3();
+  for (let i = 0; i < hp.count; i++) {
+    const j = nearest[i];
+    skull.getVertexPosition(j, v);
+    pos.setXYZ(i, hp.getX(i) + v.x - bp.getX(j), hp.getY(i) + v.y - bp.getY(j), hp.getZ(i) + v.z - bp.getZ(j));
+  }
+  pos.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 // The hair assets leave bare patches (temples, crown). Paint the scalp skin in the hair colour so nothing shows through.
 function paintScalp(T, mesh, top, hairColor, skinFactor, covered) {
   const geo = mesh.geometry.clone();
@@ -296,7 +331,8 @@ function realize(T, head, ctx) {
     if (!scene) continue;
     scene.traverse((o) => {
       if (!o.isMesh) return;
-      const geo = kind === 'hair' && url.includes('/hair_') ? trimFringeSheet(T, o.geometry) : o.geometry;
+      const geo = kind === 'hair' && url.includes('/hair_')
+        ? fitHairToHead(T, trimFringeSheet(T, o.geometry), skull, bodyPart.geometry, top) : o.geometry;
       const m = new T.Mesh(geo, o.material);
       if (kind === 'mintHair') {
         m.scale.set(0.235, 0.235, 0.215);

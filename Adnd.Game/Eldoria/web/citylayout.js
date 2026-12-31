@@ -82,9 +82,16 @@ const smoothPath = (pts, rounds = 2) => {
   return pts;
 };
 
+const eastRoad = [[64, 90], [70, 98], [122, 98], [140, 92], [180, 77], [225, 75], [272, 75]];
+const sampledEastRoad = eastRoad.slice(1).flatMap((b, i) => {
+  const a = eastRoad[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4);
+  return Array.from({ length: n }, (_, j) => [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]);
+}).concat([eastRoad[eastRoad.length - 1]]);
+
 export const ROADS = [
   { pts: southRoad, width: 7 },
   { pts: [[0, 108], [24, 106], [48, 98], [66, 86], [78, 76], [80, 75]], width: 5 },
+  { pts: sampledEastRoad, width: 6 },
   // from the gate road round the east side of the walls and the lake to Halas (the mountain lies to the west)
   { pts: smoothPath([[48, 98], [70, 86], [92, 60], [106, 20], [106, -30], [96, -80], [70, -118], [30, -150], [HALAS_PLAZA[0] + 12, HALAS_PLAZA[1] + 14], [HALAS_PLAZA[0], HALAS_PLAZA[1] + 2]]), width: 6 }
 ];
@@ -93,6 +100,14 @@ const segDist = (px, pz, ax, az, bx, bz) => {
   const dx = bx - ax, dz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+};
+export const eastwatchRoadDistance = (x, z) => {
+  if (x < 50 || x > 286 || z < 60 || z > 112) return Infinity;
+  let distance = Infinity;
+  for (let i = 1; i < eastRoad.length; i++) {
+    distance = Math.min(distance, segDist(x, z, ...eastRoad[i - 1], ...eastRoad[i]));
+  }
+  return distance;
 };
 // True when (x, z) lies on a city road or within `pad` of its edge; trees, bushes and grass keep clear of it.
 export const onCityRoad = (x, z, pad = 2) => ROADS.some(r => {
