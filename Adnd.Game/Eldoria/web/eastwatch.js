@@ -1,5 +1,13 @@
 import { makeKit } from './gear.js';
 import { EASTWATCH } from './castlelayout.js';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+
+let gargoyleAsset;
+function loadGargoyle() {
+  // Locally supplied "Macabre Gargoyle Statue" by UMBRAVISIO, Sketchfab Standard license.
+  return gargoyleAsset ??= new GLTFLoader().loadAsync('./models/macabre_gargoyle_statue.glb')
+    .catch(error => { console.warn('Eastwatch gargoyle model unavailable:', error); return null; });
+}
 
 export function createEastwatch(T, city) {
   const { mat, wood, add } = makeKit(T);
@@ -98,6 +106,33 @@ export function createEastwatch(T, city) {
     slit(49.8, 6, v, Math.PI / 2); slit(-49.8, 6, v, -Math.PI / 2);
   }
   for (const x of [-48, 48]) for (const z of [-48, 48]) squareTower(x, z, 10, 19);
+  loadGargoyle().then(model => {
+    if (!model) return;
+    const bounds = new T.Box3().setFromObject(model.scene);
+    const size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
+    if (!size.y) return;
+    const scale = 5.2 / size.y;
+    for (const x of [-48, 48]) for (const z of [-48, 48]) {
+      const statue = new T.Group();
+      statue.name = 'eastwatchGargoyle';
+      statue.position.set(x, 20.2, z);
+      statue.rotation.y = Math.atan2(-z, x);
+      const base = new T.Mesh(new T.BoxGeometry(3.6, 0.3, 3.6), trim);
+      base.position.y = 0.15;
+      const pillar = new T.Mesh(new T.BoxGeometry(3.1, 2.1, 3.1), stone);
+      pillar.position.y = 1.35;
+      const cap = new T.Mesh(new T.BoxGeometry(3.8, 0.3, 3.8), trim);
+      cap.position.y = 2.55;
+      statue.add(base, pillar, cap);
+      const figure = model.scene.clone(true);
+      figure.scale.setScalar(scale);
+      figure.position.set(-center.x * scale, 2.7 - bounds.min.y * scale, -center.z * scale);
+      figure.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      for (const piece of [base, pillar, cap]) { piece.castShadow = true; piece.receiveShadow = true; }
+      statue.add(figure);
+      group.add(statue);
+    }
+  });
   blockRect(0, -48, 96, 3.5);
   blockRect(-48, 0, 3.5, 96);
   blockRect(48, 0, 3.5, 96);

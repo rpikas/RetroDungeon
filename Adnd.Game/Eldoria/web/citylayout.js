@@ -83,17 +83,19 @@ const smoothPath = (pts, rounds = 2) => {
 };
 
 const eastRoad = [[64, 90], [70, 98], [122, 98], [140, 92], [180, 77], [225, 75], [272, 75]];
-const sampledEastRoad = eastRoad.slice(1).flatMap((b, i) => {
-  const a = eastRoad[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4);
+const northRoad = [[272, 75], [255, 75], [255, 8], [320, 8], [320, -130]];
+const sampleRoad = road => road.slice(1).flatMap((b, i) => {
+  const a = road[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4);
   return Array.from({ length: n }, (_, j) => [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]);
-}).concat([eastRoad[eastRoad.length - 1]]);
+}).concat([road[road.length - 1]]);
 
 export const ROADS = [
   { pts: southRoad, width: 7 },
   { pts: [[0, 108], [24, 106], [48, 98], [66, 86], [78, 76], [80, 75]], width: 5 },
-  { pts: sampledEastRoad, width: 6 },
+  { pts: sampleRoad(eastRoad), width: 6 },
   // from the gate road round the east side of the walls and the lake to Halas (the mountain lies to the west)
-  { pts: smoothPath([[48, 98], [70, 86], [92, 60], [106, 20], [106, -30], [96, -80], [70, -118], [30, -150], [HALAS_PLAZA[0] + 12, HALAS_PLAZA[1] + 14], [HALAS_PLAZA[0], HALAS_PLAZA[1] + 2]]), width: 6 }
+  { pts: smoothPath([[48, 98], [70, 86], [92, 60], [106, 20], [106, -30], [96, -80], [70, -118], [30, -150], [HALAS_PLAZA[0] + 12, HALAS_PLAZA[1] + 14], [HALAS_PLAZA[0], HALAS_PLAZA[1] + 2]]), width: 6 },
+  { pts: sampleRoad(northRoad), width: 6 }
 ];
 
 const segDist = (px, pz, ax, az, bx, bz) => {
@@ -106,6 +108,14 @@ export const eastwatchRoadDistance = (x, z) => {
   let distance = Infinity;
   for (let i = 1; i < eastRoad.length; i++) {
     distance = Math.min(distance, segDist(x, z, ...eastRoad[i - 1], ...eastRoad[i]));
+  }
+  return distance;
+};
+export const northwatchRoadDistance = (x, z) => {
+  if (x < 240 || x > 335 || z < -145 || z > 90) return Infinity;
+  let distance = Infinity;
+  for (let i = 1; i < northRoad.length; i++) {
+    distance = Math.min(distance, segDist(x, z, ...northRoad[i - 1], ...northRoad[i]));
   }
   return distance;
 };

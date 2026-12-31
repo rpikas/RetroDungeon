@@ -11,6 +11,7 @@ import { createCombatFx } from './combatfx.js';
 import { createMinimap } from './minimap.js';
 import { createCity } from './city.js';
 import { createEastwatch } from './eastwatch.js';
+import { createNorthwatch } from './northwatch.js';
 import { createHalas } from './halas.js';
 import { createMountain } from './mountain.js';
 import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
@@ -758,6 +759,7 @@ function start(info) {
   city = createCity(THREE, scene, world, { books: info.teleportBooks !== false });
   eastwatch = createEastwatch(THREE, city);
   eastwatch.setGateOpen(!!info.eastwatchGateOpen);
+  createNorthwatch(THREE, city);
   createHalas(THREE, scene, world, city);
   createMountain(THREE, scene);
   npcs = createNpcs(THREE, scene, city);

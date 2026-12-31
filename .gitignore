@@ -395,3 +395,9 @@ FodyWeavers.xsd
 
 # Copyrighted module source material; keep it local.
 /Adnd.Game/Assets/Rules/tsr09075 - I6 Ravenloft.pdf
+
+# Locally supplied Sketchfab Standard-licensed model; do not redistribute.
+/Adnd.Game/Eldoria/web/models/macabre_gargoyle_statue.glb
+
+# Local castle model converted from a user-supplied OBJ.
+/Adnd.Game/Eldoria/web/models/northwatch_keep.glb
