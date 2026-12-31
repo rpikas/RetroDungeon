@@ -12,9 +12,10 @@ import { createMinimap } from './minimap.js';
 import { createCity } from './city.js';
 import { createEastwatch } from './eastwatch.js';
 import { createNorthwatch } from './northwatch.js';
+import { inNorthwatchClearing } from './castlelayout.js';
 import { createHalas } from './halas.js';
 import { createMountain } from './mountain.js';
-import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE } from './citylayout.js';
+import { CITY_START, STATIONS, STABLES, FLY_COST_GP, HORSE_COST_GP, DUNGEON_ENTRANCE, northwatchRoadDistance, northeastOfMythgar } from './citylayout.js';
 import { createDungeon, createEntrance } from './dungeon.js';
 import { BLACKBURROW_ENTRANCE, blackburrowLevel, createBlackburrowEntrance } from './blackburrow.js';
 import { zoneAt } from './zones.js';
@@ -656,7 +657,7 @@ function encounterRanks(names) {
   return { slots, rows: row };
 }
 
-function showMonsters(name, count, groups, art, sizes) {
+function showMonsters(name, count, groups, art, sizes, peaceful = false) {
   clearMonsters();
   if (!party) return;
   monsterGroup = new THREE.Group();
@@ -664,7 +665,7 @@ function showMonsters(name, count, groups, art, sizes) {
   const names = groups?.length ? groups.flatMap(g => Array(g.count).fill(g.name)) : Array(count).fill(name);
   const origin = party.leader.position;
   let fx = -Math.sin(view.yaw), fz = -Math.cos(view.yaw);
-  const shown = Math.min(count, 8);
+  const shown = Math.min(count, peaceful && name === 'Barovian Villager' ? 10 : 8);
   const proto = sizedCreature(names[0], art, sizes);
   const big = proto.scale.x > 1.4;
   const ahead = dungeon ? 4.5 : 9;
@@ -718,7 +719,7 @@ function showMonsters(name, count, groups, art, sizes) {
     monsterGroup.add(m);
   }
   scene.add(monsterGroup);
-  addLog(groups?.length ? `${groups.map(g => `${g.count} x ${g.name}`).join(', ')} block the way!` : `${count} x ${name} blocks the way!`);
+  addLog(peaceful ? `${count} ${name === 'Gypsy' ? 'Gypsies' : name + 's'} approach peacefully.` : groups?.length ? `${groups.map(g => `${g.count} x ${g.name}`).join(', ')} block the way!` : `${count} x ${name} blocks the way!`);
 }
 
 function start(info) {
@@ -889,7 +890,7 @@ bridge.onMessage(msg => {
   else if (msg.type === 'flyDenied') { addLog(msg.text); cancelFly(); }
   else if (msg.type === 'horses') { applyHorses(msg.mounted ?? [], msg.text); }
   else if (msg.type === 'flyspell') { flySeconds = msg.seconds ?? 0; flyReport = 0; if (msg.text) addLog(msg.text); }
-  else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count, msg.groups, msg.art, msg.sizes); }
+  else if (msg.type === 'monsters') { fx?.reset(); showMonsters(msg.name, msg.count, msg.groups, msg.art, msg.sizes, msg.peaceful); }
   else if (msg.type === 'chest') { if (msg.show) showChest(); else { endChestWork(); endChestLoot(); hideChest(); } }
   else if (msg.type === 'chestwork') startChestWork(msg);
   else if (msg.type === 'chestloot') startChestLoot(msg);
@@ -1857,7 +1858,7 @@ function frame() {
           }
         } else if (terrain !== 'Water' && bridge.attached && !city?.isSafe(p.x, p.z)) {
           paused = true;
-          bridge.post({ type: 'encounterCheck', terrain, x: p.x, z: p.z, zone: qeynosZone(p.x, p.z) || (everfrostSnow(p.x, p.z) > 0.5 ? 'Everfrost Peaks' : '') });
+          bridge.post({ type: 'encounterCheck', terrain, x: p.x, z: p.z, northwatchRoad: northwatchRoadDistance(p.x, p.z) <= 3, northeast: northeastOfMythgar(p.x, p.z), nearNorthwatch: inNorthwatchClearing(p.x, p.z), night: gameHour < 6 || gameHour >= 18, zone: qeynosZone(p.x, p.z) || (everfrostSnow(p.x, p.z) > 0.5 ? 'Everfrost Peaks' : '') });
         }
       }
     } else {

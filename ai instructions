@@ -6064,6 +6064,57 @@ ALIGNMENT: Lawful evil
 SIZE: M (6'tall) 
 PSlONlC ABILITY: Nil 
 Attack/Defense Modes: Nil
+
+peaceful
+
+These could also be encountered northeast
+Gypsies
+
+FREQUENCY: Common
+NUMBER APPEARING: 3-30
+ARMOR CLASS: 6
+MOVE: 12"
+HIT DICE: 5
+% IN LAIR: 10%
+TREASURE TYPE: Individual M, A in lair
+NUMBER OF ATTACKS: 1
+DAMAGE/ATTACK: 1-8
+SPECIAL ATTACKS: Nil
+SPECIAL DEFENSES: Nil
+MAGIC RESISTANCE: Normal
+INTELLIGENCE: High
+ALIGNMENT: NE
+SIZE: M
+PSIONIC ABILITY: Nil
+Attack/Defense Modes: Nil
+[image: copilot-image-36cf87.png]
+
+location=mythgar, behavior=peaceful
+
+Also these could be encountered during nigth close to ne castle
+Strahd Zombies
+
+FREQUENCY: Very rare
+NUMBER APPEARING: 1-10
+ARMOR CLASS: 8
+MOVE: 9"
+HIT DICE: 4
+% IN LAIR: 80%
+TREASURE TYPE: Nil
+NUMBER OF ATTACKS: See below
+DAMAGE/ATTACK: 1-8
+SPECIAL ATTACKS: Severed members also attack
+SPECIAL DEFENSES: Turn as Mummies
+MAGIC RESISTANCE: Normal
+INTELLIGENCE: Non-
+ALIGNMENT: N
+SIZE: M
+PSIONIC ABILITY: Nil
+Attack/Defense Modes: Nil
+
+[image: copilot-image-33f3c2.png]
+
+extra
  Erinyes abilities (summary):
 
 Wield a magical venomous dagger that causes extremely painful wounds.
@@ -11606,3 +11657,32 @@ C:\Users\rober\Downloads\macabre_gargoyle_statue.glb
 
 can you create a new castel north of the eastwatch catle based on this 3d model?
 C:\Users\rober\Downloads\RLKeep_v4.obj
+
+these could be encountered on the road on the way to the nort castle
+[image: copilot-image-0d8859.png]
+Barovian Villagers
+
+FREQUENCY: Rare
+NUMBER APPEARING: 3-10
+ARMOR CLASS: 10
+MOVE: 12"
+HIT DICE: 2
+% IN LAIR: 90%
+TREASURE TYPE: Individuals M, B in lair
+NUMBER OF ATTACKS: 1
+DAMAGE/ATTACK: 1-6
+SPECIAL ATTACKS: Nil
+SPECIAL DEFENSES: Nil
+MAGIC RESISTANCE: Normal
+INTELLIGENCE: Normal
+ALIGNMENT: NG
+SIZE: M
+PSIONIC ABILITY: Nil
+Attack/Defense Modes: Nil
+
+update the sourning of the north east castle accoring to these
+maps"C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Adventures\Designer (8).png"
+"C:\Users\rober\source\repos\RetroDungeon\Adnd.Game\Assets\Adventures\NorthEast Castle
+souraondings.png"
+
+commit

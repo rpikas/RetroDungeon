@@ -114,7 +114,11 @@ public sealed class EldoriaForm : Form
                 var zone = root.TryGetProperty("zone", out var zn) && zn.ValueKind == JsonValueKind.String ? zn.GetString() ?? "" : "";
                 var forceName = root.TryGetProperty("forceName", out var fn) && fn.ValueKind == JsonValueKind.String ? fn.GetString() : null;
                 var forceCount = root.TryGetProperty("forceCount", out var fc) && fc.ValueKind == JsonValueKind.Number ? fc.GetInt32() : 0;
-                BeginInvoke(() => HandleEncounterCheck(terrain, dungeonLevel, lair, zone, forceName, forceCount));
+                var northwatchRoad = root.TryGetProperty("northwatchRoad", out var nr) && nr.ValueKind == JsonValueKind.True;
+                var northeast = root.TryGetProperty("northeast", out var ne) && ne.ValueKind == JsonValueKind.True;
+                var nearNorthwatch = root.TryGetProperty("nearNorthwatch", out var nn) && nn.ValueKind == JsonValueKind.True;
+                var night = root.TryGetProperty("night", out var nt) && nt.ValueKind == JsonValueKind.True;
+                BeginInvoke(() => HandleEncounterCheck(terrain, dungeonLevel, lair, zone, forceName, forceCount, northwatchRoad, northeast, nearNorthwatch, night));
                 break;
             case "trap":
                 if (_encounterOpen) break;
@@ -992,7 +996,7 @@ public sealed class EldoriaForm : Form
         zone.Equals("Western Karana", StringComparison.OrdinalIgnoreCase) || zone.Equals("Northern Karana", StringComparison.OrdinalIgnoreCase) || zone.Equals("Eastern Karana", StringComparison.OrdinalIgnoreCase)
         || zone.Equals("Southern Karana", StringComparison.OrdinalIgnoreCase) || zone.Equals("Gorge of King Xorbb", StringComparison.OrdinalIgnoreCase) || zone.Equals("Highpass Hold Outskirts", StringComparison.OrdinalIgnoreCase);
 
-    private async void HandleEncounterCheck(string terrain, int dungeonLevel = 0, bool lair = false,     string zone = "", string? forceName = null, int forceCount = 0)
+    private async void HandleEncounterCheck(string terrain, int dungeonLevel = 0, bool lair = false,     string zone = "", string? forceName = null, int forceCount = 0, bool northwatchRoad = false, bool northeast = false, bool nearNorthwatch = false, bool night = false)
     {
         try
         {
@@ -1022,9 +1026,20 @@ public sealed class EldoriaForm : Form
                 ? $"[{place}] The party bursts into a lair!"
                 : $"[{place}] Encounter check d100={check} (<= {chance}): something approaches.");
             var monsters = new MonsterRepository().GetAll().Where(m => m.Source != Sources.Wizardry && m.Source != Sources.EQ).ToList();
+            var ordinaryMonsters = monsters.Where(m => m.Name != NorthwatchNightEncounter.ZombieName
+                && m.Name != NorthwatchRoadEncounter.VillagerName && m.Name != NortheastEncounter.TravelerName).ToList();
 
             Monster? found = null;
             var dungeonCount = 0;
+            var zombies = forceName == null && nearNorthwatch && night && !dungeon && !lair
+                && GameRulesProvider.Current.Rules == Ruleset.ADND
+                && NorthwatchNightEncounter.IsZombieEncounter(nearNorthwatch, night, dungeon, lair, true, _random.Next(1, 101));
+            var villagers = !zombies && forceName == null && northwatchRoad && !dungeon && !lair
+                && GameRulesProvider.Current.Rules == Ruleset.ADND
+                && NorthwatchRoadEncounter.IsVillagerEncounter(northwatchRoad, dungeon, lair, true, _random.Next(1, 101));
+            var travelers = !zombies && !villagers && forceName == null && northeast && !dungeon && !lair && string.IsNullOrEmpty(zone)
+                && GameRulesProvider.Current.Rules == Ruleset.ADND
+                && NortheastEncounter.IsTravelerEncounter(northeast, dungeon, lair, true, _random.Next(1, 101));
             // In areas with EverQuest monsters (Blackburrow, Qeynos Hills) half of the encounters are EQ monsters.
             var eqHere = string.IsNullOrEmpty(zone) ? new List<Monster>()
                 : new MonsterRepository().GetAll().Where(m => m.Source == Sources.EQ && m.Zones.Contains(zone, StringComparer.OrdinalIgnoreCase)).ToList();
@@ -1035,7 +1050,28 @@ public sealed class EldoriaForm : Form
                 _characterGroups = null;
                 found = new MonsterRepository().GetAll().FirstOrDefault(m => string.Equals(m.Name, forceName, StringComparison.OrdinalIgnoreCase));
             }
-            else if (eqHere.Count > 0 && (onlyEq || _random.Next(100) < QeynosHillsEqShare))
+            else if (zombies)
+            {
+                _characterGroups = null;
+                found = monsters.FirstOrDefault(m => m.Name == NorthwatchNightEncounter.ZombieName);
+                if (found == null) zombies = false;
+                else Log("  Near Northwatch: Strahd zombies emerge in the dark.");
+            }
+            else if (villagers)
+            {
+                _characterGroups = null;
+                found = monsters.FirstOrDefault(m => m.Name == NorthwatchRoadEncounter.VillagerName);
+                if (found == null) villagers = false;
+                else Log("  Northwatch road: Barovian villagers approach peacefully.");
+            }
+            else if (travelers)
+            {
+                _characterGroups = null;
+                found = monsters.FirstOrDefault(m => m.Name == NortheastEncounter.TravelerName);
+                if (found == null) travelers = false;
+                else Log("  Northeast of Mythgar: travelers approach peacefully.");
+            }
+            if (forceName == null && found == null && eqHere.Count > 0 && (onlyEq || _random.Next(100) < QeynosHillsEqShare))
             {
                 // Deeper Blackburrow levels favor higher-level EQ monsters (level 1 ~ EQ 1-7, level 2 ~ 5-12, level 3 ~ 9+).
                 var depth = Math.Max(1, dungeonLevel);
@@ -1047,21 +1083,21 @@ public sealed class EldoriaForm : Form
                 _characterGroups = null;
                 Log($"  {zone}: an EverQuest monster ({found.Name}).");
             }
-            else if (onlyEq)
+            else if (forceName == null && found == null && onlyEq)
             {
                 Log("  Blackburrow holds no monsters of the current monster source.");
             }
-            else if (dungeon)
+            else if (forceName == null && found == null && dungeon)
             {
                 _characterGroups = null;
-                var rolled = RollDungeonMonster(dungeonLevel, monsters);
+                var rolled = RollDungeonMonster(dungeonLevel, ordinaryMonsters);
                 if (rolled != null)
                 {
                     found = rolled.Value.Monster;
                     dungeonCount = rolled.Value.Count;
                 }
             }
-            else
+            else if (forceName == null && found == null)
             {
             _table ??= OutdoorEncounterTableLoader.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Rules", "OutdoorEncounter.xls"));
             for (var attempt = 1; attempt <= MaxRerolls && found == null; attempt++)
@@ -1074,7 +1110,7 @@ public sealed class EldoriaForm : Form
                     continue;
                 }
 
-                found = ResolveOutdoorCreature(monsters, creature);
+                found = ResolveOutdoorCreature(ordinaryMonsters, creature);
                 Log(found == null
                     ? $"  Roll {attempt}: d100={roll} on {terrain} = {creature} - no such monster in the monster files, reroll."
                     : $"  Roll {attempt}: d100={roll} on {terrain} = {creature} -> {found.Name}.");
@@ -1090,19 +1126,39 @@ public sealed class EldoriaForm : Form
 
             var min = Math.Max(1, found.NumberOfAppearancesMin);
             var max = Math.Max(min, found.NumberOfAppearancesMax);
-            // Outdoor groups never exceed 9: a larger range is rolled as 1-9 instead.
-            var count = forceCount > 0 ? forceCount : dungeon && dungeonCount > 0 ? dungeonCount : max > 9 ? _random.Next(1, 10) : _random.Next(min, max + 1);
+            // Ordinary outdoor groups never exceed 9; these named encounters use their specified ranges.
+            var count = forceCount > 0 ? forceCount : zombies ? NorthwatchNightEncounter.RollGroupSize(_random) : villagers ? NorthwatchRoadEncounter.RollGroupSize(_random) : travelers ? NortheastEncounter.RollGroupSize(_random) : dungeon && dungeonCount > 0 ? dungeonCount : max > 9 ? _random.Next(1, 10) : _random.Next(min, max + 1);
+            var peaceful = villagers || travelers;
             var charGroups = dungeon ? _characterGroups : null;
             Log($"  {count} x {found.Name} (group size {min}-{max}).");
 
             _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                type = "monsters", name = found.Name, count,
+                type = "monsters", name = found.Name, count, peaceful,
                 art = ArtFor(charGroups?.Select(g => g.Name) ?? new[] { found.Name }, dungeon ? dungeonLevel : null),
                 sizes = SizesFor(charGroups?.Select(g => g.Name) ?? new[] { found.Name }),
                 groups = charGroups?.Select(g => new { name = g.Name, count = g.Count }).ToList()
             }));
             await System.Threading.Tasks.Task.Delay(2000);
+
+            if (peaceful)
+            {
+                BeginEncounterView();
+                DialogResult choice;
+                try
+                {
+                    var description = villagers ? "Barovian villagers" : "Gypsies";
+                    choice = MessageBox.Show(this, $"{count} {description} approach peacefully.\n\nAttack them?",
+                        villagers ? "Northwatch Road" : "Northeast of Mythgar", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                }
+                finally { EndEncounterView(); }
+                if (choice != DialogResult.Yes)
+                {
+                    Log("  The party lets them pass peacefully.");
+                    Resume();
+                    return;
+                }
+            }
 
             var party = _members.Where(m => !m.HasStatus(CharacterStatus.Dead) && !m.HasStatus(CharacterStatus.Ashes)).ToList();
             _combat ??= CreateCombat();
@@ -1155,7 +1211,7 @@ public sealed class EldoriaForm : Form
                 outcome = charGroups != null
                     ? _combat.StartEncounterWithGroupCounts(this, charGroups, party, _characterRepository, dungeonLevel)
                     : _combat.StartEncounter(this, found.Name, count, party, _characterRepository, dungeon ? dungeonLevel : null,
-                        selectedTemplate: found);
+                        selectedTemplate: found, preserveEncounterGroup: peaceful || zombies);
             }
             finally
             {

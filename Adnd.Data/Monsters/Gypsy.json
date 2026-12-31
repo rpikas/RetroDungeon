@@ -1,0 +1,25 @@
+{
+  "Name": "Gypsy",
+  "Type": "Humanoid",
+  "Frequency": "Common",
+  "NumberOfAppearancesMin": 3,
+  "NumberOfAppearancesMax": 30,
+  "ArmorClass": 6,
+  "Movement": 12,
+  "HitDice": 5,
+  "HitDiceType": 8,
+  "%InLair": "10",
+  "TreasureType": "A",
+  "IndividualTreasure": "M",
+  "NumberOfAttacks": 1,
+  "Attacks": [
+    { "Name": "Weapon", "NumberOfAttacks": 1, "Damage": "1d8" }
+  ],
+  "SpecialAttacks": [],
+  "SpecialDefenses": [],
+  "MagicResistance": "Standard",
+  "Intelligence": "High",
+  "Alignment": "Neutral Evil",
+  "Size": "Medium",
+  "Source": "Adnd"
+}

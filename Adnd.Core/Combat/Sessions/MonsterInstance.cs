@@ -1,11 +1,15 @@
 using Adnd.Core.Monsters;
 using Adnd.Core.Characters;
+using Adnd.Core.Config;
+using Adnd.Core.Diagnostics;
 
 namespace Adnd.Core.Combat.Sessions;
 
 public sealed class MonsterInstance
 {
     private readonly Dictionary<MonsterStatus, int> _statusDurations = new();
+    private int _currentHitPoints;
+    private bool _encounterStarted;
 
     public MonsterInstance(Monster template, int index, string groupId = "default")
     {
@@ -49,7 +53,27 @@ public sealed class MonsterInstance
     public string Name { get; }
     public MonsterType InstanceMonsterType { get; }
     public int MaxHitPoints { get; }
-    public int CurrentHitPoints { get; set; }
+    public int CurrentHitPoints
+    {
+        get => _currentHitPoints;
+        set
+        {
+            if (_encounterStarted && Template.Source == Sources.Adnd
+                && string.Equals(Name, NorthwatchNightEncounter.ZombieName, StringComparison.OrdinalIgnoreCase))
+            {
+                if (value <= 0)
+                    SeveredLimbCount = 0;
+                else if (_currentHitPoints > 0 && _currentHitPoints - value >= 5 && SeveredLimbCount < 4)
+                {
+                    SeveredLimbCount++;
+                    RuleApplicationInfo.Publish($"{DisplayName} loses a limb; {SeveredLimbCount} severed limb(s) continue attacking.");
+                }
+            }
+            _currentHitPoints = value;
+        }
+    }
+    public int SeveredLimbCount { get; private set; }
+    internal void BeginEncounter() => _encounterStarted = true;
     public int BaseArmorClass { get; }
     public int ArmorClassModifier { get; private set; }
     public int ArmorClass => BaseArmorClass + ArmorClassModifier;

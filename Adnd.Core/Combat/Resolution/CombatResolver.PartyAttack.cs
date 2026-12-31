@@ -814,9 +814,12 @@ public sealed partial class CombatResolver
                 damage = Math.Max(0, damage - penalty);
                 LogPurpleWormRule(events, $"{member.Name}'s stomach attack damage: {beforePenalty} - {penalty} (round {penalty} inside) = {damage}.");
             }
+            var limbsBefore = target.SeveredLimbCount;
             var before = target.CurrentHitPoints;
             target.CurrentHitPoints = Math.Max(0, target.CurrentHitPoints - damage);
             var actualDamageToTarget = before - target.CurrentHitPoints;
+            if (target.SeveredLimbCount > limbsBefore)
+                events.Add(new CombatEvent($"A limb is severed from {target.DisplayName} and continues to attack!"));
 
             TryRevealWillOWispLairTreasureOnLowHp(target, events);
 

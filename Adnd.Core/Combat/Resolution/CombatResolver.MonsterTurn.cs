@@ -847,6 +847,17 @@ public sealed partial class CombatResolver
             }
         }
 
+        if (monster.SeveredLimbCount > 0)
+        {
+            var limbAttack = new Adnd.Core.Monsters.MonsterAttack { Name = "Severed limb", NumberOfAttacks = 1, Damage = "1d8" };
+            for (var i = 0; i < monster.SeveredLimbCount; i++)
+            {
+                var result = ResolveMonsterAttackSwing(state, monster, limbAttack, monsterBackstabInfo);
+                if (result == AttackSwingResult.EndRound) return true;
+                if (result == AttackSwingResult.StopAttacking) break;
+            }
+        }
+
         session.RearAttackers.Remove(monster);
         if (isPiercer)
         {

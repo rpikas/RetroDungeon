@@ -898,7 +898,7 @@ outgoingLight += uSss * sssF * 0.22 * (0.35 + 0.65 * (1.0 - dot(outgoingLight, v
   // ---- back/belt gear and class extras -----------------------------------------------------------------
   const backZ = -0.2;
   if (eq.back) {
-    const color = info.vampire ? 0x480c17 : cls === 'Ranger' ? 0x2f4a2a : (cls === 'Paladin' ? 0xa83232 : [0x4a2a6a, 0x2a4a6a, 0x6a2a2a][seed % 3]);
+    const color = info.villager ? 0x51482d : info.vampire ? 0x480c17 : cls === 'Ranger' ? 0x2f4a2a : (cls === 'Paladin' ? 0xa83232 : [0x4a2a6a, 0x2a4a6a, 0x6a2a2a][seed % 3]);
     const cloakPivot = new T.Group();
     cloakPivot.position.y = 1.505;
     body.add(cloakPivot);

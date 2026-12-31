@@ -1,0 +1,25 @@
+{
+  "Name": "Barovian Villager",
+  "Type": "Humanoid",
+  "Frequency": "Rare",
+  "NumberOfAppearancesMin": 3,
+  "NumberOfAppearancesMax": 10,
+  "ArmorClass": 10,
+  "Movement": 12,
+  "HitDice": 2,
+  "HitDiceType": 8,
+  "%InLair": "90",
+  "TreasureType": "B",
+  "IndividualTreasure": "M",
+  "NumberOfAttacks": 1,
+  "Attacks": [
+    { "Name": "Weapon", "NumberOfAttacks": 1, "Damage": "1d6" }
+  ],
+  "SpecialAttacks": [],
+  "SpecialDefenses": [],
+  "MagicResistance": "Standard",
+  "Intelligence": "Average",
+  "Alignment": "Neutral Good",
+  "Size": "Medium",
+  "Source": "Adnd"
+}

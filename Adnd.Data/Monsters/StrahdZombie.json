@@ -1,0 +1,29 @@
+{
+  "Name": "Strahd Zombie",
+  "Type": "Undead",
+  "Frequency": "Very Rare",
+  "NumberOfAppearancesMin": 1,
+  "NumberOfAppearancesMax": 10,
+  "ArmorClass": 8,
+  "Movement": 9,
+  "HitDice": 4,
+  "HitDiceType": 8,
+  "%InLair": "80",
+  "TreasureType": "Nil",
+  "IndividualTreasure": "Nil",
+  "NumberOfAttacks": 1,
+  "Attacks": [
+    { "Name": "Slam", "NumberOfAttacks": 1, "Damage": "1d8" }
+  ],
+  "SpecialAttacks": [
+    { "Name": "Severed limbs", "Description": "A hit for at least 5 damage severs a limb; each severed limb makes one additional attack, up to four." }
+  ],
+  "SpecialDefenses": [
+    { "Name": "Turn as Mummy", "Description": "Turned as a mummy; all parts share one pool of hit points." }
+  ],
+  "MagicResistance": "Standard",
+  "Intelligence": "Non-",
+  "Alignment": "Neutral",
+  "Size": "Medium",
+  "Source": "Adnd"
+}

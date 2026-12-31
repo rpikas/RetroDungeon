@@ -8,6 +8,8 @@ public sealed class CombatSession
     {
         Party = party;
         Monsters = monsters;
+        foreach (var monster in monsters)
+            monster.BeginEncounter();
     }
 
     public List<Character> Party { get; }

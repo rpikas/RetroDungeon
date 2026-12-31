@@ -1554,6 +1554,7 @@ public sealed partial class CombatResolver
             return "Skeleton";
 
         var n = monsterName.Trim().ToLowerInvariant();
+        if (n == "strahd zombie") return "Mummy";
         if (n.Contains("skeleton")) return "Skeleton";
         if (n.Contains("zombie")) return "Zombie";
         if (n.Contains("ghoul")) return "Ghoul";

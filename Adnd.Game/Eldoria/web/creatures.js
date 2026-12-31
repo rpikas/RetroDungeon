@@ -21,6 +21,25 @@ export function encounterClass(name) {
 
 function figureInfo(name, spec) {
   const n = name.toLowerCase();
+  if (n === 'barovian villager') {
+    return {
+      name, villager: true, race: 'Human', gender: 'Male', class: 'Fighter',
+      equipment: { body: '', mainHand: '', head: '', shield: false, back: 'Cloak' },
+      appearance: { skin: 'Natural', hairColor: 'Dark brown', hairStyle: 'Short', beard: 'Full',
+        face: 'Broad', demeanor: 'Plain', eyes: 'Brown', clothColor: 'Brown', hat: 'Hood', hatColor: 'Brown' }
+    };
+  }
+  if (n === 'gypsy') {
+    const female = Math.random() < 0.5;
+    const colors = ['Brown', 'Crimson', 'Forest', 'Navy'];
+    return {
+      name: name + Math.floor(Math.random() * 1000), race: 'Human', gender: female ? 'Female' : 'Male', class: 'Fighter',
+      equipment: { body: '', mainHand: '', head: '', shield: false },
+      appearance: { skin: 'Natural', hairColor: 'Dark brown', hairStyle: 'Long', beard: female ? 'None' : 'Full',
+        face: 'Natural', demeanor: 'Plain', eyes: 'Brown', clothColor: colors[Math.floor(Math.random() * colors.length)],
+        piercings: ['Ear hoop'] }
+    };
+  }
   if (spec.kind === 'undead' && has(n, 'vampire')) {
     return {
       name, vampire: true, race: 'Human', gender: 'Male', class: 'MagicUser',
@@ -172,6 +191,7 @@ const has = (n, ...words) => words.some(w => n.includes(w));
 
 export function classify(rawName) {
   const n = (rawName ?? '').toLowerCase();
+  if (n === 'barovian villager' || n === 'gypsy') return { kind: 'humanoid', color: 0xc89870, cloth: 0x5a4a3a, size: 1, tex: 'skin', weapon: 'none' };
   const dragonColors = { red: 0xa82820, blue: 0x2a58b0, green: 0x2f8a3a, black: 0x23232b, white: 0xe6ecf0, gold: 0xc9a227, silver: 0xbfc6cc, platinum: 0xd0d6de, chromatic: 0x6a3a8a, brass: 0xb5883a, bronze: 0x8c6a30, copper: 0xa8603a };
   if (has(n, 'dragon', 'wyvern', 'wyrm', 'drake')) {
     const key = has(n, 'wyvern') ? 'wyvern' : Object.keys(dragonColors).find(c => n.includes(c));

@@ -96,9 +96,9 @@ public sealed class EncounterMonsterFactory
         return CreateGroup(monsterName, count, groupId, forcedHumanAlignment: null, dungeonLevel: null);
     }
 
-    public List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, int? dungeonLevel, Monster? selectedTemplate = null)
+    public List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, int? dungeonLevel, Monster? selectedTemplate = null, bool respectEncounterSizeLimit = true)
     {
-        return CreateGroup(monsterName, count, groupId, forcedHumanAlignment: null, dungeonLevel, selectedTemplate);
+        return CreateGroup(monsterName, count, groupId, forcedHumanAlignment: null, dungeonLevel, selectedTemplate, respectEncounterSizeLimit);
     }
 
     public List<MonsterInstance> CreateGroupWithDragonHitPointsPerDie(
@@ -146,10 +146,10 @@ public sealed class EncounterMonsterFactory
         return list;
     }
 
-    private List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, string? forcedHumanAlignment, int? dungeonLevel, Monster? selectedTemplate = null)
+    private List<MonsterInstance> CreateGroup(string monsterName, int count, string groupId, string? forcedHumanAlignment, int? dungeonLevel, Monster? selectedTemplate = null, bool respectEncounterSizeLimit = true)
     {
         count = Math.Max(1, count);
-        if (count > GameRulesProvider.Current.MaxSizeEncounter)
+        if (respectEncounterSizeLimit && count > GameRulesProvider.Current.MaxSizeEncounter)
         {
             count = _random.Next(1, GameRulesProvider.Current.MaxSizeEncounter + 1);
         }

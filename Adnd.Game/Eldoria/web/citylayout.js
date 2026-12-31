@@ -119,6 +119,7 @@ export const northwatchRoadDistance = (x, z) => {
   }
   return distance;
 };
+export const northeastOfMythgar = (x, z) => x > CITY.x && z < CITY.z && Math.hypot(x - CITY.x, z - CITY.z) >= CITY.safe;
 // True when (x, z) lies on a city road or within `pad` of its edge; trees, bushes and grass keep clear of it.
 export const onCityRoad = (x, z, pad = 2) => ROADS.some(r => {
   for (let i = 1; i < r.pts.length; i++) {

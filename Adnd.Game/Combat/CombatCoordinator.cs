@@ -243,14 +243,16 @@ public sealed class CombatCoordinator
         return scaled;
     }
 
-    public CombatOutcome StartEncounter(IWin32Window owner, string monsterName, int monsterCount, List<Character> party, CharacterRepository characterRepository, int? dungeonLevel = null, bool skipSurpriseRoll = false, List<int>? dragonHitPointsPerDieProfile = null, int? dungeonDay = null, Monster? selectedTemplate = null)
+    public CombatOutcome StartEncounter(IWin32Window owner, string monsterName, int monsterCount, List<Character> party, CharacterRepository characterRepository, int? dungeonLevel = null, bool skipSurpriseRoll = false, List<int>? dragonHitPointsPerDieProfile = null, int? dungeonDay = null, Monster? selectedTemplate = null, bool preserveEncounterGroup = false)
     {
-        monsterCount = ScaleMonsterCountForSoloParty(monsterCount, party.Count);
+        var preserveGroup = preserveEncounterGroup && !party.Any(c => c.Ruleset == Ruleset.Wizardry);
+        if (!preserveGroup)
+            monsterCount = ScaleMonsterCountForSoloParty(monsterCount, party.Count);
         if (party.Any(c => c.Ruleset == Ruleset.Wizardry) && (dragonHitPointsPerDieProfile == null || dragonHitPointsPerDieProfile.Count == 0))
             monsterCount = Adnd.Core.Wizardry.WizardryRules.CapEnemyGroupSize(monsterCount, dungeonLevel);
         var monsters = dragonHitPointsPerDieProfile != null && dragonHitPointsPerDieProfile.Count > 0
             ? _monsterFactory.CreateGroupWithDragonHitPointsPerDie(monsterName, dragonHitPointsPerDieProfile, "default", dungeonLevel)
-            : _monsterFactory.CreateGroup(monsterName, monsterCount, "default", dungeonLevel, selectedTemplate);
+            : _monsterFactory.CreateGroup(monsterName, monsterCount, "default", dungeonLevel, selectedTemplate, respectEncounterSizeLimit: !preserveGroup);
         var session = new CombatSession(party, monsters)
         {
             DungeonDay = Math.Max(0, dungeonDay ?? 0),
